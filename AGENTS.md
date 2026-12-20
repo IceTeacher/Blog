@@ -1,0 +1,102 @@
+# AGENTS.md — 雨后初晴社博客工程全局统筹规范
+
+> 本文档是本仓库的最高工程约束文档，面向人类开发者与协作 Agent。任何新增功能、样式调整、结构优化或依赖升级均须遵守以下红线与验收门禁。
+
+## 1. 项目愿景与核心目标
+
+本项目是「雨后初晴社」（`https://www.rainafter.cn/`）的官方站点仓库，核心工程目标如下：
+
+1. **极致 SSG 性能与最小运行时 JS**：全站静态预渲染（SSG），不引入重型前端 SPA 框架运行时；非当前页面所需的 CSS/JS（如 KaTeX、PhotoSwipe、Pagefind、Twikoo）严格按需加载。
+2. **高一致性视觉与流畅过渡体验**：主页（文章列表、分页、侧边栏）、归档模块（时间轴、分类/标签筛选）、文章详情页（排版、代码块、公式、诗词卡片、GitHub 卡片、许可证、TOC 目录、上下篇导航）及关于/友链页统一遵循 OKLCH 动态色相与亮暗双模态设计语言。
+3. **人类优先的可维护性**：清晰分层、单一职责、高内聚低耦合；禁止为“省事”编写巨型单文件或全局状态面条代码。
+4. **完全解耦的评论系统**：Twikoo 独立封装在 `src/modules/comments/twikoo/`，仅通过 `{ path: string }` 与业务页面通信，支持通过构建环境变量 `PUBLIC_TWIKOO_VERSION` 无提交升级前端版本。
+5. **配置与视图分离**：站点参数、导航预设、个人资料与友链列表统一收敛于 `src/config/`，严禁将业务数据硬编码在模板组件中。
+
+## 2. 技术栈红线
+
+- **框架与构建**：Astro 7（Rust 编译器 + Vite 8 / Rolldown + Content Layer API `src/content.config.ts`）。
+- **类型系统**：TypeScript 7（原生 `tsc --noEmit --runExternalCode` 搭配 `@astrojs/ts-content-mapper` 直接对 `.ts` 与 `.astro` 进行类型检查）。所有 `scripts/*.ts` 均须保持 Node.js 原生可执行的擦除式 TS 语法。
+- **样式**：Tailwind CSS v4（`@tailwindcss/vite`）+ 原生 CSS `@layer` / CSS Custom Properties（OKLCH 色彩令牌）。严禁引入 CSS 预处理器或非官方规范类名（由 `pnpm run check:tailwind` 强制拦截）。
+- **路由与过渡**：Astro 官方 `<ClientRouter />` + `src/islands/router-bridge.ts` 原地壳层换页协调器。所有客户端交互脚本必须幂等且正确接入生命周期与 `disconnectedCallback` 清理，防止重复绑定与内存泄漏。
+- **交互群岛**：优先纯 Astro 静态直出 + 轻量原生 Web Components（Custom Elements）+ 动态 `import()` 懒加载。禁止为简单交互引入整套前端框架运行时。
+- **图标**：构建期零 JS 内联 SVG（`unplugin-icons` + `@iconify-json/*`），严禁客户端运行时加载图标库。
+- **代码风格与提交门禁**：
+  - `oxlint` 静态检查 + `oxfmt` 格式化（`printWidth: 120`，启用 `"astro": true` 与原生 `sortTailwindcss` 类名排序）；
+  - `husky` + `lint-staged` + `commitlint` 提交门禁，提交标题须遵循 `type(scope): emoji 中文描述` 规范（详见 `commitlint.config.ts` 与 `.agents/skills/commit-message*`）。
+- **测试体系**：`vitest`（Node 单元测试）+ `@vitest/browser-playwright`（真实 Chromium 组件交互测试）+ Playwright（全链路 E2E 验收）。
+
+## 3. 代码结构与人类可维护性红线
+
+1. **单文件行数红线：≤ 500 行**
+   - 仓库内任意源码文件（`src/**`、`scripts/**`、`tests/**`）不得超过 **500 行**。
+   - 若文件接近 400 行，必须主动按职责拆分为子组件、纯函数工具或独立样式层。
+   - 通过 `pnpm run check:lines` 自动化校验该红线。
+2. **三处复用必抽离原则（Rule of Three）**
+   - 任何逻辑、类型定义、格式化函数、DOM 查询封装或样式原语，只要在 **≥ 3 处**出现，必须抽离至 `src/utils/`、`src/constants/`、`src/config/` 或 `src/styles/components.css`，并在调用处复用。
+3. **注释规范（中文 + Why 优先）**
+   - 所有公共工具函数、插件、配置对象与模块入口必须附带简洁中文 JSDoc。
+   - 对于非显而易见的工程决策（例如为何原地保留壳层 DOM、为何区分页面尾斜杠与评论 `path`、为何在 `<head>` 内联防闪烁主题脚本、为何用 `data-theme` 驱动代码块），必须编写 **Why 注释**说明原因与约束，禁止写复述代码的废话注释。
+4. **严格 URL 与评论路径契约（SEO 红线）**
+   - `trailingSlash: "always"` 不可更改。
+   - 文章路由固定为 `/posts/<slug>/`，保持存量博文 slug 稳定不变。
+   - Twikoo 评论 `path` 固定：文章页为 `/posts/<slug>`（无末尾斜杠），友链页为 `/friends`，确保与线上评论数据库索引键严格一致。
+   - 归档筛选链接支持 `/archive/?tag=...`、`/archive/?category=...`、`/archive/?uncategorized=true`。
+
+## 4. 模块边界与目录职责
+
+| 目录                                     | 职责边界                                                                                               | 禁止事项                                       |
+| :--------------------------------------- | :----------------------------------------------------------------------------------------------------- | :--------------------------------------------- |
+| `src/config/`                            | 站点参数（`site.ts`）、导航预设（`nav.ts`）、友链与互换信息（`friends.ts`）及配置类型（`types.ts`）    | 禁止写 DOM 操作或运行时副作用                  |
+| `src/constants/`                         | 全局布局尺寸与主题模式常量（`layout.ts`）                                                              | 禁止混入依赖业务配置的动态逻辑                 |
+| `src/content/` & `src/content.config.ts` | Markdown 博文与 `spec` 集合 Schema 定义                                                                | 禁止混入页面或 UI 组件                         |
+| `src/assets/`                            | 构建期静态媒体与清单资产（`images/`、`fonts/`、`image-dimensions.json`）                               | 禁止存放无需构建管线处理的公开静态文件         |
+| `src/styles/`                            | CSS 分层（`tokens`/`base`/`components`/`prose`/`admonitions`/`poem-card`/`github-card`/`transitions`） | 禁止写 Twikoo 私有覆盖样式（归属评论模块）     |
+| `src/layouts/`                           | `BaseLayout.astro`、`MainGridLayout.astro` 页面骨架                                                    | 禁止堆积业务脚本与第三方库初始化               |
+| `src/components/`                        | 纯静态 Astro UI 组件（按 `layout/post/archive/sidebar/friends/ui` 分域）                               | 禁止直接操作全局 `window` 状态                 |
+| `src/islands/`                           | 原生 Web Components 客户端群岛与路由过渡协调器                                                         | 必须遵循按需加载与 `disconnectedCallback` 清理 |
+| `src/modules/comments/`                  | 完全解耦的评论子系统（契约 + `twikoo/` 适配器 + 隔离样式 + 环境变量解析）                              | 禁止反向依赖 `astro:content` 或文章实体类型    |
+| `src/plugins/`                           | Remark / Rehype / Expressive Code / 字体子集化 Vite 插件                                               | 必须是确定性构建，禁止依赖执行顺序巧合         |
+| `src/utils/`                             | 纯函数工具层（文章聚合、Markdown 检测、URL、日期、主题存储、DOM）                                      | 禁止耦合具体页面组件                           |
+| `scripts/`                               | Node 原生可执行的 TypeScript 门禁与研发辅助脚本                                                        | 禁止使用不可擦除的私有 TS 运行时语法           |
+
+## 5. 测试与验收门禁流程
+
+每次功能完成或提交前，必须确保以下门禁全部通过：
+
+1. **静态检查、格式、行数与 Tailwind 规范门禁**：
+   ```bash
+   pnpm run lint            # oxlint 静态检查
+   pnpm run format:check    # oxfmt 格式与 Tailwind 类名排序校验（120 行宽）
+   pnpm run typecheck       # astro sync + tsc --noEmit --runExternalCode
+   pnpm run check:lines     # 单文件 <= 500 行检查
+   pnpm run check:tailwind  # Tailwind CSS v4 官方规范类名检查
+   ```
+2. **单元测试（Vitest Node）**：
+   ```bash
+   pnpm run test:unit
+   ```
+   覆盖 URL/域名解析、日期格式化、文章归档分组、诗词字体字符收集、自定义 Remark-Rehype 插件、Twikoo 环境变量解析与安全校验等核心纯逻辑。
+3. **浏览器组件测试（Vitest Browser Mode - Chromium）**：
+   ```bash
+   pnpm run test:browser
+   ```
+   在真实 Chromium 中验证 Web Components（`<theme-toggle>`、`<hue-picker>`、`<site-search>`、`<archive-filter>`、`<widget-collapse>`、`<table-of-contents>`、`<twikoo-comments>`）的 DOM 行为、ARIA 状态、主题切换与事件清理。
+4. **生产构建与全文索引**：
+   ```bash
+   pnpm run build           # astro build && pagefind --site dist
+   ```
+5. **端到端测试（Playwright）**：
+   ```bash
+   pnpm run test:e2e
+   ```
+   在桌面端（`1440×900`）与移动端（`390×844`）双视口下验证首页分页、明暗主题与色相持久化、归档按分类/标签筛选、文章页 TOC 滚动高亮与代码复制、站内搜索、友链展示、评论区视口懒加载及 ClientRouter 跨页过渡。
+
+## 6. 常用命令速查
+
+- `pnpm dev`：启动本地开发服务
+- `pnpm build`：生产构建（Astro SSG + 诗词字体子集化 + Pagefind 搜索索引）
+- `pnpm preview`：本地预览生产构建产物
+- `pnpm run check:all`：一键执行 `lint` + `format:check` + `typecheck` + `check:lines` + `check:tailwind` + `test:unit` + `test:browser`
+- `pnpm run verify:commits`：使用 `commitlint` 校验提交信息格式
+- `pnpm run new-post <filename>`：创建带标准 Frontmatter 的新文章草稿
+- `pnpm run sync:image-dims`：增量探测并同步外链图片原始像素尺寸清单
