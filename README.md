@@ -1,0 +1,125 @@
+# 雨后初晴社 (RainAfter Blog)
+
+> 雨中，听雨声轻灵。雨后，赏水木清华。聆听这广阔天地，感受那动人瞬间。
+
+**雨后初晴社**（[`https://www.rainafter.cn/`](https://www.rainafter.cn/)）个人博客源码仓库，基于 **Astro 7**、**TypeScript 7** 与 **Tailwind CSS v4** 构建，专注于纯静态预渲染（SSG）性能、细腻的共享元素视图过渡体验与高可维护性的模块化工程架构。
+
+## 核心特性
+
+- **纯静态预渲染与按需加载**：全站静态直出 HTML，首屏零前端 SPA 框架运行时；KaTeX 数学公式样式、PhotoSwipe 图片灯箱、Pagefind 全文检索与 Twikoo 评论组件均按需懒加载。
+- **OKLCH 动态主题系统**：基于原生 CSS Custom Properties 与 OKLCH 色彩空间，支持亮色 / 暗色 / 跟随系统三态无闪烁切换，以及 `0–360°` 主题色相实时调节与持久化。
+- **原地壳层换页与共享元素过渡**：基于 Astro `<ClientRouter />` 与自定义视图过渡编排器，在列表页与文章详情页之间实现封面、标题、元数据的平滑飞行过渡及顶栏 / 横幅零重挂载衔接。
+- **特色内容扩展**：
+  - `:::poem` 古风诗词卡片，搭配构建期自动扫描字符并按需子集化的辰宇落雁体 WOFF2 字体；
+  - `::github{repo="owner/repo"}` 仓库信息卡片（进入视口按需拉取并缓存）；
+  - Expressive Code 代码高亮、折叠区块、行号与一键复制；
+  - 离线外链图片尺寸清单（`src/assets/image-dimensions.json`），构建期零远程请求锁定真实宽高比，彻底消除首屏布局偏移（CLS）。
+- **解耦的评论子系统**：Twikoo 评论独立封装于 `src/modules/comments/twikoo/`，支持通过环境变量 `PUBLIC_TWIKOO_VERSION` 无代码提交升级前端版本。
+
+## 技术栈
+
+| 领域           | 选型                                                                           |
+| :------------- | :----------------------------------------------------------------------------- |
+| 框架与构建     | Astro 7（Rust 编译器 + Content Layer API）+ Vite 8                             |
+| 类型系统       | TypeScript 7（原生 `tsc --runExternalCode` + `@astrojs/ts-content-mapper`）    |
+| 样式体系       | Tailwind CSS v4（`@tailwindcss/vite`）+ 原生 CSS `@layer` 级联层               |
+| 客户端交互     | 原生 Web Components（Custom Elements）+ View Transitions API                   |
+| 站内搜索       | Pagefind 静态全文索引                                                          |
+| 代码质量与门禁 | `oxlint` + `oxfmt`（120 行宽 + Tailwind 类名自动排序）+ `husky` + `commitlint` |
+| 测试体系       | Vitest 5（Node 单元测试 + Playwright Chromium 浏览器组件测试）+ Playwright E2E |
+
+## 目录结构
+
+```text
+.
+├── docs/
+│   └── ARCHITECTURE.md          # 系统架构与渲染管线设计文档
+├── public/                      # 静态公开资源（横幅头图、Favicon、站点验证文件）
+├── scripts/                     # 原生 TypeScript 工程与门禁脚本
+│   ├── check-line-count.ts      # 单文件 ≤ 500 行门禁校验
+│   ├── check-tailwind-canonical.ts # Tailwind CSS v4 规范类名门禁与自动修复
+│   ├── new-post.ts              # 新建文章草稿脚手架
+│   ├── serve-dist.ts            # E2E 静态产物预览服务器
+│   └── sync-image-dimensions.ts # 外链图片原始像素宽高增量同步工具
+├── src/
+│   ├── assets/                  # 构建期处理的静态资产（头像、诗词字体源、图片尺寸清单）
+│   ├── components/              # 纯静态 Astro UI 组件（按 layout/post/archive/sidebar/friends/ui 分域）
+│   ├── config/                  # 站点、导航、友链、个人资料与类型配置中心
+│   ├── constants/               # 全局布局尺寸与主题模式常量
+│   ├── content/                 # Markdown 博文（posts/）与独立页面内容（spec/）
+│   ├── i18n/                    # 多语言文案字典
+│   ├── islands/                 # 原生 Web Components 客户端交互群岛与路由过渡协调器
+│   ├── layouts/                 # 页面骨架（BaseLayout / MainGridLayout）
+│   ├── modules/comments/        # 独立解耦的评论子系统（契约 + Twikoo 适配器与隔离主题层）
+│   ├── pages/                   # Astro 文件路由与 RSS 订阅源
+│   ├── plugins/                 # Remark / Rehype / Expressive Code / 诗词字体子集化插件
+│   ├── styles/                  # 原生 CSS 级联层（tokens / base / components / prose / transitions 等）
+│   └── utils/                   # 纯函数工具层（内容聚合、归档筛选、URL、日期、主题存储、DOM）
+└── tests/                       # 单元测试（unit/）、浏览器组件测试（browser/）与端到端测试（e2e/）
+```
+
+## 快速开始
+
+### 环境要求
+
+- **Node.js**：`>= 22.18.0`（推荐 Node.js 24 LTS，支持原生直接执行 `.ts` 脚本）
+- **包管理器**：`pnpm`（见 `package.json` 中的 `packageManager` 字段）
+
+### 安装与本地开发
+
+```bash
+# 安装依赖（同时自动初始化 Husky Git 钩子）
+pnpm install
+
+# 启动本地开发服务器
+pnpm dev
+
+# 构建生产静态产物并生成 Pagefind 搜索索引
+pnpm build
+
+# 本地预览生产构建产物
+pnpm preview
+```
+
+### 日常创作命令
+
+```bash
+# 在 src/content/posts/ 下创建带标准 Frontmatter 的文章草稿
+pnpm run new-post <文章文件名>
+
+# 新增包含外链图片的文章后，增量同步图片原始宽高清单以防止 CLS
+pnpm run sync:image-dims
+```
+
+## EdgeOne Pages 部署与环境变量
+
+本项目构建产物位于 `dist/`，可直接部署至 **腾讯云 EdgeOne Pages** 或任意静态站点托管平台：
+
+- **构建命令**：`pnpm run build`
+- **输出目录**：`dist`
+
+可在部署平台控制台中按需配置以下环境变量（详见 [`.env.example`](./.env.example)）：
+
+| 变量名                     | 默认值                     | 说明                                                                                                               |
+| :------------------------- | :------------------------- | :----------------------------------------------------------------------------------------------------------------- |
+| `PUBLIC_TWIKOO_VERSION`    | `2.0.20`                   | Twikoo 评论系统前端版本号。升级 Twikoo 前端时只需在 EdgeOne 控制台修改该变量并点击「重新部署」，无需新增代码提交。 |
+| `PUBLIC_TWIKOO_SCRIPT_URL` | 留空（使用 npmmirror CDN） | 可选自定义 Twikoo 前端脚本完整 URL；配置后优先于 `PUBLIC_TWIKOO_VERSION` 默认 CDN 地址。                           |
+
+## 质量校验与测试门禁
+
+```bash
+pnpm run lint            # oxlint 静态代码检查
+pnpm run format          # oxfmt 全仓格式化（120 行宽 + Tailwind 类名排序）
+pnpm run format:check    # oxfmt 格式一致性检查
+pnpm run typecheck       # astro sync + TypeScript 7 原生类型检查（覆盖 .ts 与 .astro）
+pnpm run check:lines     # 校验所有源码文件均 ≤ 500 行
+pnpm run check:tailwind  # 校验全仓 Tailwind CSS v4 类名均为官方规范写法
+pnpm run test:unit       # 运行 Vitest Node 单元测试
+pnpm run test:browser    # 运行 Vitest Browser Mode（Chromium）组件交互测试
+pnpm run test:e2e        # 运行 Playwright 全链路端到端测试
+pnpm run check:all       # 一键执行全部静态门禁与单元/浏览器测试
+```
+
+## 许可协议
+
+- 博客文章内容默认采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 许可协议（详见各文章底部版权声明）。
