@@ -1,0 +1,28 @@
+{
+  "$schema": "./node_modules/typescript/schemas/tsconfig.schema.json",
+  "extends": "astro/tsconfigs/strict",
+  "compilerOptions": {
+    "types": ["node", "unplugin-icons/types/astro"],
+    "paths": {
+      "@/*": ["./src/*"],
+      "@components/*": ["./src/components/*"],
+      "@config/*": ["./src/config/*"],
+      "@constants/*": ["./src/constants/*"],
+      "@i18n/*": ["./src/i18n/*"],
+      "@islands/*": ["./src/islands/*"],
+      "@layouts/*": ["./src/layouts/*"],
+      "@modules/*": ["./src/modules/*"],
+      "@plugins/*": ["./src/plugins/*"],
+      "@styles/*": ["./src/styles/*"],
+      "@utils/*": ["./src/utils/*"]
+    }
+  },
+  "contentMappers": [
+    {
+      "package": "@astrojs/ts-content-mapper",
+      "extensions": [".astro"]
+    }
+  ],
+  "include": [".astro/types.d.ts", "src/**/*", "scripts/**/*", "tests/**/*", "*.config.ts"],
+  "exclude": ["dist", "node_modules"]
+}

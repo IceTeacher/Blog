@@ -1,0 +1,30 @@
+# Build output
+dist/
+.astro/
+.output/
+
+# Dependencies
+node_modules/
+
+# Logs & caches
+npm-debug.log*
+pnpm-debug.log*
+.cache/
+.eslintcache
+
+# Env files
+.env
+.env.*
+!.env.example
+
+# Test & visual diff artifacts
+playwright-report/
+test-results/
+.visual-diff/
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
