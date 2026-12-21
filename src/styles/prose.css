@@ -1,0 +1,147 @@
+@layer theme, base, components, utilities, prose, comments;
+@reference "./global.css";
+
+/**
+ * 文章正文排版样式（涵盖 Markdown 富文本、Expressive Code 代码块与 PhotoSwipe 灯箱容器）
+ * 按需加载：仅在包含 Markdown 正文的页面/组件中引入。
+ */
+
+@layer prose {
+  /*
+   * Why: remark-sectionize 会按 h1/h2/h3 生成多层嵌套 <section>（如长文《GazeKeep》含 29 个嵌套章节）；
+   * 若仅用直系子代 `.custom-md > section`，所有嵌套章节都会失去跳过布局保护导致切页 300ms+ 同步 Layout 卡顿。
+   * 改为后代选择器 `.custom-md section` 使每个离屏子章节独立启用 `content-visibility: auto`，
+   * 将长文切页布局耗时从 317ms 压至 ~20ms 内，同时保持锚点跳转与 TOC 观测正常。
+   */
+  .custom-md section {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 280px;
+  }
+
+  .custom-md h1 {
+    @apply text-3xl;
+  }
+
+  .custom-md :is(h1, h2, h3, h4, h5, h6) .anchor {
+    @apply -m-0.5 ml-[0.2ch] p-0.5 no-underline opacity-0 transition select-none;
+  }
+
+  .custom-md :is(h1, h2, h3, h4, h5, h6) .anchor .anchor-icon {
+    @apply mx-[0.45ch];
+  }
+
+  .custom-md :is(h1, h2, h3, h4, h5, h6):hover .anchor {
+    @apply opacity-100;
+  }
+
+  .custom-md a:not(.no-styling) {
+    @apply link relative bg-none font-medium text-(--primary) underline decoration-(--link-underline) decoration-dashed decoration-1 underline-offset-4;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
+  .custom-md a:not(.no-styling):hover,
+  .custom-md a:not(.no-styling):active {
+    @apply decoration-transparent;
+    background: var(--btn-plain-bg-hover);
+    border-bottom: 1px dashed var(--link-hover);
+    text-decoration: none;
+  }
+
+  .custom-md :not(pre) > code {
+    @apply overflow-hidden rounded-md bg-(--inline-code-bg) px-1 py-0.5 text-(--inline-code-color);
+    font-family:
+      "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+      "Courier New", monospace;
+  }
+
+  .custom-md :not(pre) > code::before,
+  .custom-md :not(pre) > code::after {
+    content: none;
+  }
+
+  /* Why: 代码块复制按钮样式已随 pluginCustomCopyButton().baseStyles 同层注入 ec.*.css，避免 @layer prose 被无层级 all: revert 击穿 */
+
+  .custom-md .expressive-code {
+    @apply my-4;
+  }
+
+  .custom-md .expressive-code .frame {
+    box-shadow: none !important;
+  }
+
+  .custom-md .expressive-code ::selection {
+    @apply bg-(--codeblock-selection);
+  }
+
+  .custom-md :is(ul, ol) li::marker {
+    @apply text-(--primary);
+  }
+
+  .custom-md blockquote {
+    @apply relative border-transparent not-italic;
+    font-weight: inherit;
+  }
+
+  .custom-md blockquote::before {
+    @apply absolute -left-1 block h-full w-1 rounded-full bg-(--btn-regular-bg) transition content-[''];
+  }
+
+  .custom-md blockquote p::before,
+  .custom-md blockquote p::after {
+    @apply content-none;
+  }
+
+  .custom-md img {
+    border-radius: 0.75rem;
+    height: auto;
+  }
+
+  .custom-md hr {
+    border-color: var(--line-divider);
+    border-style: dashed;
+  }
+
+  .custom-md iframe {
+    border-radius: 0.75rem;
+    margin-left: auto;
+    margin-right: auto;
+    max-width: 100%;
+  }
+
+  .custom-md .katex-display {
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 0.5rem 0;
+  }
+}
+
+.pswp__button {
+  transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1) !important;
+  background-color: rgba(0, 0, 0, 0.4) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  margin-right: 0 !important;
+  width: 3rem !important;
+  height: 3rem !important;
+}
+
+.pswp__button:hover {
+  background-color: rgba(0, 0, 0, 0.5) !important;
+}
+
+.pswp__button--zoom,
+.pswp__button--close {
+  margin-top: 1rem !important;
+  border-radius: 0.75rem !important;
+}
+
+.pswp__button--zoom {
+  margin-right: 0.625rem !important;
+}
+
+.pswp__button--close {
+  margin-right: 1rem !important;
+}

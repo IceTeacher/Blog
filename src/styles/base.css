@@ -1,0 +1,49 @@
+/**
+ * 基础排版与原生 CSS 滚动条美化层
+ *
+ * Why: 采用标准 CSS `scrollbar-color` 与 WebKit 滚动条伪元素实现轻量细滚动条外观，
+ * 零第三方滚动条脚本运行时开销，同时保持浏览器原生 `window.scrollTo` 与平滑滚动行为。
+ */
+
+@layer base {
+  html {
+    background-color: var(--page-bg);
+    font-size: 14px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-bg) transparent;
+  }
+
+  @media (min-width: 768px) {
+    html {
+      font-size: 16px;
+    }
+  }
+
+  ::-webkit-scrollbar {
+    width: 0.5rem;
+    height: 0.5rem;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-bg);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--scrollbar-bg-hover);
+  }
+
+  ::-webkit-scrollbar-thumb:active {
+    background-color: var(--scrollbar-bg-active);
+  }
+
+  ::selection {
+    background-color: var(--selection-bg);
+  }
+}
