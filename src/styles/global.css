@@ -1,0 +1,22 @@
+@layer theme, base, components, utilities, prose, comments;
+
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+/* Why: 采用基于类名（`html.dark`）的显式深色模式变体，便于主题切换器控制亮/暗/跟随系统三种状态 */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans:
+    "Roboto", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial,
+    "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-mono:
+    "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New",
+    monospace;
+}
+
+@import "./tokens.css";
+@import "./base.css";
+@import "./components.css";
+@import "./image-shimmer.css";
+@import "./transitions.css";

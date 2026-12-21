@@ -1,0 +1,83 @@
+@layer theme, base, components, utilities, prose, comments;
+@reference "./global.css";
+
+/**
+ * 古风诗词卡片样式（配合构建期按需子集化的辰宇落雁体 WOFF2 字体）
+ */
+
+@font-face {
+  font-family: "ChenYuluoyan";
+  src: url("/fonts/ChenYuluoyan.woff2") format("woff2");
+  font-display: swap;
+}
+
+@layer prose {
+  .poem-card {
+    @apply relative isolate my-6 rounded-xl p-10;
+    @apply bg-[url('/poem-card/light.jpg')] bg-cover bg-top bg-no-repeat;
+    @apply dark:bg-[url('/poem-card/dark.jpg')] dark:bg-center dark:before:bg-black/30;
+    @apply before:absolute before:inset-0 before:rounded-xl before:backdrop-blur-md;
+    @apply bg-size-[105%_auto] hover:bg-size-[115%_auto];
+    @apply transition-[background-size] duration-500;
+    @apply before:transition-[backdrop-filter] before:duration-500;
+    @apply hover:before:backdrop-blur-lg;
+    box-shadow:
+      1.1px 1.1px 1.4px rgba(0, 0, 0, 0.008),
+      2.7px 2.7px 3.3px rgba(0, 0, 0, 0.012),
+      5px 5px 6.3px rgba(0, 0, 0, 0.015),
+      8.9px 8.9px 11.2px rgba(0, 0, 0, 0.018),
+      16.7px 16.7px 20.9px rgba(0, 0, 0, 0.022),
+      40px 40px 50px rgba(0, 0, 0, 0.03);
+  }
+
+  .poem-header,
+  .poem-content {
+    @apply relative z-10;
+  }
+
+  .poem-header {
+    font-family: serif;
+  }
+
+  .poem-title {
+    @apply mr-3 text-2xl font-bold text-gray-800 dark:text-gray-100;
+  }
+
+  .poem-author {
+    @apply text-lg text-gray-600 dark:text-gray-300;
+  }
+
+  .poem-content {
+    @apply flex w-full flex-col text-4xl leading-relaxed text-gray-800 dark:text-gray-100;
+    font-family: "ChenYuluoyan", serif;
+    white-space: pre-wrap;
+  }
+
+  .poem-paragraph {
+    @apply mb-2 last:mb-0;
+    white-space: pre-wrap;
+  }
+
+  .poem-line {
+    @apply my-2 block w-fit max-w-full tracking-wider;
+    white-space: pre-wrap;
+  }
+
+  @media (max-width: 768px) {
+    .poem-card {
+      @apply p-6;
+    }
+
+    .poem-content {
+      @apply text-3xl;
+    }
+
+    .poem-title {
+      @apply text-xl;
+    }
+
+    .poem-author {
+      @apply text-base;
+    }
+  }
+}

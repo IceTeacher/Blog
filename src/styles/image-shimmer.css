@@ -1,0 +1,167 @@
+/**
+ * 全站图片加载斜向非线性扫光动画层
+ *
+ * Why:
+ * 1. 亮/暗双主题全部采用 OKLCH 动态 `--hue` 令牌，使扫光与全站主题色自然融合；
+ * 2. 容器型图片（ImageWrapper、FriendCard）采用伪元素 `transform: translate3d(...) skewX(-18deg)`
+ *    GPU 合成层扫光，零布局抖动与重绘；
+ * 3. 正文裸 `<img>` 不包裹外层 `<div>` 以避免破坏文章中原生 HTML Flex/Grid `width="50%"` 排版，
+ *    通过 `112deg` 斜向多段渐变 + 非线性 `background-position` 实现统一观感；
+ * 4. 图片进入 `loaded` 或 `error` 态后立即移除动画与背景底色，防止透明 SVG/PNG 透底及后台动画常驻耗电。
+ */
+
+:root {
+  --img-shimmer-base: oklch(0.93 0.012 var(--hue));
+  --img-shimmer-edge: oklch(0.96 0.01 var(--hue) / 0.35);
+  --img-shimmer-highlight: oklch(0.99 0.006 var(--hue) / 0.9);
+}
+
+:root.dark {
+  --img-shimmer-base: oklch(0.26 0.018 var(--hue));
+  --img-shimmer-edge: oklch(0.35 0.026 var(--hue) / 0.25);
+  --img-shimmer-highlight: oklch(0.45 0.038 var(--hue) / 0.52);
+}
+
+/* 非线性斜向扫光：前 64% 以 cubic-bezier(0.22, 1, 0.36, 1) 聚光疾掠并柔缓减速，后 36% 屏外短暂呼吸停顿 */
+@keyframes img-light-sweep {
+  0% {
+    transform: translate3d(-120%, 0, 0) skewX(-18deg);
+    opacity: 0.72;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  64% {
+    transform: translate3d(120%, 0, 0) skewX(-18deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(120%, 0, 0) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+@keyframes img-bg-sweep {
+  0% {
+    background-position: 140% 0;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  64% {
+    background-position: -60% 0;
+  }
+  100% {
+    background-position: -60% 0;
+  }
+}
+
+@keyframes img-soft-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@layer components {
+  /* 容器型图片（封面、头像等）加载态：仅在接近/进入视口（data-img-in-view）时播放扫光，避免离屏空转动画 */
+  [data-img-shimmer="loading"] {
+    background-color: var(--img-shimmer-base);
+  }
+
+  [data-img-shimmer="loading"][data-img-in-view="true"]::after {
+    content: "";
+    position: absolute;
+    inset: -15% -35%;
+    pointer-events: none;
+    z-index: 2;
+    background: linear-gradient(
+      108deg,
+      transparent 24%,
+      var(--img-shimmer-edge) 41%,
+      var(--img-shimmer-highlight) 50%,
+      var(--img-shimmer-edge) 59%,
+      transparent 76%
+    );
+    will-change: transform;
+    animation: img-light-sweep 1.85s infinite;
+  }
+
+  [data-img-shimmer="loading"] > img {
+    opacity: 0;
+  }
+
+  /* 容器型图片就绪态：立即释放伪元素动画并还原透明底色 */
+  [data-img-shimmer="loaded"] {
+    background-color: transparent;
+  }
+
+  [data-img-shimmer="loaded"]::after,
+  [data-img-shimmer="error"]::after {
+    content: none;
+    animation: none;
+  }
+
+  [data-img-shimmer="loaded"] > img {
+    opacity: 1;
+  }
+
+  [data-img-shimmer="loaded"][data-img-reveal="true"] > img {
+    animation: img-soft-reveal 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  /* 友链头像加载失败时隐藏破损图标，优雅回退至首字徽章 */
+  [data-img-shimmer="error"][data-img-fallback="hide-on-error"] > img {
+    opacity: 0;
+  }
+
+  /* 正文裸 <img> 加载态（保留原生 HTML width="50%" 等 Flex/Grid 几何约束，视口内才启动扫光） */
+  img[data-img-state="loading"] {
+    background-color: var(--img-shimmer-base);
+  }
+
+  img[data-img-state="loading"][data-img-in-view="true"] {
+    background-image: linear-gradient(
+      112deg,
+      transparent 28%,
+      var(--img-shimmer-edge) 43%,
+      var(--img-shimmer-highlight) 50%,
+      var(--img-shimmer-edge) 57%,
+      transparent 72%
+    );
+    background-size: 260% 100%;
+    background-repeat: no-repeat;
+    animation: img-bg-sweep 1.85s infinite;
+  }
+
+  img[data-img-state="loaded"] {
+    background-color: transparent;
+    background-image: none;
+    animation: none;
+  }
+
+  img[data-img-state="loaded"][data-img-reveal="true"] {
+    animation: img-soft-reveal 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  img[data-img-state="error"] {
+    background-color: var(--img-shimmer-base);
+    background-image: none;
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-img-shimmer="loading"]::after {
+    content: none;
+    animation: none !important;
+  }
+
+  img[data-img-state="loading"] {
+    background-image: none !important;
+    animation: none !important;
+  }
+
+  [data-img-shimmer="loaded"][data-img-reveal="true"] > img,
+  img[data-img-state="loaded"][data-img-reveal="true"] {
+    animation: none !important;
+  }
+}
