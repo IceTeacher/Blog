@@ -1,0 +1,226 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("左侧固钉与站内平滑过渡回归验证", () => {
+  test("桌面端首页与内页左侧固钉精准锁定 16px，窗口缩放无滞后", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop-chromium", "固钉偏移补偿仅在桌面端生效");
+
+    // 1. 1920x1080（复现用户截图分辨率）
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto("/", { waitUntil: "networkidle" });
+
+    const home1080 = await page.evaluate(() => {
+      const extendPx = Number.parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue("--banner-height-extend"),
+      );
+      const sticky = document.getElementById("sidebar-sticky")!;
+      const computedTop = Number.parseFloat(getComputedStyle(sticky).top);
+      return { extendPx, computedTop };
+    });
+
+    expect(home1080.extendPx).toBeGreaterThan(200);
+    expect(Math.abs(home1080.computedTop - (16 - home1080.extendPx))).toBeLessThanOrEqual(1);
+
+    // 滚动 0 -> 1200 -> 1800 验证吸顶位置始终为 16px ± 1px
+    for (const y of [0, 400, 800, 1200, 1800]) {
+      await page.evaluate((pos) => window.scrollTo(0, pos), y);
+      await page.waitForTimeout(40);
+      const rectInfo = await page.evaluate(() => {
+        const profile = document.getElementById("sidebar")!.firstElementChild!;
+        const sticky = document.getElementById("sidebar-sticky")!;
+        return {
+          profileBottom: profile.getBoundingClientRect().bottom,
+          stickyTop: sticky.getBoundingClientRect().top,
+        };
+      });
+      if (rectInfo.profileBottom > 0) {
+        expect(Math.abs(rectInfo.stickyTop - rectInfo.profileBottom - 16)).toBeLessThanOrEqual(2);
+      } else {
+        expect(Math.abs(rectInfo.stickyTop - 16)).toBeLessThanOrEqual(1.5);
+      }
+    }
+
+    // 2. 窗口缩放后立即校验，确保无 700ms transition 滞后漂移
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => window.scrollTo(0, 1200));
+    await page.waitForTimeout(50);
+    const afterResizeTop = await page.evaluate(
+      () => document.getElementById("sidebar-sticky")!.getBoundingClientRect().top,
+    );
+    expect(Math.abs(afterResizeTop - 16)).toBeLessThanOrEqual(1.5);
+
+    // 3. 非首页（长文章页）吸顶校验：滚动超过个人资料卡高度后同样精准吸顶于 16px
+    await page.goto(
+      "/posts/%E4%B8%BA%E4%BD%A0%E7%9A%84-android-%E8%AE%BE%E5%A4%87%E8%A1%A5%E9%BD%90%E6%B3%A8%E8%A7%86%E4%BF%9D%E4%BA%AE%E5%8A%9F%E8%83%BD--gazekeep-%E4%BD%BF%E7%94%A8%E6%8C%87%E5%8D%97/",
+      { waitUntil: "networkidle" },
+    );
+    await page.evaluate(() => window.scrollTo(0, 1200));
+    await page.waitForTimeout(50);
+    const postStickyTop = await page.evaluate(
+      () => document.getElementById("sidebar-sticky")!.getBoundingClientRect().top,
+    );
+    expect(Math.abs(postStickyTop - 16)).toBeLessThanOrEqual(1.5);
+  });
+
+  test("桌面端站内切页 Header 零虚化零跳变、壳层原地保留且 Banner 平滑伸缩", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop-chromium", "桌面端全壳层过渡验证");
+
+    const pageErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page.waitForTimeout(400);
+
+    // 记录壳层 DOM 实例引用，并在 rAF 中连续采样 Header 与 Banner 状态
+    await page.evaluate(() => {
+      const w = window as unknown as Record<string, unknown>;
+      w.testOrigNavbar = document.getElementById("navbar");
+      w.testOrigNavbarWrap = document.getElementById("navbar-wrapper");
+      w.testOrigBannerWrap = document.getElementById("banner-wrapper");
+      w.testOrigMainGrid = document.getElementById("main-grid");
+
+      const probe = {
+        active: false,
+        navMinOpacity: 1,
+        navMaxTopShift: 0,
+        vtPseudoCount: 0,
+        bannerTops: [] as number[],
+        mainGridTops: [] as number[],
+      };
+      w.testTransitionProbe = probe;
+
+      const tick = () => {
+        if (probe.active) {
+          const nav = document.getElementById("navbar");
+          const navWrap = document.getElementById("navbar-wrapper");
+          const bannerWrap = document.getElementById("banner-wrapper");
+          const mainGrid = document.getElementById("main-grid");
+          if (nav && navWrap) {
+            const op = Number(getComputedStyle(nav).opacity) * Number(getComputedStyle(navWrap).opacity);
+            probe.navMinOpacity = Math.min(probe.navMinOpacity, op);
+            probe.navMaxTopShift = Math.max(
+              probe.navMaxTopShift,
+              Math.abs(Math.round(nav.getBoundingClientRect().top)),
+            );
+          }
+          if (bannerWrap) probe.bannerTops.push(Math.round(bannerWrap.getBoundingClientRect().top));
+          if (mainGrid) probe.mainGridTops.push(Math.round(mainGrid.getBoundingClientRect().top));
+          const pseudos = document
+            .getAnimations()
+            .filter((a) =>
+              Boolean((a.effect as KeyframeEffect | null)?.pseudoElement?.startsWith("::view-transition")),
+            );
+          probe.vtPseudoCount = Math.max(probe.vtPseudoCount, pseudos.length);
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+
+    // A. Home (scrollY=0) -> Archive
+    await page.evaluate(() => {
+      const probe = (window as unknown as Record<string, Record<string, unknown>>).testTransitionProbe!;
+      probe.navMinOpacity = 1;
+      probe.navMaxTopShift = 0;
+      probe.vtPseudoCount = 0;
+      probe.bannerTops = [];
+      probe.mainGridTops = [];
+      probe.active = true;
+    });
+    await page.click('nav a[href="/archive/"]');
+    await page.waitForURL("**/archive/");
+    await page.waitForTimeout(650);
+
+    const hopA = await page.evaluate(() => {
+      const w = window as unknown as Record<string, unknown>;
+      const probe = w.testTransitionProbe as {
+        active: boolean;
+        navMinOpacity: number;
+        navMaxTopShift: number;
+        vtPseudoCount: number;
+        bannerTops: number[];
+        mainGridTops: number[];
+      };
+      probe.active = false;
+      return {
+        sameNavbar: document.getElementById("navbar") === w.testOrigNavbar,
+        sameNavbarWrap: document.getElementById("navbar-wrapper") === w.testOrigNavbarWrap,
+        sameBannerWrap: document.getElementById("banner-wrapper") === w.testOrigBannerWrap,
+        sameMainGrid: document.getElementById("main-grid") === w.testOrigMainGrid,
+        navMinOpacity: probe.navMinOpacity,
+        navMaxTopShift: probe.navMaxTopShift,
+        vtPseudoCount: probe.vtPseudoCount,
+        distinctBannerTops: new Set(probe.bannerTops).size,
+        distinctMainGridTops: new Set(probe.mainGridTops).size,
+        isHome: document.body.classList.contains("is-home"),
+        title: document.title,
+      };
+    });
+
+    expect(hopA.sameNavbar).toBe(true);
+    expect(hopA.sameNavbarWrap).toBe(true);
+    expect(hopA.sameBannerWrap).toBe(true);
+    expect(hopA.sameMainGrid).toBe(true);
+    expect(hopA.navMinOpacity).toBeGreaterThanOrEqual(0.99);
+    expect(hopA.navMaxTopShift).toBeLessThanOrEqual(1);
+    expect(hopA.vtPseudoCount).toBe(0);
+    // 捕获至少 3 个不同高度帧，证明 Banner 与主栅格在真实平滑伸缩而非单帧瞬跳
+    expect(hopA.distinctBannerTops).toBeGreaterThanOrEqual(3);
+    expect(hopA.distinctMainGridTops).toBeGreaterThanOrEqual(3);
+    expect(hopA.isHome).toBe(false);
+    expect(hopA.title).toContain("归档");
+
+    // B. Archive -> Home，再滚落隐藏 Navbar 后点击当前视口内可见的文章卡片（不触发提前回滚）
+    await page.click('nav a[href="/"]');
+    await page.waitForURL(/\/$/);
+    await page.waitForTimeout(600);
+    await page.evaluate(() => window.scrollTo(0, 1000));
+    await page.waitForTimeout(250);
+    await expect(page.locator("#navbar-wrapper")).toHaveClass(/navbar-hidden/);
+
+    await page.locator('article a[href^="/posts/"]').nth(3).click();
+    await page.waitForURL("**/posts/**");
+    await page.waitForTimeout(400);
+
+    const postAfterScroll = await page.evaluate(() => {
+      const nav = document.getElementById("navbar")!;
+      const navWrap = document.getElementById("navbar-wrapper")!;
+      return {
+        navHidden: navWrap.classList.contains("navbar-hidden"),
+        navTop: Math.round(nav.getBoundingClientRect().top) || 0,
+        navOpacity: Number(getComputedStyle(nav).opacity),
+        hasPostHeading: Boolean(document.querySelector("#post-container h1")),
+        hasTwikoo: Boolean(document.querySelector("twikoo-comments")),
+      };
+    });
+    expect(postAfterScroll.navHidden).toBe(false);
+    expect(postAfterScroll.navTop).toBe(0);
+    expect(postAfterScroll.navOpacity).toBe(1);
+    expect(postAfterScroll.hasPostHeading).toBe(true);
+    expect(postAfterScroll.hasTwikoo).toBe(true);
+
+    // C. 非 MainGridLayout 页面（404）返回首页回退换页正常
+    await page.goto("/404/", { waitUntil: "networkidle" });
+    await page.click('a[href="/"]');
+    await page.waitForURL(/\/$/);
+    await expect(page.locator("#main-content article")).toHaveCount(8);
+
+    expect(pageErrors).toEqual([]);
+  });
+
+  test("prefers-reduced-motion: reduce 下禁用过渡位移动画", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop-chromium", "桌面端无障碍动效校验");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page.click('nav a[href="/archive/"]');
+    await page.waitForURL("**/archive/");
+    const state = await page.evaluate(() => {
+      const cw = document.getElementById("content-wrapper")!;
+      return {
+        animationName: getComputedStyle(cw).animationName,
+        opacity: Number(getComputedStyle(cw).opacity),
+      };
+    });
+    expect(state.animationName).toBe("none");
+    expect(state.opacity).toBe(1);
+  });
+});
