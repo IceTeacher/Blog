@@ -1,0 +1,21 @@
+---
+import Categories from "./Categories.astro";
+import Profile from "./Profile.astro";
+import Tags from "./Tags.astro";
+
+interface Props {
+  class?: string;
+}
+
+const { class: className } = Astro.props;
+---
+
+<aside id="sidebar" class:list={[className, "w-full"]}>
+  <div class="mb-4 flex w-full flex-col gap-4" transition:persist="sidebar-profile">
+    <Profile />
+  </div>
+  <div id="sidebar-sticky" class="sticky flex w-full flex-col gap-4">
+    <Categories class="onload-animation" style="animation-delay: 150ms" />
+    <Tags class="onload-animation" style="animation-delay: 200ms" />
+  </div>
+</aside>

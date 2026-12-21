@@ -1,0 +1,54 @@
+---
+import { siteConfig } from "@config/site";
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import IconRotateLeft from "~icons/fa6-solid/arrow-rotate-left";
+
+const defaultHue = siteConfig.themeColor.hue;
+---
+
+<hue-picker
+  id="display-setting"
+  data-default-hue={defaultHue}
+  class="float-panel float-panel-closed absolute right-4 block w-80 px-4 py-4 transition-all"
+>
+  <div class="mb-3 flex flex-row items-center justify-between gap-2">
+    <div class="relative ml-3 flex gap-2 text-lg font-bold text-neutral-900 transition before:absolute before:top-[0.33rem] before:-left-3 before:h-4 before:w-1 before:rounded-md before:bg-(--primary) dark:text-neutral-100">
+      {i18n(I18nKey.themeColor)}
+      <button
+        type="button"
+        data-reset-hue
+        aria-label="恢复默认主题色"
+        class="btn-regular pointer-events-none h-7 w-7 rounded-md opacity-0 active:scale-90"
+      >
+        <span class="flex items-center justify-center text-(--btn-content)">
+          <IconRotateLeft class="text-[0.875rem]" />
+        </span>
+      </button>
+    </div>
+    <div class="flex gap-1">
+      <div
+        id="hueValue"
+        class="flex h-7 w-10 items-center justify-center rounded-md bg-(--btn-regular-bg) text-sm font-bold text-(--btn-content) transition"
+      >
+        {defaultHue}
+      </div>
+    </div>
+  </div>
+  <div class="h-6 w-full rounded bg-[oklch(0.80_0.10_0)] px-1 select-none dark:bg-[oklch(0.70_0.10_0)]">
+    <input
+      aria-label={i18n(I18nKey.themeColor)}
+      type="range"
+      min="0"
+      max="360"
+      step="5"
+      value={defaultHue}
+      class="hue-slider"
+      id="colorSlider"
+    />
+  </div>
+</hue-picker>
+
+<script>
+  import "@islands/hue-picker";
+</script>

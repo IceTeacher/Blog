@@ -1,0 +1,24 @@
+---
+import BaseLayout from "@layouts/BaseLayout.astro";
+import { url } from "@utils/url-utils";
+import IconChevronRight from "~icons/material-symbols/chevron-right-rounded";
+---
+
+<BaseLayout title="页面未找到">
+  <div class="flex h-screen w-screen items-center justify-center bg-[#eaeef5] px-4 dark:bg-[#090d13]">
+    <div class="relative m-auto min-h-80 w-full max-w-160 overflow-hidden rounded-xl bg-white shadow-sm dark:bg-[#1a1f2e]">
+      <div class="relative z-10 flex h-full w-full flex-col justify-between gap-8 px-9 py-6 text-black/75 dark:text-white">
+        <div class="flex items-baseline gap-4">
+          <h1 class="text-[5rem] leading-none font-bold">404</h1>
+          <p class="text-[2rem]">页面未找到</p>
+        </div>
+        <a href={url("/")} class="inline-block overflow-hidden font-bold">
+          <div class="flex h-15 max-w-fit transform items-center justify-start gap-2 rounded-2xl bg-[#e4efff] px-5 text-[#4272b8] transition-all duration-200 hover:bg-[#d9e9ff] active:scale-95 active:bg-[#cfe4ff] dark:bg-[#1e2943] dark:text-[#7aa4e3] dark:hover:bg-[#243352] dark:active:bg-[#2a3c61]">
+            返回首页
+            <IconChevronRight class="text-[1.75rem]" />
+          </div>
+        </a>
+      </div>
+    </div>
+  </div>
+</BaseLayout>

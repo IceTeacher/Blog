@@ -1,0 +1,92 @@
+---
+import type { Page } from "astro";
+import { url } from "@utils/url-utils";
+import IconChevronLeft from "~icons/material-symbols/chevron-left-rounded";
+import IconChevronRight from "~icons/material-symbols/chevron-right-rounded";
+import IconMoreHoriz from "~icons/material-symbols/more-horiz";
+
+interface Props {
+  page: Page;
+  class?: string;
+  style?: string;
+}
+
+const { page, style, class: className } = Astro.props;
+
+const HIDDEN = -1;
+const ADJ_DIST = 2;
+const VISIBLE = ADJ_DIST * 2 + 1;
+
+let count = 1;
+let l = page.currentPage;
+let r = page.currentPage;
+while (l - 1 > 0 && r + 1 <= page.lastPage && count + 2 <= VISIBLE) {
+  count += 2;
+  l--;
+  r++;
+}
+while (l - 1 > 0 && count < VISIBLE) {
+  count++;
+  l--;
+}
+while (r + 1 <= page.lastPage && count < VISIBLE) {
+  count++;
+  r++;
+}
+
+const pages: number[] = [];
+if (l > 1) pages.push(1);
+if (l === 3) pages.push(2);
+if (l > 3) pages.push(HIDDEN);
+for (let i = l; i <= r; i++) pages.push(i);
+if (r < page.lastPage - 2) pages.push(HIDDEN);
+if (r === page.lastPage - 2) pages.push(page.lastPage - 1);
+if (r < page.lastPage) pages.push(page.lastPage);
+
+const getPageUrl = (p: number) => (p === 1 ? "/" : `/${p}/`);
+---
+
+<nav aria-label="文章分页" class:list={[className, "flex flex-row justify-center gap-3"]} style={style}>
+  {page.url.prev ? (
+    <a href={page.url.prev} aria-label="上一页" class="btn-card h-11 w-11 overflow-hidden rounded-lg text-(--primary)">
+      <IconChevronLeft class="text-[1.75rem]" />
+    </a>
+  ) : (
+    <span aria-hidden="true" class="btn-card disabled h-11 w-11 overflow-hidden rounded-lg text-(--primary)">
+      <IconChevronLeft class="text-[1.75rem]" />
+    </span>
+  )}
+  <div class="flex flex-row items-center rounded-lg bg-(--card-bg) font-bold text-neutral-700 dark:text-neutral-300">
+    {pages.map((p) => {
+      if (p === HIDDEN) return <IconMoreHoriz class="mx-1" />;
+      if (p === page.currentPage) {
+        return (
+          <div
+            aria-current="page"
+            class="flex h-11 w-11 items-center justify-center rounded-lg bg-(--primary) font-bold text-white dark:text-black/70"
+          >
+            {p}
+          </div>
+        );
+      }
+      return (
+        <a
+          href={url(getPageUrl(p))}
+          aria-label={`第 ${p} 页`}
+          class="btn-card h-11 w-11 overflow-hidden rounded-lg active:scale-[0.85]"
+        >
+          {p}
+        </a>
+      );
+    })}
+  </div>
+  {page.url.next ? (
+    <a href={page.url.next} aria-label="下一页" class="btn-card h-11 w-11 overflow-hidden rounded-lg text-(--primary)">
+      <IconChevronRight class="text-[1.75rem]" />
+    </a>
+  ) : (
+    <span aria-hidden="true" class="btn-card disabled h-11 w-11 overflow-hidden rounded-lg text-(--primary)">
+      <IconChevronRight class="text-[1.75rem]" />
+    </span>
+  )}
+</nav>

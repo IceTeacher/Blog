@@ -1,0 +1,26 @@
+---
+import FriendCard from "@components/friends/FriendCard.astro";
+import SiteExchangeCard from "@components/friends/SiteExchangeCard.astro";
+import { friendLinks } from "@config/friends";
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import CommentSection from "@modules/comments/CommentSection.astro";
+---
+
+<MainGridLayout title={i18n(I18nKey.friends)} description="雨后初晴社的友情链接 — 与志同道合的独立博客同行">
+  <section class="card-base onload-animation mb-4 p-6 md:p-8">
+    <h1 class="text-90 mb-6 text-2xl font-bold md:text-3xl">{i18n(I18nKey.friends)}</h1>
+
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+      {friendLinks.map((friend) => (
+        <FriendCard friend={friend} />
+      ))}
+    </div>
+  </section>
+
+  <SiteExchangeCard />
+
+  <!-- Why: 固定使用 /friends 评论路径，确保线上友链申请留言持续关联 -->
+  <CommentSection path="/friends" />
+</MainGridLayout>

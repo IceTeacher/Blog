@@ -1,0 +1,38 @@
+---
+import type { CommentMountProps } from "../types";
+import { resolveTwikooScriptUrl, twikooConfig } from "./config";
+import "./theme.css";
+
+type Props = CommentMountProps;
+
+const { path } = Astro.props;
+const scriptUrl = resolveTwikooScriptUrl(twikooConfig);
+---
+
+<twikoo-comments
+  class="twikoo-theme-scope block"
+  data-env-id={twikooConfig.envId}
+  data-path={path}
+  data-script-url={scriptUrl}
+  data-lang={twikooConfig.lang}
+  data-lazy-margin={twikooConfig.lazyRootMargin}
+  data-state="idle"
+>
+  <div data-twikoo-status class="text-50 flex items-center justify-center gap-2 py-8 text-sm" aria-live="polite">
+    <span class="inline-block h-2 w-2 animate-pulse rounded-full bg-(--primary)"></span>
+    <span>正在加载评论…</span>
+  </div>
+
+  <div data-twikoo-error class="text-50 hidden py-6 text-center text-sm">
+    <p class="mb-3">评论暂时加载失败，请稍后再试。</p>
+    <button type="button" data-twikoo-retry class="btn-regular mx-auto rounded-lg px-4 py-2 text-sm font-medium">
+      重新加载
+    </button>
+  </div>
+
+  <div id="tcomment" data-twikoo-mount></div>
+</twikoo-comments>
+
+<script>
+  import "./twikoo-element";
+</script>

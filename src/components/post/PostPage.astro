@@ -1,0 +1,33 @@
+---
+import type { EnrichedPost } from "@utils/content-utils";
+import { getPostUrlBySlug } from "@utils/url-utils";
+import type { Page } from "astro";
+import PostCard from "./PostCard.astro";
+
+interface Props {
+  page: Page<EnrichedPost>;
+}
+
+const { page } = Astro.props;
+const interval = 50;
+---
+
+<div class="mb-4 flex flex-col rounded-(--radius-large) bg-(--card-bg) py-1 transition md:gap-4 md:bg-transparent md:py-0">
+  {page.data.map((item, idx) => (
+    <PostCard
+      entry={item.entry}
+      slug={item.slug}
+      title={item.entry.data.title}
+      tags={item.entry.data.tags}
+      category={item.entry.data.category}
+      published={item.entry.data.published}
+      updated={item.entry.data.updated}
+      url={getPostUrlBySlug(item.slug)}
+      image={item.entry.data.image}
+      description={item.entry.data.description}
+      loading={idx === 0 ? "eager" : "lazy"}
+      class="onload-animation"
+      style={`animation-delay: calc(var(--content-delay) + ${idx * interval}ms)`}
+    />
+  ))}
+</div>

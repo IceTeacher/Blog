@@ -1,0 +1,15 @@
+---
+import { twikooConfig } from "./twikoo/config";
+import TwikooWidget from "./twikoo/TwikooWidget.astro";
+import type { CommentMountProps } from "./types";
+
+type Props = CommentMountProps;
+
+const { path, class: className } = Astro.props;
+---
+
+{twikooConfig.enable && (
+  <section aria-label="评论区" class:list={["card-base onload-animation mb-4 p-6", className]} data-pagefind-ignore>
+    <TwikooWidget path={path} />
+  </section>
+)}

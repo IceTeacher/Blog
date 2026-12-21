@@ -1,0 +1,57 @@
+---
+import "@fontsource-variable/jetbrains-mono";
+import "@fontsource-variable/jetbrains-mono/wght-italic.css";
+import "@styles/prose.css";
+import "@styles/admonitions.css";
+import "@styles/github-card.css";
+import "@styles/poem-card.css";
+
+interface Props {
+  class?: string;
+}
+
+const { class: className } = Astro.props;
+---
+
+<div data-pagefind-body class:list={["custom-md prose prose-base max-w-none! dark:prose-invert", className]}>
+  <slot />
+</div>
+
+<script>
+  import "@islands/github-repo-card";
+  import "@islands/image-lightbox";
+  import { copyTextToClipboard } from "@utils/dom-utils";
+
+  const COPY_KEY = "__rainafterCodeCopyBound";
+  const store = window as unknown as Record<string, boolean>;
+  if (!store[COPY_KEY]) {
+    store[COPY_KEY] = true;
+    document.addEventListener("click", async (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const copyBtn = target.closest(".copy-btn");
+      if (!copyBtn) return;
+
+      const preEl = copyBtn.closest("pre");
+      const codeEl = preEl?.querySelector("code");
+      const code = Array.from(codeEl?.querySelectorAll(".code:not(summary *)") ?? [])
+        .map((el) => el.textContent ?? "")
+        .map((text) => (text === "\n" ? "" : text))
+        .join("\n");
+
+      const copied = await copyTextToClipboard(code);
+      if (!copied) return;
+
+      const prevTimer = copyBtn.getAttribute("data-timeout-id");
+      if (prevTimer) window.clearTimeout(Number.parseInt(prevTimer, 10));
+
+      copyBtn.classList.add("success");
+      copyBtn.setAttribute("aria-label", "已复制");
+      const timerId = window.setTimeout(() => {
+        copyBtn.classList.remove("success");
+        copyBtn.setAttribute("aria-label", "复制代码");
+      }, 1000);
+      copyBtn.setAttribute("data-timeout-id", String(timerId));
+    });
+  }
+</script>

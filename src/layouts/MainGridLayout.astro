@@ -1,0 +1,158 @@
+---
+import BackToTop from "@components/layout/BackToTop.astro";
+import Footer from "@components/layout/Footer.astro";
+import Navbar from "@components/layout/Navbar.astro";
+import SideBar from "@components/sidebar/SideBar.astro";
+import TOC from "@components/sidebar/TOC.astro";
+import ImageWrapper from "@components/ui/ImageWrapper.astro";
+import { siteConfig } from "@config/site";
+import { BANNER_HEIGHT, BANNER_HEIGHT_EXTEND, MAIN_PANEL_OVERLAPS_BANNER_HEIGHT } from "@constants/layout";
+import type { MarkdownHeading } from "astro";
+import IconExternal from "~icons/fa6-solid/arrow-up-right-from-square";
+import IconCopyright from "~icons/material-symbols/copyright-outline-rounded";
+import BaseLayout from "./BaseLayout.astro";
+
+interface Props {
+  title?: string;
+  banner?: string;
+  description?: string;
+  lang?: string;
+  setOGTypeArticle?: boolean;
+  publishedTime?: string;
+  modifiedTime?: string;
+  headings?: MarkdownHeading[];
+}
+
+const { title, banner, description, lang, setOGTypeArticle, publishedTime, modifiedTime, headings = [] } = Astro.props;
+
+const hasBannerCredit = siteConfig.banner.enable && siteConfig.banner.credit.enable;
+const hasBannerLink = Boolean(siteConfig.banner.credit.url);
+
+const mainPanelTop = siteConfig.banner.enable
+  ? `calc(${BANNER_HEIGHT}vh - ${MAIN_PANEL_OVERLAPS_BANNER_HEIGHT}rem)`
+  : "5.5rem";
+---
+
+<BaseLayout
+  title={title}
+  banner={banner}
+  description={description}
+  lang={lang}
+  setOGTypeArticle={setOGTypeArticle}
+  publishedTime={publishedTime}
+  modifiedTime={modifiedTime}
+>
+  <slot slot="head" name="head" />
+
+  <!-- 顶部导航栏（站内切页由 router-bridge 原地保留，跨布局切页由 transition:persist 兜底） -->
+  <div id="top-row" class="pointer-events-none relative z-50 w-full px-0">
+    <div
+      id="navbar-wrapper"
+      class="pointer-events-auto sticky top-0 w-full transition-[opacity,translate] duration-200 ease-out"
+      transition:persist="global-navbar"
+    >
+      <Navbar />
+    </div>
+  </div>
+
+  <!-- 顶部 Banner（站内切页原地保留，配合 body.is-home 触发 GPU 合成层平滑伸缩） -->
+  {siteConfig.banner.enable && (
+    <div
+      id="banner-wrapper"
+      class="absolute z-10 w-full overflow-hidden transition-[translate] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[translate]"
+      style={`top: -${BANNER_HEIGHT_EXTEND}vh`}
+      transition:persist="global-banner"
+    >
+      <ImageWrapper
+        id="banner"
+        alt="博客顶部横幅图"
+        class="scale-105 object-cover opacity-0 transition-[opacity,scale,translate] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+        src={siteConfig.banner.src}
+        position={siteConfig.banner.position}
+        loading="eager"
+        fetchpriority="high"
+        shimmer={false}
+      />
+    </div>
+  )}
+
+  <!-- 主栅格区域 -->
+  <div class="pointer-events-none absolute z-30 w-full" style={`top: ${mainPanelTop}`}>
+    <div class="pointer-events-auto relative mx-auto max-w-(--page-width)">
+      <div
+        id="main-grid"
+        class="right-0 left-0 mx-auto grid w-full grid-cols-[17.5rem_auto] grid-rows-[auto_1fr_auto] gap-4 px-0 transition-[translate] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] md:px-4 lg:grid-rows-[auto]"
+      >
+        {hasBannerCredit && (
+          <a
+            href={siteConfig.banner.credit.url}
+            id="banner-credit"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="查看头图来源"
+            class:list={[
+              "group onload-animation absolute -top-13 right-4 flex h-9 items-center justify-center rounded-full bg-black/60 px-3 transition-[padding,background-color] duration-200 hover:bg-black/70",
+              { "hover:pr-9 active:bg-black/80": hasBannerLink },
+            ]}
+          >
+            <IconCopyright class="mr-1 text-[1.25rem] text-white/75" />
+            <div class="text-xs text-white/75">{siteConfig.banner.credit.text}</div>
+            <IconExternal
+              class:list={[
+                "absolute right-4 text-[0.75rem] text-[oklch(0.75_0.14_var(--hue))] opacity-0 transition",
+                { "group-hover:opacity-100": hasBannerLink },
+              ]}
+            />
+          </a>
+        )}
+
+        <SideBar class="onload-animation col-span-2 row-start-2 row-end-3 mb-4 lg:col-span-1 lg:row-start-1 lg:row-end-2 lg:max-w-70" />
+
+        <!--
+          Why: 不为 #main-content 设置 transition:name，避免 10,000px+ 长文章切页时触发
+          Chromium 巨型离屏位图快照与高度形变插值导致的 200~500ms 主线程掉帧。
+        -->
+        <main id="main-content" class="col-span-2 overflow-hidden lg:col-span-1">
+          <div id="content-wrapper" class="onload-animation">
+            <slot />
+            <div class="footer onload-animation col-span-2 hidden lg:block">
+              <Footer />
+            </div>
+          </div>
+        </main>
+
+        <div class="footer onload-animation col-span-2 block lg:hidden">
+          <Footer />
+        </div>
+      </div>
+
+      <BackToTop />
+    </div>
+  </div>
+
+  <!-- 2XL 宽屏右侧悬浮文章目录 -->
+  <div class="absolute z-0 hidden w-full 2xl:block">
+    <div class="relative mx-auto max-w-(--page-width)">
+      {siteConfig.toc.enable && (
+        <div
+          id="toc-wrapper"
+          class:list={[
+            "absolute top-0 -right-(--toc-width) hidden w-(--toc-width) items-center transition lg:block",
+            { "toc-hide": siteConfig.banner.enable },
+          ]}
+        >
+          <div
+            id="toc-inner-wrapper"
+            class="hide-scrollbar fixed top-14 h-[calc(100vh-20rem)] w-(--toc-width) overflow-x-hidden overflow-y-scroll"
+          >
+            <div id="toc" class="h-full w-full">
+              <div class="h-8 w-full" />
+              <TOC headings={headings} />
+              <div class="h-8 w-full" />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  </div>
+</BaseLayout>

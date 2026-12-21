@@ -1,0 +1,189 @@
+---
+import "@fontsource/roboto/400.css";
+import "@fontsource/roboto/500.css";
+import "@fontsource/roboto/700.css";
+import "@styles/global.css";
+
+import { ClientRouter } from "astro:transitions";
+import { defaultFavicons, expressiveCodeConfig, profileConfig, siteConfig } from "@config/site";
+import type { Favicon } from "@config/types";
+import {
+  AUTO_MODE,
+  BANNER_HEIGHT,
+  BANNER_HEIGHT_EXTEND,
+  BANNER_HEIGHT_HOME,
+  DARK_MODE,
+  DEFAULT_THEME,
+  LIGHT_MODE,
+  PAGE_WIDTH,
+} from "@constants/layout";
+import { pathsEqual, toAbsoluteUrl, url } from "@utils/url-utils";
+
+interface Props {
+  title?: string;
+  banner?: string;
+  description?: string;
+  lang?: string;
+  setOGTypeArticle?: boolean;
+  publishedTime?: string;
+  modifiedTime?: string;
+}
+
+const { title, banner, description, lang, setOGTypeArticle = false, publishedTime, modifiedTime } = Astro.props;
+
+const isHomePage = pathsEqual(Astro.url.pathname, url("/"));
+const configHue = siteConfig.themeColor.hue;
+const enableBanner = siteConfig.banner.enable;
+const pageTitle = title ? `${title} - ${siteConfig.title}` : `${siteConfig.title} - ${siteConfig.subtitle}`;
+const pageDescription = description || siteConfig.subtitle || pageTitle;
+const canonicalUrl = new URL(Astro.url.pathname, Astro.site ?? "https://www.rainafter.cn/").href;
+const ogImage = toAbsoluteUrl(banner && banner.trim() !== "" ? banner : siteConfig.banner.src, Astro.site);
+
+const favicons: Favicon[] = siteConfig.favicon.length > 0 ? siteConfig.favicon : defaultFavicons;
+const siteLang = (lang || siteConfig.lang).replace("_", "-");
+
+const bannerOffsetByPosition: Record<string, string> = {
+  top: `${BANNER_HEIGHT_EXTEND}vh`,
+  center: `${BANNER_HEIGHT_EXTEND / 2}vh`,
+  bottom: "0",
+};
+const bannerOffset = bannerOffsetByPosition[siteConfig.banner.position || "center"];
+const codeTheme = expressiveCodeConfig.theme;
+
+const websiteJsonLd = !setOGTypeArticle
+  ? {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: siteConfig.title,
+      description: siteConfig.subtitle,
+      url: Astro.site?.href ?? "https://www.rainafter.cn/",
+      author: {
+        "@type": "Person",
+        name: profileConfig.name,
+      },
+      inLanguage: siteLang,
+    }
+  : null;
+---
+
+<!doctype html>
+<html
+  lang={siteLang}
+  class="bg-(--page-bg) transition"
+  style={`--hue: ${configHue}; --page-width: ${PAGE_WIDTH}rem; --banner-height: ${BANNER_HEIGHT}vh; --banner-height-home: ${BANNER_HEIGHT_HOME}vh; --banner-offset: ${bannerOffset};`}
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={pageDescription} />
+    <meta name="author" content={profileConfig.name} />
+    <meta name="generator" content={Astro.generator} />
+    <link rel="canonical" href={canonicalUrl} />
+
+    <!-- OpenGraph / Twitter 社交元数据（全部使用绝对 URL 保障爬虫解析） -->
+    <meta property="og:site_name" content={siteConfig.title} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={pageDescription} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:type" content={setOGTypeArticle ? "article" : "website"} />
+    {publishedTime && <meta property="article:published_time" content={publishedTime} />}
+    {modifiedTime && <meta property="article:modified_time" content={modifiedTime} />}
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content={canonicalUrl} />
+    <meta name="twitter:title" content={pageTitle} />
+    <meta name="twitter:description" content={pageDescription} />
+    <meta name="twitter:image" content={ogImage} />
+
+    {favicons.map((favicon) => (
+      <link
+        rel="icon"
+        href={favicon.src.startsWith("/") ? url(favicon.src) : favicon.src}
+        sizes={favicon.sizes}
+        media={favicon.theme ? `(prefers-color-scheme: ${favicon.theme})` : undefined}
+      />
+    ))}
+
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title={profileConfig.name}
+      href={new URL("rss.xml", Astro.site ?? "https://www.rainafter.cn/").href}
+    />
+
+    {websiteJsonLd && <script is:inline type="application/ld+json" set:html={JSON.stringify(websiteJsonLd)} />}
+
+    <!--
+      Why: 在首帧绘制前同步读取 localStorage 的主题与色相并写入 <html>，
+      避免暗色模式用户访问时出现白屏闪烁（FOUC），同时保证 --banner-height-extend 为 4px 整数倍防字体模糊。
+    -->
+    <script
+      is:inline
+      define:vars={{
+        DEFAULT_THEME,
+        LIGHT_MODE,
+        DARK_MODE,
+        AUTO_MODE,
+        BANNER_HEIGHT_EXTEND,
+        configHue,
+        codeTheme,
+      }}
+    >
+      (() => {
+        const theme = localStorage.getItem("theme") || DEFAULT_THEME;
+        const isDark =
+          theme === DARK_MODE || (theme === AUTO_MODE && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("dark", isDark);
+        document.documentElement.setAttribute("data-theme", codeTheme);
+
+        const hue = localStorage.getItem("hue") || String(configHue);
+        document.documentElement.style.setProperty("--hue", hue);
+
+        let offset = Math.floor(window.innerHeight * (BANNER_HEIGHT_EXTEND / 100));
+        offset = offset - (offset % 4);
+        document.documentElement.style.setProperty("--banner-height-extend", `${offset}px`);
+      })();
+    </script>
+
+    {import.meta.env.PROD && siteConfig.analytics?.clarityId && (
+      <script is:inline define:vars={{ clarityId: siteConfig.analytics.clarityId }}>
+        (function (c, l, a, r, i, t, y) {
+          c[a] =
+            c[a] ||
+            function () {
+              (c[a].q = c[a].q || []).push(arguments);
+            };
+          t = l.createElement(r);
+          t.async = 1;
+          t.src = "https://www.clarity.ms/tag/" + i;
+          y = l.getElementsByTagName(r)[0];
+          y.parentNode.insertBefore(t, y);
+        })(window, document, "clarity", "script", clarityId);
+      </script>
+    )}
+
+    {import.meta.env.PROD && siteConfig.analytics?.umami && (
+      <script
+        is:inline
+        defer
+        src={siteConfig.analytics.umami.src}
+        data-website-id={siteConfig.analytics.umami.websiteId}
+        data-performance="true"
+      />
+    )}
+
+    <ClientRouter />
+    <slot name="head" />
+  </head>
+
+  <body class:list={["min-h-screen transition", { "is-home": isHomePage, "enable-banner": enableBanner }]}>
+    <div id="config-carrier" data-hue={configHue} class="hidden"></div>
+    <slot />
+
+    <script>
+      import "@islands/router-bridge";
+    </script>
+  </body>
+</html>
