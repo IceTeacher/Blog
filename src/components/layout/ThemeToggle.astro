@@ -1,0 +1,67 @@
+---
+import { AUTO_MODE, DARK_MODE, LIGHT_MODE } from "@constants/layout";
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import IconDark from "~icons/material-symbols/dark-mode-outline-rounded";
+import IconAuto from "~icons/material-symbols/radio-button-partial-outline";
+import IconLight from "~icons/material-symbols/wb-sunny-outline-rounded";
+---
+
+<theme-toggle class="relative z-50 block">
+  <button
+    type="button"
+    aria-label="切换明暗主题"
+    aria-haspopup="menu"
+    id="scheme-switch"
+    class="btn-plain scale-animation relative h-11 w-11 rounded-lg active:scale-90"
+  >
+    <span class="absolute opacity-0 transition-opacity" data-theme-icon={LIGHT_MODE}>
+      <IconLight class="text-[1.25rem]" />
+    </span>
+    <span class="absolute opacity-0 transition-opacity" data-theme-icon={DARK_MODE}>
+      <IconDark class="text-[1.25rem]" />
+    </span>
+    <span class="absolute transition-opacity" data-theme-icon={AUTO_MODE}>
+      <IconAuto class="text-[1.25rem]" />
+    </span>
+  </button>
+
+  <div id="light-dark-panel" class="float-panel-closed absolute top-11 -right-2 hidden pt-5 transition lg:block">
+    <div class="card-base float-panel p-2" role="menu">
+      <button
+        type="button"
+        role="menuitemradio"
+        aria-checked="false"
+        data-theme-option={LIGHT_MODE}
+        class="btn-plain scale-animation mb-0.5 flex h-9 w-full items-center justify-start! rounded-lg px-3 font-medium whitespace-nowrap transition active:scale-95"
+      >
+        <IconLight class="mr-3 text-[1.25rem]" />
+        {i18n(I18nKey.lightMode)}
+      </button>
+      <button
+        type="button"
+        role="menuitemradio"
+        aria-checked="false"
+        data-theme-option={DARK_MODE}
+        class="btn-plain scale-animation mb-0.5 flex h-9 w-full items-center justify-start! rounded-lg px-3 font-medium whitespace-nowrap transition active:scale-95"
+      >
+        <IconDark class="mr-3 text-[1.25rem]" />
+        {i18n(I18nKey.darkMode)}
+      </button>
+      <button
+        type="button"
+        role="menuitemradio"
+        aria-checked="true"
+        data-theme-option={AUTO_MODE}
+        class="btn-plain scale-animation current-theme-btn flex h-9 w-full items-center justify-start! rounded-lg px-3 font-medium whitespace-nowrap transition active:scale-95"
+      >
+        <IconAuto class="mr-3 text-[1.25rem]" />
+        {i18n(I18nKey.systemMode)}
+      </button>
+    </div>
+  </div>
+</theme-toggle>
+
+<script>
+  import "@islands/theme-toggle";
+</script>

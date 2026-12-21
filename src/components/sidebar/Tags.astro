@@ -1,0 +1,36 @@
+---
+import ButtonTag from "@components/ui/ButtonTag.astro";
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import { getTagList } from "@utils/content-utils";
+import { getTagUrl } from "@utils/url-utils";
+import WidgetLayout from "./WidgetLayout.astro";
+
+interface Props {
+  class?: string;
+  style?: string;
+}
+
+const { class: className, style } = Astro.props;
+const tags = await getTagList();
+
+const COLLAPSED_HEIGHT = "7.5rem";
+const isCollapsed = tags.length >= 20;
+---
+
+<WidgetLayout
+  name={i18n(I18nKey.tags)}
+  id="tags"
+  isCollapsed={isCollapsed}
+  collapsedHeight={COLLAPSED_HEIGHT}
+  class={className}
+  style={style}
+>
+  <div class="flex flex-wrap gap-2">
+    {tags.map((t) => (
+      <ButtonTag href={getTagUrl(t.name)} label={`查看「${t.name.trim()}」标签下的全部文章`}>
+        {t.name.trim()}
+      </ButtonTag>
+    ))}
+  </div>
+</WidgetLayout>

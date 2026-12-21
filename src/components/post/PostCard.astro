@@ -1,0 +1,142 @@
+---
+import { type CollectionEntry, render } from "astro:content";
+import path from "node:path";
+import ImageWrapper from "@components/ui/ImageWrapper.astro";
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import { getDir } from "@utils/url-utils";
+import IconChevronRight from "~icons/material-symbols/chevron-right-rounded";
+import PostMeta from "./PostMeta.astro";
+
+interface Props {
+  class?: string;
+  entry: CollectionEntry<"posts">;
+  slug: string;
+  title: string;
+  url: string;
+  published: Date;
+  updated?: Date;
+  tags: string[];
+  category: string | null | undefined;
+  image: string;
+  description: string;
+  style?: string;
+  loading?: "eager" | "lazy";
+}
+
+const {
+  entry,
+  slug,
+  title,
+  url,
+  published,
+  updated,
+  tags,
+  category,
+  image,
+  description,
+  style,
+  loading = "lazy",
+  class: className,
+} = Astro.props;
+
+const hasCover = Boolean(image && image.trim() !== "");
+const coverWidth = "28%";
+const { remarkPluginFrontmatter } = await render(entry);
+const words = Number(remarkPluginFrontmatter.words ?? 0);
+const minutes = Number(remarkPluginFrontmatter.minutes ?? 1);
+const excerpt = String(remarkPluginFrontmatter.excerpt ?? "");
+---
+
+<article
+  data-vt-post={slug}
+  class:list={[
+    "card-base relative flex w-full flex-col-reverse overflow-hidden rounded-(--radius-large) md:flex-col",
+    className,
+  ]}
+  style={`${style ?? ""}; --coverWidth: ${coverWidth};`}
+>
+  <div
+    class:list={[
+      "relative pt-6 pr-6 pb-6 pl-6 md:pt-7 md:pr-2 md:pl-9",
+      {
+        "w-full md:w-[calc(100%-52px-12px)]": !hasCover,
+        "w-full md:w-[calc(100%-var(--coverWidth)-12px)]": hasCover,
+      },
+    ]}
+  >
+    <a
+      href={url}
+      data-vt-role="title"
+      class="group text-90 relative mb-3 block text-3xl font-bold transition before:absolute before:top-1.75 before:left-0 before:hidden before:h-5 before:w-1 before:rounded-md before:bg-(--primary) hover:text-(--primary) active:text-(--title-active) md:-ml-4.5 md:pl-4.5 md:before:block dark:hover:text-(--primary) dark:active:text-(--title-active)"
+    >
+      {title}
+      <IconChevronRight class="post-card-title-arrow absolute inline translate-y-0.5 text-[2rem] text-(--primary) md:hidden" />
+      <IconChevronRight class="post-card-title-arrow absolute hidden -translate-x-1 translate-y-0.5 text-[2rem] text-(--primary) opacity-0 transition group-hover:translate-x-0 group-hover:opacity-100 md:inline" />
+    </a>
+
+    <PostMeta
+      published={published}
+      updated={updated}
+      tags={tags}
+      category={category}
+      hideTagsForMobile={true}
+      hideUpdateDate={true}
+      enableViewTransition={true}
+      class="mb-4"
+    />
+
+    <div
+      data-vt-card-extra
+      class:list={["text-75 mb-3.5 pr-4 transition", { "line-clamp-2 md:line-clamp-1": !description }]}
+    >
+      {description || excerpt}
+    </div>
+
+    <div data-vt-card-extra class="flex gap-4 text-sm text-black/30 transition dark:text-white/30">
+      <div>
+        {words} {i18n(words === 1 ? I18nKey.wordCount : I18nKey.wordsCount)}
+      </div>
+      <div>|</div>
+      <div>
+        {minutes} {i18n(minutes === 1 ? I18nKey.minuteCount : I18nKey.minutesCount)}
+      </div>
+    </div>
+  </div>
+
+  {hasCover && (
+    <a
+      href={url}
+      aria-label={title}
+      class:list={[
+        "group",
+        "mx-4 mt-4 -mb-2 aspect-video max-h-[20vh] md:mx-0 md:mt-0 md:mb-0 md:aspect-auto md:max-h-none",
+        "relative overflow-hidden rounded-xl active:scale-95 md:absolute md:top-3 md:right-3 md:bottom-3 md:w-(--coverWidth)",
+      ]}
+    >
+      <div class="pointer-events-none absolute z-10 h-full w-full transition group-hover:bg-black/30 group-active:bg-black/50" />
+      <div class="pointer-events-none absolute z-20 flex h-full w-full items-center justify-center">
+        <IconChevronRight class="scale-50 text-5xl text-white opacity-0 transition group-hover:scale-100 group-hover:opacity-100" />
+      </div>
+      <ImageWrapper
+        src={image}
+        basePath={path.join("content/posts/", getDir(entry.id))}
+        alt={`${title} 的文章封面`}
+        loading={loading}
+        coverTransition={slug}
+        class="h-full w-full rounded-xl"
+      />
+    </a>
+  )}
+
+  {!hasCover && (
+    <a
+      href={url}
+      aria-label={title}
+      class="btn-regular absolute top-3 right-3 bottom-3 hidden! w-13 rounded-xl bg-(--enter-btn-bg) hover:bg-(--enter-btn-bg-hover) active:scale-95 active:bg-(--enter-btn-bg-active) md:flex!"
+    >
+      <IconChevronRight class="mx-auto text-4xl text-(--primary) transition" />
+    </a>
+  )}
+</article>
+<div class="mx-6 border-t border-dashed border-black/10 transition last:border-t-0 md:hidden dark:border-white/15"></div>

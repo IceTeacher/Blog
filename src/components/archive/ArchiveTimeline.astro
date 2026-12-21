@@ -1,0 +1,75 @@
+---
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import { type ArchivePostItem, groupPostsByYear } from "@utils/archive-utils";
+import { formatDateToMMDD } from "@utils/date-utils";
+import { getPostUrlBySlug } from "@utils/url-utils";
+
+interface Props {
+  posts: ArchivePostItem[];
+}
+
+const { posts } = Astro.props;
+const groups = groupPostsByYear(posts);
+
+function formatTagList(tags: string[]): string {
+  return tags.map((tag) => `#${tag}`).join(" ");
+}
+---
+
+<archive-filter
+  class="card-base block px-8 py-6"
+  data-post-count-label={i18n(I18nKey.postCount)}
+  data-posts-count-label={i18n(I18nKey.postsCount)}
+>
+  {groups.map((group) => (
+    <section data-archive-year={group.year}>
+      <div class="flex h-15 w-full flex-row items-center">
+        <div class="text-75 w-[15%] text-right text-2xl font-bold transition md:w-[10%]">{group.year}</div>
+        <div class="w-[15%] md:w-[10%]">
+          <div class="z-50 mx-auto h-3 w-3 rounded-full bg-none outline outline-3 -outline-offset-2 outline-(--primary)" />
+        </div>
+        <div data-year-count class="text-50 w-[70%] text-left transition md:w-[80%]">
+          {group.posts.length} {i18n(group.posts.length === 1 ? I18nKey.postCount : I18nKey.postsCount)}
+        </div>
+      </div>
+
+      {group.posts.map((post) => (
+        <a
+          href={getPostUrlBySlug(post.slug)}
+          aria-label={post.title}
+          data-archive-post
+          data-tags={post.tags.join("\u001f")}
+          data-category={post.category ?? ""}
+          class="group btn-plain block! h-10 w-full rounded-lg hover:text-[initial]"
+        >
+          <div class="flex h-full flex-row items-center justify-start">
+            <!-- 日期 -->
+            <div class="text-50 w-[15%] text-right text-sm transition md:w-[10%]">
+              {formatDateToMMDD(post.published)}
+            </div>
+
+            <!-- 时间轴圆点与虚线 -->
+            <div class="dash-line relative flex h-full w-[15%] items-center md:w-[10%]">
+              <div class="z-50 mx-auto h-1 w-1 rounded bg-[oklch(0.5_0.05_var(--hue))] outline outline-4 outline-(--card-bg) transition-all group-hover:h-5 group-hover:bg-(--primary) group-hover:outline-(--btn-plain-bg-hover) group-active:outline-(--btn-plain-bg-active)" />
+            </div>
+
+            <!-- 文章标题 -->
+            <div class="text-75 w-[70%] overflow-hidden pr-8 text-left font-bold text-ellipsis whitespace-nowrap transition-all group-hover:translate-x-1 group-hover:text-(--primary) md:w-[65%] md:max-w-[65%]">
+              {post.title}
+            </div>
+
+            <!-- 标签列表 -->
+            <div class="text-30 hidden overflow-hidden text-left text-sm text-ellipsis whitespace-nowrap transition md:block md:w-[15%]">
+              {formatTagList(post.tags)}
+            </div>
+          </div>
+        </a>
+      ))}
+    </section>
+  ))}
+</archive-filter>
+
+<script>
+  import "@islands/archive-filter";
+</script>

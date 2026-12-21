@@ -1,0 +1,34 @@
+---
+import ButtonLink from "@components/ui/ButtonLink.astro";
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import { getCategoryList } from "@utils/content-utils";
+import WidgetLayout from "./WidgetLayout.astro";
+
+interface Props {
+  class?: string;
+  style?: string;
+}
+
+const { class: className, style } = Astro.props;
+const categories = await getCategoryList();
+
+const COLLAPSED_HEIGHT = "7.5rem";
+const COLLAPSE_THRESHOLD = 5;
+const isCollapsed = categories.length >= COLLAPSE_THRESHOLD;
+---
+
+<WidgetLayout
+  name={i18n(I18nKey.categories)}
+  id="categories"
+  isCollapsed={isCollapsed}
+  collapsedHeight={COLLAPSED_HEIGHT}
+  class={className}
+  style={style}
+>
+  {categories.map((c) => (
+    <ButtonLink url={c.url} badge={String(c.count)}>
+      {c.name.trim()}
+    </ButtonLink>
+  ))}
+</WidgetLayout>

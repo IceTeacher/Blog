@@ -1,0 +1,13 @@
+---
+import ArchiveTimeline from "@components/archive/ArchiveTimeline.astro";
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import { getArchivePostsList } from "@utils/content-utils";
+
+const sortedPostsList = await getArchivePostsList();
+---
+
+<MainGridLayout title={i18n(I18nKey.archive)}>
+  <ArchiveTimeline posts={sortedPostsList} />
+</MainGridLayout>

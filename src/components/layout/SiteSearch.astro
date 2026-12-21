@@ -1,0 +1,62 @@
+---
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import { url } from "@utils/url-utils";
+import IconSearch from "~icons/material-symbols/search";
+---
+
+<site-search
+  class="flex items-center"
+  data-pagefind-url={url("/pagefind/pagefind.js")}
+  data-is-dev={String(import.meta.env.DEV)}
+>
+  <!-- 桌面端搜索输入框 -->
+  <div
+    id="search-bar"
+    class="mr-2 hidden h-11 items-center rounded-lg bg-black/4 transition-all focus-within:bg-black/6 hover:bg-black/6 lg:flex dark:bg-white/5 dark:focus-within:bg-white/10 dark:hover:bg-white/10"
+  >
+    <IconSearch class="pointer-events-none absolute my-auto ml-3 text-[1.25rem] text-black/30 transition dark:text-white/30" />
+    <input
+      type="search"
+      data-search-desktop
+      placeholder={i18n(I18nKey.search)}
+      aria-label={i18n(I18nKey.search)}
+      class="h-full w-40 bg-transparent pr-3 pl-10 text-sm text-black/50 outline-0 transition-all focus:w-60 active:w-60 dark:text-white/50"
+    />
+  </div>
+
+  <!-- 移动端/平板端搜索按钮 -->
+  <button
+    type="button"
+    aria-label="打开搜索面板"
+    id="search-switch"
+    class="btn-plain scale-animation h-11 w-11 rounded-lg active:scale-90 lg:hidden!"
+  >
+    <IconSearch class="text-[1.25rem]" />
+  </button>
+
+  <!-- 搜索结果浮层面板 -->
+  <div
+    id="search-panel"
+    class="float-panel float-panel-closed search-panel absolute top-20 right-4 left-4 max-h-[calc(100vh-100px)] overflow-y-auto rounded-2xl p-2 shadow-2xl md:left-[unset] md:w-120"
+  >
+    <div
+      id="search-bar-inside"
+      class="relative flex h-11 items-center rounded-xl bg-black/4 transition-all focus-within:bg-black/6 hover:bg-black/6 lg:hidden dark:bg-white/5 dark:focus-within:bg-white/10 dark:hover:bg-white/10"
+    >
+      <IconSearch class="pointer-events-none absolute my-auto ml-3 text-[1.25rem] text-black/30 transition dark:text-white/30" />
+      <input
+        type="search"
+        data-search-mobile
+        placeholder={i18n(I18nKey.search)}
+        aria-label={i18n(I18nKey.search)}
+        class="absolute inset-0 bg-transparent pr-3 pl-10 text-sm text-black/50 outline-0 dark:text-white/50"
+      />
+    </div>
+    <div data-search-results></div>
+  </div>
+</site-search>
+
+<script>
+  import "@islands/site-search";
+</script>

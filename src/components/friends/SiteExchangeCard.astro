@@ -1,0 +1,38 @@
+---
+import { siteExchangeProfile } from "@config/friends";
+---
+
+<section class="card-base onload-animation mb-4 p-6 md:p-8" style="animation-delay: calc(var(--content-delay) + 80ms)">
+  <div class="mb-4">
+    <h2 class="text-90 relative pl-4 text-xl font-bold before:absolute before:top-1 before:left-0 before:h-5 before:w-1 before:rounded-md before:bg-(--primary)">
+      申请友链 · 本站信息
+    </h2>
+    <p class="text-50 mt-1 text-sm">
+      欢迎在下方评论区留言或发送
+      <a href={`mailto:${siteExchangeProfile.email}`} class="link-underline font-medium text-(--primary)">
+        电子邮件
+      </a>
+      交换友链
+    </p>
+  </div>
+
+  <div class="grid grid-cols-1 gap-3 rounded-xl bg-(--page-bg) p-4 text-sm sm:grid-cols-2">
+    <div>
+      <span class="text-50 block text-xs">站点名称</span>
+      <span class="text-90 font-semibold">{siteExchangeProfile.title}</span>
+    </div>
+    <div>
+      <span class="text-50 block text-xs">站点地址</span>
+      <a href={siteExchangeProfile.siteurl} class="font-semibold break-all text-(--primary)">
+        {siteExchangeProfile.siteurl}
+      </a>
+    </div>
+    <div class="sm:col-span-2">
+      <span class="text-50 block text-xs">站点简介</span>
+      <span class="text-75">{siteExchangeProfile.desc}</span>
+    </div>
+    <div class="border-t border-dashed border-(--line-divider) pt-2 sm:col-span-2">
+      <span class="text-50 block text-xs break-all">头像：{siteExchangeProfile.imgurl}</span>
+    </div>
+  </div>
+</section>

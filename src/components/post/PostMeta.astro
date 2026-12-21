@@ -1,0 +1,100 @@
+---
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import { formatDateToYYYYMMDD } from "@utils/date-utils";
+import { getCategoryUrl, getTagUrl } from "@utils/url-utils";
+import IconBook from "~icons/material-symbols/book-2-outline-rounded";
+import IconCalendar from "~icons/material-symbols/calendar-today-outline-rounded";
+import IconEditCalendar from "~icons/material-symbols/edit-calendar-outline-rounded";
+import IconTag from "~icons/material-symbols/tag-rounded";
+
+interface Props {
+  class?: string;
+  published: Date;
+  updated?: Date;
+  tags: string[];
+  category: string | null | undefined;
+  hideTagsForMobile?: boolean;
+  hideUpdateDate?: boolean;
+  enableViewTransition?: boolean;
+}
+
+const {
+  published,
+  updated,
+  tags,
+  category,
+  hideTagsForMobile = false,
+  hideUpdateDate = false,
+  enableViewTransition = false,
+  class: className,
+} = Astro.props;
+---
+
+<div
+  data-vt-role={enableViewTransition ? "meta" : undefined}
+  class:list={["flex flex-wrap items-center gap-4 gap-x-4 gap-y-2 text-neutral-500 dark:text-neutral-400", className]}
+>
+  <!-- 发布日期 -->
+  <div class="flex items-center">
+    <div class="meta-icon">
+      <IconCalendar class="text-xl" />
+    </div>
+    <time datetime={published.toISOString()} class="text-50 text-sm font-medium">
+      {formatDateToYYYYMMDD(published)}
+    </time>
+  </div>
+
+  <!-- 更新日期 -->
+  {!hideUpdateDate && updated && updated.getTime() !== published.getTime() && (
+    <div class="flex items-center">
+      <div class="meta-icon">
+        <IconEditCalendar class="text-xl" />
+      </div>
+      <time datetime={updated.toISOString()} class="text-50 text-sm font-medium">
+        {formatDateToYYYYMMDD(updated)}
+      </time>
+    </div>
+  )}
+
+  <!-- 分类 -->
+  <div class="flex items-center">
+    <div class="meta-icon">
+      <IconBook class="text-xl" />
+    </div>
+    <div class="flex flex-row flex-nowrap items-center">
+      <a
+        href={getCategoryUrl(category)}
+        aria-label={`查看「${category || i18n(I18nKey.uncategorized)}」分类下的全部文章`}
+        class="link-lg text-50 text-sm font-medium whitespace-nowrap transition hover:text-(--primary) dark:hover:text-(--primary)"
+      >
+        {category || i18n(I18nKey.uncategorized)}
+      </a>
+    </div>
+  </div>
+
+  <!-- 标签 -->
+  <div class:list={["items-center", { flex: !hideTagsForMobile, "hidden md:flex": hideTagsForMobile }]}>
+    <div class="meta-icon">
+      <IconTag class="text-xl" />
+    </div>
+    <div class="flex flex-row flex-nowrap items-center">
+      {tags && tags.length > 0 ? (
+        tags.map((tag, i) => (
+          <>
+            <div class:list={[{ hidden: i === 0 }, "mx-1.5 text-sm text-(--meta-divider)"]}>/</div>
+            <a
+              href={getTagUrl(tag)}
+              aria-label={`查看「${tag.trim()}」标签下的全部文章`}
+              class="link-lg text-50 text-sm font-medium whitespace-nowrap transition hover:text-(--primary) dark:hover:text-(--primary)"
+            >
+              {tag.trim()}
+            </a>
+          </>
+        ))
+      ) : (
+        <div class="text-50 text-sm font-medium transition">{i18n(I18nKey.noTags)}</div>
+      )}
+    </div>
+  </div>
+</div>

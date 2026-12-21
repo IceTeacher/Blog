@@ -1,0 +1,217 @@
+---
+import { render } from "astro:content";
+import path from "node:path";
+import License from "@components/post/License.astro";
+import Markdown from "@components/post/Markdown.astro";
+import PostMeta from "@components/post/PostMeta.astro";
+import ImageWrapper from "@components/ui/ImageWrapper.astro";
+import { licenseConfig, profileConfig, siteConfig } from "@config/site";
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import CommentSection from "@modules/comments/CommentSection.astro";
+import { getSortedPosts } from "@utils/content-utils";
+import { formatDateToISO } from "@utils/date-utils";
+import { hasMathSyntax } from "@utils/markdown-utils";
+import { formatAspectRatio, getImageDimensions } from "@utils/image-dimensions";
+import { getDir, getPostCommentPath, getPostUrlBySlug, toAbsoluteUrl } from "@utils/url-utils";
+import katexCssUrl from "katex/dist/katex.min.css?url";
+import IconChevronLeft from "~icons/material-symbols/chevron-left-rounded";
+import IconChevronRight from "~icons/material-symbols/chevron-right-rounded";
+import IconNotes from "~icons/material-symbols/notes-rounded";
+import IconSchedule from "~icons/material-symbols/schedule-outline-rounded";
+
+export async function getStaticPaths() {
+  const blogEntries = await getSortedPosts();
+  return blogEntries.map((item) => ({
+    params: { slug: item.slug },
+    props: { item },
+  }));
+}
+
+const { item } = Astro.props;
+const { entry, slug, prevSlug, prevTitle, nextSlug, nextTitle } = item;
+const { Content, headings, remarkPluginFrontmatter } = await render(entry);
+
+const words = Number(remarkPluginFrontmatter.words ?? 0);
+const minutes = Number(remarkPluginFrontmatter.minutes ?? 1);
+const needsKatex = hasMathSyntax(entry.body);
+
+const siteOrigin = Astro.site?.href ?? "https://www.rainafter.cn/";
+const articleUrl = new URL(getPostUrlBySlug(slug), siteOrigin).href;
+const coverUrl = toAbsoluteUrl(entry.data.image || siteConfig.banner.src, Astro.site);
+const coverDims = getImageDimensions(entry.data.image);
+const coverAspectRatio = formatAspectRatio(coverDims) ?? "16 / 9";
+const inLanguage = (entry.data.lang || siteConfig.lang).replace("_", "-");
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BlogPosting",
+      headline: entry.data.title,
+      description: entry.data.description || entry.data.title,
+      image: [coverUrl],
+      keywords: entry.data.tags,
+      wordCount: words,
+      url: articleUrl,
+      mainEntityOfPage: articleUrl,
+      author: {
+        "@type": "Person",
+        name: profileConfig.name,
+        url: siteOrigin,
+      },
+      datePublished: formatDateToISO(entry.data.published),
+      dateModified: formatDateToISO(entry.data.updated ?? entry.data.published),
+      inLanguage,
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: i18n(I18nKey.home), item: siteOrigin },
+        {
+          "@type": "ListItem",
+          position: 2,
+          name: i18n(I18nKey.archive),
+          item: new URL("/archive/", siteOrigin).href,
+        },
+        { "@type": "ListItem", position: 3, name: entry.data.title, item: articleUrl },
+      ],
+    },
+  ],
+};
+---
+
+<MainGridLayout
+  banner={entry.data.image}
+  title={entry.data.title}
+  description={entry.data.description}
+  lang={entry.data.lang}
+  setOGTypeArticle={true}
+  publishedTime={formatDateToISO(entry.data.published)}
+  modifiedTime={formatDateToISO(entry.data.updated ?? entry.data.published)}
+  headings={headings}
+>
+  <script is:inline slot="head" type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+  {needsKatex && <link slot="head" rel="stylesheet" href={katexCssUrl} />}
+
+  <div class="relative mb-4 flex w-full overflow-hidden rounded-(--radius-large)">
+    <article id="post-container" data-vt-post={slug} class="card-base relative z-10 w-full px-6 pt-6 pb-4 md:px-9">
+      <!-- 字数与预计阅读时间（随文章头轻微错峰浮现，避免从底端逆向穿越标题/Meta） -->
+      <div
+        data-vt-stagger
+        class="onload-animation mb-3 flex flex-row gap-5 text-black/30 transition dark:text-white/30"
+      >
+        <div class="flex flex-row items-center">
+          <div class="mr-2 flex h-6 w-6 items-center justify-center rounded-md bg-black/5 text-black/50 transition dark:bg-white/10 dark:text-white/50">
+            <IconNotes />
+          </div>
+          <div class="text-sm">
+            {words} {i18n(I18nKey.wordsCount)}
+          </div>
+        </div>
+        <div class="flex flex-row items-center">
+          <div class="mr-2 flex h-6 w-6 items-center justify-center rounded-md bg-black/5 text-black/50 transition dark:bg-white/10 dark:text-white/50">
+            <IconSchedule />
+          </div>
+          <div class="text-sm">
+            {minutes} {i18n(minutes === 1 ? I18nKey.minuteCount : I18nKey.minutesCount)}
+          </div>
+        </div>
+      </div>
+
+      <!-- 文章标题（通过 md:pl/-ml 将左侧蓝条纳入 h1 自身边界盒，过渡全程随标题连续滑移不闪现） -->
+      <div class="onload-animation relative">
+        <h1
+          data-vt-role="title"
+          data-pagefind-body
+          data-pagefind-weight="10"
+          data-pagefind-meta="title"
+          class="relative mb-3 block text-3xl font-bold text-black/90 transition before:absolute before:top-3 before:left-0 before:h-5 before:rounded-md before:bg-(--primary) md:-ml-4.5 md:pl-4.5 md:text-[2.25rem]/[2.75rem] md:before:w-1 dark:text-white/90"
+        >
+          {entry.data.title}
+        </h1>
+      </div>
+
+      <!-- 文章元数据 -->
+      <div class="onload-animation">
+        <PostMeta
+          class="mb-5"
+          published={entry.data.published}
+          updated={entry.data.updated}
+          tags={entry.data.tags}
+          category={entry.data.category}
+          enableViewTransition={true}
+        />
+        {!entry.data.image && <div class="mb-5 border-b border-dashed border-(--line-divider)" />}
+      </div>
+
+      <!-- 封面图（通过构建期离线尺寸清单锁定真实 aspect-ratio，彻底消除 0px->600px 首屏 CLS） -->
+      {entry.data.image && (
+        <ImageWrapper
+          id="post-cover"
+          src={entry.data.image}
+          basePath={path.join("content/posts/", getDir(entry.id))}
+          alt={`${entry.data.title} 的文章封面`}
+          width={coverDims?.width}
+          height={coverDims?.height}
+          aspectRatio={coverAspectRatio}
+          coverTransition={slug}
+          class="banner-container onload-animation mb-8 rounded-xl"
+          loading="eager"
+          fetchpriority="high"
+        />
+      )}
+
+      <!-- 正文 Markdown 排版 -->
+      <Markdown class="markdown-content onload-animation mb-6">
+        <Content />
+      </Markdown>
+
+      <!-- 版权许可块 -->
+      {licenseConfig.enable && (
+        <License
+          title={entry.data.title}
+          pubDate={entry.data.published}
+          class="license-container onload-animation mb-6 rounded-xl"
+        />
+      )}
+    </article>
+  </div>
+
+  <!-- 解耦后的独立评论区（严格保留 /posts/<slug> 历史评论路径） -->
+  <CommentSection path={getPostCommentPath(slug)} />
+
+  <!-- 上一篇 / 下一篇导航 -->
+  <nav aria-label="上下篇导航" class="mb-4 flex w-full flex-col justify-between gap-4 overflow-hidden md:flex-row">
+    <a
+      href={nextSlug ? getPostUrlBySlug(nextSlug) : "#"}
+      aria-disabled={!nextSlug ? "true" : undefined}
+      class:list={["w-full overflow-hidden font-bold active:scale-95", { "pointer-events-none": !nextSlug }]}
+    >
+      {nextSlug && (
+        <div class="btn-card flex h-15 w-full max-w-full items-center justify-start! gap-4 rounded-2xl px-4">
+          <IconChevronLeft class="shrink-0 text-[2rem] text-(--primary)" />
+          <div class="max-w-[calc(100%-3rem)] overflow-hidden text-ellipsis whitespace-nowrap text-black/75 transition dark:text-white/75">
+            {nextTitle}
+          </div>
+        </div>
+      )}
+    </a>
+
+    <a
+      href={prevSlug ? getPostUrlBySlug(prevSlug) : "#"}
+      aria-disabled={!prevSlug ? "true" : undefined}
+      class:list={["w-full overflow-hidden font-bold active:scale-95", { "pointer-events-none": !prevSlug }]}
+    >
+      {prevSlug && (
+        <div class="btn-card flex h-15 w-full max-w-full items-center justify-end! gap-4 rounded-2xl px-4">
+          <div class="max-w-[calc(100%-3rem)] overflow-hidden text-ellipsis whitespace-nowrap text-black/75 transition dark:text-white/75">
+            {prevTitle}
+          </div>
+          <IconChevronRight class="shrink-0 text-[2rem] text-(--primary)" />
+        </div>
+      )}
+    </a>
+  </nav>
+</MainGridLayout>
