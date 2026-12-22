@@ -1,3 +1,5 @@
+# 统一强制使用单一 zh 索引，避免存量博文 lang: 'ZH' 与页面 lang="zh-CN" 被拆成两套隔离分片导致首页搜不到博文
+force_language: zh
 exclude_selectors:
   - "span.katex"
   - "span.katex-display"
