@@ -58,6 +58,14 @@
     @apply bg-transparent text-(--primary);
   }
 
+  /* Why: 屏蔽 WebKit/Blink 原生搜索清除按钮（硬编码蓝色且不受站点主题色控制），改由站内 IconClose 按钮统一呈现 */
+  input[type="search"]::-webkit-search-cancel-button,
+  input[type="search"]::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
+  }
+
   .btn-card {
     @apply flex items-center justify-center bg-(--card-bg) transition hover:bg-(--btn-card-bg-hover) active:bg-(--btn-card-bg-active);
   }

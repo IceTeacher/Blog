@@ -6,6 +6,8 @@
  */
 
 :root {
+  /* Why: 显式同步亮/暗配色方案给浏览器原生控件（滚动条、表单交互态等），避免深色模式下回退为浅色系统控件 */
+  color-scheme: light;
   --hue: 250;
   --radius-large: 1rem;
   --content-delay: 150ms;
@@ -106,6 +108,7 @@
 }
 
 :root.dark {
+  color-scheme: dark;
   --primary: oklch(0.75 0.14 var(--hue));
   --page-bg: oklch(0.16 0.014 var(--hue));
   --card-bg: oklch(0.23 0.015 var(--hue));
