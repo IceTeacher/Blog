@@ -1,0 +1,61 @@
+---
+import { partytownSnippet } from "@qwik.dev/partytown/integration";
+import { analyticsConfig, toAnalyticsRuntimePayload } from "./config";
+
+/**
+ * 双站点统计统一挂载组件（BaseLayout `<head>` 唯一入口）
+ *
+ * Why:
+ * 1. Umami（4.8 KB 无全量 DOM 序列化）通过 Partytown 在 Web Worker 执行，零主线程解析阻塞，
+ *    且关闭 Worker 内失灵的 `data-performance`，由 `web-vitals-bridge.ts` 在主线程被动采集；
+ * 2. Microsoft Clarity（74.3 KB DOM 录屏引擎）严禁放入无 COEP 环境的 Partytown（实测会引发
+ *    1,600+ 次同步 XHR 劣化），改由客户端协调器在 `window.load` 空闲期延迟激活；
+ * 3. 所有节点标记 `data-astro-transition-persist` 防止 ClientRouter 切页重复注入或移除。
+ */
+const enableUmami = Boolean(analyticsConfig.enable && analyticsConfig.umami?.enable);
+const enableClarity = Boolean(analyticsConfig.enable && analyticsConfig.clarity?.enable);
+const shouldMount = enableUmami || enableClarity;
+
+const rawPartytownSnippet = enableUmami
+  ? partytownSnippet({
+      lib: analyticsConfig.partytownLib,
+      forward: [["umami.track"], ["umami.identify"]],
+    })
+  : "";
+
+// Why: 与 client.ts 中的 shouldRunAnalyticsOnHost 保持一致，避免本地 preview / E2E 向线上 Umami 发出真实跨境请求
+const partytownInitHtml = rawPartytownSnippet
+  ? `if(window.rainafterEnableLocalAnalytics||!(/^(?:localhost|127\\.0\\.0\\.1|\\[::1\\]|::1)$|\\.localhost$/i.test(location.hostname))){${rawPartytownSnippet}}`
+  : "";
+
+const runtimePayloadJson = shouldMount ? JSON.stringify(toAnalyticsRuntimePayload(analyticsConfig)) : "";
+---
+
+{enableUmami && analyticsConfig.umami && (
+  <>
+    <script is:inline data-astro-transition-persist="analytics-partytown-init" set:html={partytownInitHtml} />
+    <script
+      is:inline
+      type="text/partytown"
+      data-astro-transition-persist="analytics-umami"
+      data-analytics-provider="umami"
+      src={analyticsConfig.umami.src}
+      data-website-id={analyticsConfig.umami.websiteId}
+    />
+  </>
+)}
+
+{shouldMount && (
+  <>
+    <script
+      is:inline
+      type="application/json"
+      id="analytics-runtime-config"
+      data-astro-transition-persist="analytics-config"
+      set:html={runtimePayloadJson}
+    />
+    <script>
+      import "@modules/analytics/client";
+    </script>
+  </>
+)}

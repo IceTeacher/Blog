@@ -45,7 +45,7 @@ function revealBanner(): void {
   }
 }
 
-function canUseInPlaceShellSwap(newDoc: Document): boolean {
+export function canUseInPlaceShellSwap(newDoc: Document): boolean {
   return Boolean(
     document.getElementById("main-content") &&
     document.getElementById("navbar-wrapper") &&
