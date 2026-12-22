@@ -144,7 +144,7 @@ describe("真实 Chromium 浏览器下的交互群岛测试", () => {
       <twikoo-comments
         data-env-id="https://twikoo.rainafter.cn"
         data-path="/posts/test-slug"
-        data-script-url="https://example.com/twikoo.min.js"
+        data-script-url="https://example.invalid/twikoo.min.js"
         data-lang="zh-CN"
         data-state="idle"
       >
@@ -190,7 +190,7 @@ describe("真实 Chromium 浏览器下的交互群岛测试", () => {
       <twikoo-comments
         data-env-id="https://twikoo.rainafter.cn"
         data-path="/posts/second-visit"
-        data-script-url="https://example.com/twikoo.min.js"
+        data-script-url="https://example.invalid/twikoo.min.js"
         data-lang="zh-CN"
         data-state="idle"
       >
@@ -213,8 +213,14 @@ describe("真实 Chromium 浏览器下的交互群岛测试", () => {
   });
 
   it("脚本加载未完成前若被 swapHeadElements 移除，再次调用 loadTwikooScript 应能重建脚本而非永久挂起", async () => {
-    const url = "https://example.com/twikoo-race-test.js";
+    // Why: 使用 RFC 2606 保留无效域名避免向真实外网发请求，并显式捕获被丢弃旧请求的拒绝态，
+    // 防止已脱离 DOM 的旧 <script> 延迟触发 error 事件造成 Vitest Unhandled Rejection。
+    const url = "https://example.invalid/twikoo-race-test.js";
     const firstPromise = loadTwikooScript(url);
+    const firstRejection = firstPromise.then(
+      () => null,
+      (error: unknown) => error,
+    );
     const firstScript = document.head.querySelector<HTMLScriptElement>(`script[data-twikoo-src="${CSS.escape(url)}"]`);
     expect(firstScript).not.toBeNull();
 
@@ -228,6 +234,11 @@ describe("真实 Chromium 浏览器下的交互群岛测试", () => {
       `script[data-twikoo-src="${CSS.escape(url)}"]`,
     );
     expect(recreatedScript).not.toBeNull();
+
+    // 模拟被移除的旧脚本延迟加载失败：既应安全落定旧 Promise，也不得误删新建请求的缓存条目
+    firstScript?.dispatchEvent(new Event("error"));
+    expect(await firstRejection).toBeInstanceOf(Error);
+    expect(loadTwikooScript(url)).toBe(secondPromise);
 
     const initSpy = vi.fn();
     window.twikoo = { init: initSpy };

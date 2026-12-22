@@ -108,19 +108,26 @@ export function loadTwikooScript(scriptUrl: string): Promise<TwikooGlobalApi> {
   }
 
   const loaderPromise = new Promise<TwikooGlobalApi>((resolve, reject) => {
+    const deleteIfCurrent = () => {
+      // Why: 若旧 <script> 被切页移除后才延迟触发 error，禁止误删后续重建请求的缓存条目。
+      if (pendingLoads.get(scriptUrl) === loaderPromise) {
+        pendingLoads.delete(scriptUrl);
+      }
+    };
+
     const handleSuccess = () => {
       if (window.twikoo?.init) {
         captureTwikooStyles();
         ensureTwikooStyles();
         resolve(window.twikoo);
       } else {
-        pendingLoads.delete(scriptUrl);
+        deleteIfCurrent();
         reject(new Error("Twikoo script loaded, but window.twikoo.init is unavailable."));
       }
     };
 
     const handleError = () => {
-      pendingLoads.delete(scriptUrl);
+      deleteIfCurrent();
       reject(new Error(`Failed to load Twikoo script from ${scriptUrl}`));
     };
 
