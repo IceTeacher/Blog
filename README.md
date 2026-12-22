@@ -106,8 +106,8 @@ pnpm run sync:image-dims
 
 1. 在 EdgeOne Makers 控制台创建「直接上传」类型项目并绑定生产域名 `www.rainafter.cn`，随后在「API Token」页面创建令牌；
 2. 在 GitHub 仓库（或 `production` Environment）中配置以下必需项：
-   - **Secret**：`EDGEONE_API_TOKEN`（EdgeOne API Token）
-   - **Variable**：`EDGEONE_PROJECT`（EdgeOne 项目名称）
+   - **Secret**：`EDGEONE_API_TOKEN`（EdgeOne API Token）；可选 `EDGEONE_HTTPS_PROXY`（当海外 Runner 访问中国站 API 遭遇 EdgeOne `522` 回源超时时，用于指定国内/近源出口代理）
+   - **Variable**：`EDGEONE_PROJECT`（EdgeOne 项目名称）；可选 `DEPLOY_RUNNER`（默认 `ubuntu-24.04`，可指向国内自托管 Runner 以避开跨境 522）
    - **可选 Variable**：`SITE_URL`（默认 `https://www.rainafter.cn/`）以及下方全部 `PUBLIC_*` 构建变量（详见 [`.env.example`](./.env.example)）：
 
 | 变量名                     | 默认值                     | 说明                                                                                                               |

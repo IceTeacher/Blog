@@ -10,6 +10,22 @@
 
 export const EDGEONE_BUILD_ARGS = ["makers", "build", "--ENV_STR={}"] as const;
 
+export const EDGEONE_API_ENDPOINTS = [
+  { region: "china", label: "中国站", url: "https://pages-api.cloud.tencent.com/v1" },
+  { region: "global", label: "国际站", url: "https://pages-api.edgeone.ai/v1" },
+] as const;
+
+export type EdgeoneApiRegion = (typeof EDGEONE_API_ENDPOINTS)[number]["region"];
+
+export interface EdgeoneEndpointProbe {
+  region: EdgeoneApiRegion;
+  url: string;
+  status: number | null;
+  elapsedMs: number;
+  logUuid?: string;
+  error?: string;
+}
+
 export const REQUIRED_DIST_FILES = [
   "index.html",
   "404.html",
@@ -136,4 +152,48 @@ export function assertEdgeoneRoutes(value: unknown): void {
   }
 
   assertEdgeoneHeaders(conf.headers);
+}
+
+/**
+ * 结合 API 连通性探针与 CLI 日志归因 EdgeOne 部署失败原因
+ *
+ * Why: EdgeOne CLI 在区域探测与令牌校验阶段默认先访问中国站 API，若遭遇 HTTP 522（海外边缘节点回源超时），
+ * CLI 会吞掉 522 并回退国际站，最终抛出具有误导性的 `Invalid EDGEONE_PAGES_API_TOKEN`。
+ * 通过无令牌连通性探针可准确区分「边缘回源 522 / 网络不可达」与「令牌本身失效」。
+ */
+export function diagnoseEdgeoneDeployFailure(probes: readonly EdgeoneEndpointProbe[], cliLog: string): string[] {
+  const lines: string[] = [];
+  for (const probe of probes) {
+    const label = probe.region === "china" ? "中国站" : "国际站";
+    const statusText = probe.status !== null ? `HTTP ${probe.status}` : `网络异常（${probe.error ?? "unknown"}）`;
+    const uuidPart = probe.logUuid ? `，eo-log-uuid=${probe.logUuid}` : "";
+    lines.push(`[diagnose:edgeone] ${label} ${probe.url} -> ${statusText}（${probe.elapsedMs}ms${uuidPart}）`);
+  }
+
+  const chinaProbe = probes.find((item) => item.region === "china");
+  const globalProbe = probes.find((item) => item.region === "global");
+  const has522 =
+    chinaProbe?.status === 522 || globalProbe?.status === 522 || /\bstatus code 522\b|\b522\b/i.test(cliLog);
+  const hasTokenError = /Invalid EDGEONE_PAGES_API_TOKEN/i.test(cliLog);
+
+  if (has522) {
+    lines.push(
+      "[diagnose:edgeone] 根因判定：EdgeOne 边缘节点回源超时（HTTP 522），CLI 回退至另一站点后抛出的 Invalid EDGEONE_PAGES_API_TOKEN 为连带误导报错。",
+    );
+    lines.push(
+      "[diagnose:edgeone] 建议处理：1) 为 production 环境配置可稳定访问国内站点的 Secret `EDGEONE_HTTPS_PROXY`；2) 或设置 Variable `DEPLOY_RUNNER` 指向国内自托管 Runner；3) 亦可携上方 eo-log-uuid 联系腾讯云支持或使用本地 `pnpm run deploy:edgeone` 应急发布。",
+    );
+  } else if (chinaProbe && chinaProbe.status !== 200) {
+    lines.push(
+      `[diagnose:edgeone] 根因判定：无法正常连通 EdgeOne 中国站 API（${chinaProbe.status ?? chinaProbe.error ?? "unknown"}），请检查网络连通性或代理配置。`,
+    );
+  } else if (hasTokenError && chinaProbe?.status === 200 && globalProbe?.status === 200) {
+    lines.push(
+      "[diagnose:edgeone] 根因判定：中国站与国际站 API 均连通正常（HTTP 200），请核对 GitHub Secret `EDGEONE_API_TOKEN` 是否填写正确、未过期且与项目所在站点一致。",
+    );
+  } else {
+    lines.push("[diagnose:edgeone] 未命中已知 522/令牌模式，请结合上方 EdgeOne CLI 完整输出进一步排查。");
+  }
+
+  return lines;
 }
