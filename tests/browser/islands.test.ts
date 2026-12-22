@@ -342,6 +342,63 @@ describe("真实 Chromium 浏览器下的交互群岛测试", () => {
     });
   });
 
+  it("<site-search> 应联动自定义清空按钮显隐，并在搜索结果标题中渲染矢量 chevron-right SVG 箭头", async () => {
+    window.pagefind = {
+      search: vi.fn().mockResolvedValue({
+        results: [
+          {
+            data: async () => ({
+              url: "/posts/demo/",
+              meta: { title: "心兰相随，回风入圃" },
+              excerpt: "第一次来到<mark>兰</mark>圃便喜欢上了这里。",
+            }),
+          },
+        ],
+      }),
+    } as unknown as Window["pagefind"];
+
+    document.body.innerHTML = `
+      <site-search data-pagefind-url="/pagefind/pagefind.js" data-is-dev="false">
+        <input type="search" data-search-desktop />
+        <button type="button" data-search-clear="desktop" hidden class="hidden">清空</button>
+        <div id="search-panel" class="float-panel-closed">
+          <div data-search-results></div>
+        </div>
+      </site-search>
+    `;
+
+    const input = document.querySelector<HTMLInputElement>("[data-search-desktop]")!;
+    const clearBtn = document.querySelector<HTMLButtonElement>('[data-search-clear="desktop"]')!;
+    const panel = document.querySelector<HTMLElement>("#search-panel")!;
+
+    expect(clearBtn.hidden).toBe(true);
+
+    input.value = "兰";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(clearBtn.hidden).toBe(false);
+    expect(clearBtn.classList.contains("flex")).toBe(true);
+
+    await vi.waitFor(() => {
+      const link = document.querySelector<HTMLAnchorElement>('[data-search-results] a[href="/posts/demo/"]');
+      expect(link).not.toBeNull();
+    });
+
+    const titleEl = document.querySelector<HTMLElement>("[data-search-results] a > div")!;
+    const arrowSvg = titleEl.querySelector<SVGSVGElement>("svg");
+    expect(arrowSvg).not.toBeNull();
+    expect(arrowSvg?.getAttribute("viewBox")).toBe("0 0 320 512");
+    expect(arrowSvg?.getAttribute("height")).toBe("1em");
+    expect(titleEl.textContent).not.toContain("›");
+
+    // 点击清空按钮后应清空输入、隐藏按钮、清空结果并收起桌面面板
+    clearBtn.click();
+    expect(input.value).toBe("");
+    expect(clearBtn.hidden).toBe(true);
+    expect(clearBtn.classList.contains("hidden")).toBe(true);
+    expect(document.querySelectorAll("[data-search-results] a").length).toBe(0);
+    expect(panel.classList.contains("float-panel-closed")).toBe(true);
+  });
+
   it("syncImagesInRoot 应精确驱动容器与裸图的 loading -> loaded/error 状态切换", () => {
     document.body.innerHTML = `
       <div id="wrap-ok" data-img-shimmer="loading"><img alt="ok" /></div>
