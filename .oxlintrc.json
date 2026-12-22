@@ -14,5 +14,12 @@
     "unicorn/prefer-node-protocol": "error",
     "import/no-unassigned-import": "off"
   },
-  "ignorePatterns": ["dist/**", ".astro/**", "node_modules/**", "playwright-report/**", "test-results/**"]
+  "ignorePatterns": [
+    "dist/**",
+    ".astro/**",
+    ".edgeone/**",
+    "node_modules/**",
+    "playwright-report/**",
+    "test-results/**"
+  ]
 }

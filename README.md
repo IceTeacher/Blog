@@ -94,23 +94,32 @@ pnpm run new-post <文章文件名>
 pnpm run sync:image-dims
 ```
 
-## EdgeOne Pages 部署与环境变量
+## GitHub Actions 与 EdgeOne Makers 自动部署
 
-本项目构建产物位于 `dist/`，可直接部署至 **腾讯云 EdgeOne Pages** 或任意静态站点托管平台：
+本项目通过 [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) 在每次推送到 `main`（或手动触发 `workflow_dispatch`）时自动完成全量门禁校验、静态构建、安全打包与 **腾讯云 EdgeOne Makers** 生产直传：
 
-- **构建命令**：`pnpm run build`
-- **输出目录**：`dist`
+1. **并行门禁**：`quality`（`oxlint --deny-warnings`、`oxfmt`、`typecheck`、`check:lines`、`check:tailwind`、`test:unit`、`commitlint`）、`browser-test`（Vitest Chromium）与 `e2e`（干净默认构建 + Playwright 全链路测试）并行执行；
+2. **安全打包与直传**：全部门禁通过后，`deploy-production` 注入生产环境变量执行 `pnpm run build`，经 `pnpm run package:edgeone` 以最小化子进程环境与空 `ENV_STR` 生成 `.edgeone/` 并核对 `routes.json`、缓存头与核心产物，随后调用 `edgeone makers deploy .edgeone -e production`（内置 3 次退避重试）直传上线；
+3. **线上冒烟验收**：发布后自动运行 `node scripts/check-deploy.ts --url "$SITE_URL"` 探测核心页面、SEO 端点、Pagefind 索引、诗词字体、Partytown、指纹资源及 404 路由。
 
-可在部署平台控制台中按需配置以下环境变量（详见 [`.env.example`](./.env.example)）：
+### 首次配置（EdgeOne + GitHub）
+
+1. 在 EdgeOne Makers 控制台创建「直接上传」类型项目并绑定生产域名 `www.rainafter.cn`，随后在「API Token」页面创建令牌；
+2. 在 GitHub 仓库（或 `production` Environment）中配置以下必需项：
+   - **Secret**：`EDGEONE_API_TOKEN`（EdgeOne API Token）
+   - **Variable**：`EDGEONE_PROJECT`（EdgeOne 项目名称）
+   - **可选 Variable**：`SITE_URL`（默认 `https://www.rainafter.cn/`）以及下方全部 `PUBLIC_*` 构建变量（详见 [`.env.example`](./.env.example)）：
 
 | 变量名                     | 默认值                     | 说明                                                                                                               |
 | :------------------------- | :------------------------- | :----------------------------------------------------------------------------------------------------------------- |
-| `PUBLIC_TWIKOO_VERSION`    | `2.0.20`                   | Twikoo 评论系统前端版本号。升级 Twikoo 前端时只需在 EdgeOne 控制台修改该变量并点击「重新部署」，无需新增代码提交。 |
+| `PUBLIC_TWIKOO_VERSION`    | `2.0.20`                   | Twikoo 评论系统前端版本号。升级 Twikoo 前端时只需在 GitHub Variables 修改该变量并手动触发一次 `CI & Deploy` 即可。 |
 | `PUBLIC_TWIKOO_SCRIPT_URL` | 留空（使用 npmmirror CDN） | 可选自定义 Twikoo 前端脚本完整 URL；配置后优先于 `PUBLIC_TWIKOO_VERSION` 默认 CDN 地址。                           |
-| `PUBLIC_ANALYTICS_ENABLE`  | 跟随构建模式（生产开）     | 双统计总开关，支持 `true`/`false`/`on`/`off`/`1`/`0`；预览环境设为 `false` 可一键停用统计。                        |
+| `PUBLIC_ANALYTICS_ENABLE`  | 跟随构建模式（生产开）     | 双统计总开关，支持 `true`/`false`/`on`/`off`/`1`/`0`。                                                             |
 | `PUBLIC_CLARITY_ID`        | `src/config/site.ts` 默认  | 覆盖 Microsoft Clarity 项目 ID；设为 `false`/`off`/`0` 可单独关闭 Clarity。                                        |
 | `PUBLIC_UMAMI_SCRIPT_URL`  | `src/config/site.ts` 默认  | 覆盖 Umami 脚本完整 URL（白名单校验 `http(s)://` 或根路径 `/`）。                                                  |
 | `PUBLIC_UMAMI_WEBSITE_ID`  | `src/config/site.ts` 默认  | 覆盖 Umami 站点 UUID；设为 `false`/`off`/`0` 可单独关闭 Umami。                                                    |
+
+> 本地应急部署命令：`pnpm run deploy:edgeone -- -n <项目名> -t "$(cat ~/.config/edgeone-token)"`（令牌文件请置于仓库外并设为 `600` 权限）。
 
 ## 质量校验与测试门禁
 
