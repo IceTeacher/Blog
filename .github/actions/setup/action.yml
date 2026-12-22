@@ -1,0 +1,92 @@
+name: 准备工作区
+description: 按 packageManager 缓存并安装锁定版本的 pnpm、Node 24 与项目依赖，按需缓存并准备 Playwright Chromium。
+inputs:
+  playwright:
+    description: 是否缓存并安装 Playwright Chromium 及系统依赖（用于 Vitest Browser 与 Playwright E2E）
+    default: "false"
+runs:
+  using: composite
+  steps:
+    # WHY：pnpm/action-setup 每次运行都会清空目录并回源 npm registry 下载；按 packageManager 锁定版本缓存本体，命中时零网络拉取。
+    - name: Resolve pnpm version
+      id: pnpm
+      shell: bash
+      run: |
+        set -euo pipefail
+        version="$(node -p "require('./package.json').packageManager.match(/^pnpm@([^+]+)/)[1]")"
+        echo "version=$version" >>"$GITHUB_OUTPUT"
+        echo "dir=$HOME/.cache/pnpm-bin/$version" >>"$GITHUB_OUTPUT"
+
+    - name: Restore pnpm
+      id: pnpm-cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.pnpm.outputs.dir }}
+        key: pnpm-bin-${{ runner.os }}-${{ runner.arch }}-${{ steps.pnpm.outputs.version }}
+
+    - name: Install pnpm
+      if: steps.pnpm-cache.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      env:
+        PNPM_DIR: ${{ steps.pnpm.outputs.dir }}
+        PNPM_VERSION: ${{ steps.pnpm.outputs.version }}
+      run: |
+        set -euo pipefail
+        for attempt in 1 2 3; do
+          rm -rf "$PNPM_DIR"
+          if timeout 120 npm install --prefix "$PNPM_DIR" --no-save --no-package-lock --no-audit --no-fund \
+            "pnpm@$PNPM_VERSION"; then
+            break
+          fi
+          if [ "$attempt" = 3 ]; then exit 1; fi
+          sleep $((attempt * 10))
+        done
+
+    - name: Add pnpm to PATH
+      shell: bash
+      env:
+        PNPM_DIR: ${{ steps.pnpm.outputs.dir }}
+        PNPM_VERSION: ${{ steps.pnpm.outputs.version }}
+      run: |
+        set -euo pipefail
+        echo "$PNPM_DIR/node_modules/.bin" >>"$GITHUB_PATH"
+        test "$("$PNPM_DIR/node_modules/.bin/pnpm" --version)" = "$PNPM_VERSION"
+
+    - name: Set up Node.js
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: 24
+        cache: pnpm
+
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile
+
+    - name: Resolve Playwright version
+      id: playwright
+      if: inputs.playwright == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        version="$(node -p "require('./node_modules/playwright/package.json').version")"
+        echo "version=$version" >>"$GITHUB_OUTPUT"
+
+    - name: Cache Playwright Chromium
+      id: playwright-cache
+      if: inputs.playwright == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-chromium-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
+
+    - name: Install Playwright Chromium and system deps
+      if: inputs.playwright == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: pnpm exec playwright install --with-deps chromium
+
+    # WHY：~/.cache/ms-playwright 仅缓存浏览器二进制，不包含系统级动态库；缓存命中时仍需补齐系统依赖以确保 Chromium 正常启动。
+    - name: Install Playwright Chromium system deps
+      if: inputs.playwright == 'true' && steps.playwright-cache.outputs.cache-hit == 'true'
+      shell: bash
+      run: pnpm exec playwright install-deps chromium

@@ -1,0 +1,202 @@
+name: CI & Deploy
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  # WHY：仅取消被新提交取代的 PR 检查；main 分支的生产构建与发布不中途打断。
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  quality:
+    name: Static checks & unit tests
+    # WHY：固定 ubuntu-24.04 镜像，避免 ubuntu-latest 随 GitHub 滚动升级引入不可控的工具链变化。
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up workspace
+        uses: ./.github/actions/setup
+
+      - name: Run static gates and unit tests
+        run: |
+          set -euo pipefail
+          pnpm run lint
+          pnpm run format:check
+          pnpm run typecheck
+          pnpm run check:lines
+          pnpm run check:tailwind
+          pnpm run test:unit
+
+      - name: Check commit messages and whitespace
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          to="$GITHUB_SHA"
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            from="$PR_BASE_SHA"
+            to="$PR_HEAD_SHA"
+          elif [ "$GITHUB_EVENT_NAME" = push ] && [[ "$GITHUB_REF" == refs/heads/* ]] &&
+            [ -n "$PUSH_BEFORE_SHA" ] && ! [[ "$PUSH_BEFORE_SHA" =~ ^0+$ ]] &&
+            git cat-file -e "$PUSH_BEFORE_SHA^{commit}" 2>/dev/null; then
+            from="$PUSH_BEFORE_SHA"
+          else
+            # WHY：首次推送、强推或手动触发没有可用 before；固定到 origin/main 共同祖先，避免空基线绕过门禁。
+            from="$(git merge-base origin/main "$to")"
+          fi
+          echo "commit range: $from..$to"
+          if [ "$from" = "$to" ]; then
+            echo "提交区间为空，跳过 commitlint"
+            exit 0
+          fi
+          pnpm exec commitlint --config commitlint.config.ts --from "$from" --to "$to"
+          git diff --check "$from" "$to"
+
+  browser-test:
+    name: Browser component tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up workspace
+        uses: ./.github/actions/setup
+        with:
+          playwright: "true"
+
+      - name: Run Vitest browser tests
+        run: pnpm run test:browser
+
+  e2e:
+    name: Build & Playwright E2E
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up workspace
+        uses: ./.github/actions/setup
+        with:
+          playwright: "true"
+
+      # WHY：E2E 始终使用仓库默认确定性构建（不注入外部覆盖的 PUBLIC_* 变量），避免线上统计覆盖值干扰测试断言。
+      - name: Build static site for E2E
+        run: pnpm run build
+
+      - name: Run Playwright E2E tests
+        run: pnpm run test:e2e
+
+      - name: Upload Playwright failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-test-results
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  deploy-production:
+    name: Deploy to EdgeOne production
+    needs: [quality, browser-test, e2e]
+    if: >-
+      !cancelled() &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: ${{ vars.SITE_URL || 'https://www.rainafter.cn/' }}
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up workspace
+        uses: ./.github/actions/setup
+
+      # WHY：切至 GitHub Actions 构建直传后，无提交升级 Twikoo 或调整统计配置通过 GitHub vars + workflow_dispatch 完成；
+      # 未配置的空变量会自动回退源码默认值。
+      - name: Build production static site
+        env:
+          PUBLIC_TWIKOO_VERSION: ${{ vars.PUBLIC_TWIKOO_VERSION }}
+          PUBLIC_TWIKOO_SCRIPT_URL: ${{ vars.PUBLIC_TWIKOO_SCRIPT_URL }}
+          PUBLIC_ANALYTICS_ENABLE: ${{ vars.PUBLIC_ANALYTICS_ENABLE }}
+          PUBLIC_CLARITY_ID: ${{ vars.PUBLIC_CLARITY_ID }}
+          PUBLIC_UMAMI_SCRIPT_URL: ${{ vars.PUBLIC_UMAMI_SCRIPT_URL }}
+          PUBLIC_UMAMI_WEBSITE_ID: ${{ vars.PUBLIC_UMAMI_WEBSITE_ID }}
+        run: pnpm run build
+
+      - name: Package and deploy to EdgeOne Makers
+        env:
+          EDGEONE_API_TOKEN: ${{ secrets.EDGEONE_API_TOKEN }}
+          EDGEONE_PROJECT: ${{ vars.EDGEONE_PROJECT }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://www.rainafter.cn/' }}
+        run: |
+          set -euo pipefail
+          for name in EDGEONE_API_TOKEN EDGEONE_PROJECT; do
+            if [ -z "${!name:-}" ]; then
+              echo "production 部署缺少必要配置：$name" >&2
+              exit 1
+            fi
+          done
+          # 打包脚本隔离父进程环境变量，并在上传前核对 routes.json、缓存头与静态资产完整性。
+          pnpm run package:edgeone
+          result="$RUNNER_TEMP/edgeone-deploy.log"
+          # WHY：EdgeOne CLI 选址中国站偶发失败会退到国际站导致找不到项目或报令牌无效，部署查询也可能 522；
+          # 重新部署幂等，仅产生同内容部署记录，因此执行有限退避重试。
+          for attempt in 1 2 3; do
+            if pnpm exec edgeone makers deploy .edgeone -n "$EDGEONE_PROJECT" -e production \
+              -t "$EDGEONE_API_TOKEN" --json --skip-ai-gateway-sync | tee "$result"; then
+              break
+            fi
+            if [ "$attempt" = 3 ]; then
+              echo "EdgeOne 部署连续 3 次失败" >&2
+              exit 1
+            fi
+            echo "::warning::EdgeOne 部署第 $attempt 次失败，$((attempt * 30)) 秒后重试"
+            sleep $((attempt * 30))
+          done
+          detail="$(jq -Rc 'fromjson? | objects | select(.status == "success")' "$result" | tail -n 1)"
+          if [ -z "$detail" ]; then
+            echo "EdgeOne 未返回成功的部署结果" >&2
+            exit 1
+          fi
+          {
+            echo "## 雨后初晴社生产发布"
+            echo "- 站点：$SITE_URL"
+            echo "- 本次部署：$(jq -r '.url' <<<"$detail")（$(jq -r '.type' <<<"$detail")）"
+            echo "- 控制台：$(jq -r '.consoleUrl // "未返回"' <<<"$detail")"
+            echo "- 提交：\`$GITHUB_SHA\`"
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Smoke test production
+        env:
+          SITE_URL: ${{ vars.SITE_URL || 'https://www.rainafter.cn/' }}
+        run: node scripts/check-deploy.ts --url "$SITE_URL"

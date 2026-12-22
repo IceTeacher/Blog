@@ -97,6 +97,8 @@
 - `pnpm dev`：启动本地开发服务
 - `pnpm build`：生产构建（Astro SSG + 诗词字体子集化 + Pagefind 搜索索引）
 - `pnpm preview`：本地预览生产构建产物
+- `pnpm run package:edgeone`：隔离环境变量将 `dist/` 打包为 `.edgeone/` 并校验 `routes.json` 与缓存头契约
+- `pnpm run check:deploy -- --url https://www.rainafter.cn/`：执行线上部署冒烟验收
 - `pnpm run check:all`：一键执行 `lint` + `format:check` + `typecheck` + `check:lines` + `check:tailwind` + `test:unit` + `test:browser`
 - `pnpm run verify:commits`：使用 `commitlint` 校验提交信息格式
 - `pnpm run new-post <filename>`：创建带标准 Frontmatter 的新文章草稿

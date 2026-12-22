@@ -2,6 +2,7 @@
 dist/
 .astro/
 .output/
+.edgeone/
 
 # Dependencies
 node_modules/
