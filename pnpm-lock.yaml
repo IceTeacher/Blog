@@ -47,6 +47,9 @@ importers:
       '@iconify-json/tdesign':
         specifier: ^1.2.20
         version: 1.2.20
+      '@qwik.dev/partytown':
+        specifier: ^1.0.6
+        version: 1.0.6
       '@tailwindcss/typography':
         specifier: ^0.5.20
         version: 0.5.20(tailwindcss@4.3.5)
@@ -1182,6 +1185,11 @@ packages:
 
   '@polka/url@1.0.0-next.29':
     resolution: {integrity: sha512-wwQAWhWSuHaag8c4q/KN/vCoeOJYshAIvMQwD4GpSb3OiZklFfvAgmj0VCBBImRpuF/aFgIRzllXlVX93Jevww==}
+
+  '@qwik.dev/partytown@1.0.6':
+    resolution: {integrity: sha512-+1vVN1nW9Chni9lZ/lz+9NOxROCf6vkAz32QvTE1gC//WNscpSl1kG177lJBvePNIgKuDAXQux0c95F3K8YXJg==}
+    engines: {node: '>=18.0.0'}
+    hasBin: true
 
   '@rolldown/binding-android-arm-eabi@1.4.0':
     resolution: {integrity: sha512-XvouOmCwiV6erLhn4u3gtzT3RE/tXmtG+0HS4r7t1sbUmSLzK4ZUsi8/dexfb/jGEgmjdh+9vWjsOz6pjpHw0Q==}
@@ -4428,6 +4436,8 @@ snapshots:
       playwright: 1.66.1
 
   '@polka/url@1.0.0-next.29': {}
+
+  '@qwik.dev/partytown@1.0.6': {}
 
   '@rolldown/binding-android-arm-eabi@1.4.0':
     optional: true
