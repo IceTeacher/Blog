@@ -41,6 +41,7 @@
     "@iconify-json/fa6-solid": "^1.2.4",
     "@iconify-json/material-symbols": "^1.2.103",
     "@iconify-json/tdesign": "^1.2.20",
+    "@qwik.dev/partytown": "^1.0.6",
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^7.5.2",
