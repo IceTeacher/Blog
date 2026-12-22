@@ -1,17 +1,6 @@
-export interface SearchResultItem {
-  url: string;
-  meta: {
-    title: string;
-  };
-  excerpt: string;
-}
+import { loadPagefindEngine, type PagefindSearchEngine, type SearchResultItem } from "./pagefind-worker-client";
 
-interface PagefindModule {
-  options?: (opts: { excerptLength?: number }) => Promise<void>;
-  search: (query: string) => Promise<{
-    results: Array<{ data: () => Promise<SearchResultItem> }>;
-  }>;
-}
+export type { SearchResultItem };
 
 const DEV_MOCK_RESULTS: SearchResultItem[] = [
   {
@@ -21,45 +10,13 @@ const DEV_MOCK_RESULTS: SearchResultItem[] = [
   },
 ];
 
-let pagefindPromise: Promise<PagefindModule | null> | null = null;
-
 /**
- * 按需加载 Pagefind 搜索引擎（首屏 0 字节，首次交互时才动态导入）
- */
-async function loadPagefind(scriptUrl: string): Promise<PagefindModule | null> {
-  if (typeof window !== "undefined" && window.pagefind) {
-    return window.pagefind as unknown as PagefindModule;
-  }
-
-  if (pagefindPromise) return pagefindPromise;
-
-  pagefindPromise = (async () => {
-    try {
-      const response = await fetch(scriptUrl, { method: "HEAD" });
-      if (!response.ok) {
-        pagefindPromise = null;
-        return null;
-      }
-      // Why: 使用运行时字符串动态 import，防止 Vite 打包阶段将运行期产物 `/pagefind/pagefind.js` 解析为静态模块
-      const mod = (await import(/* @vite-ignore */ scriptUrl)) as PagefindModule;
-      await mod.options?.({ excerptLength: 20 });
-      window.pagefind = mod as unknown as Window["pagefind"];
-      return mod;
-    } catch {
-      pagefindPromise = null;
-      return null;
-    }
-  })();
-
-  return pagefindPromise;
-}
-
-/**
- * 站内全文搜索群岛（原生 Web Component，交互时按需加载 Pagefind）
+ * 站内全文搜索群岛（原生 Web Component，交互时按需直连 Pagefind Web Worker）
  */
 export class SiteSearchElement extends HTMLElement {
   private abortController: AbortController | null = null;
   private debounceTimer: number | null = null;
+  private activeEngine: PagefindSearchEngine | null = null;
   private latestSeq = 0;
 
   connectedCallback(): void {
@@ -74,6 +31,14 @@ export class SiteSearchElement extends HTMLElement {
     const resultsContainer = this.querySelector<HTMLElement>("[data-search-results]");
     const scriptUrl = this.dataset.pagefindUrl || "/pagefind/pagefind.js";
     const isDev = this.dataset.isDev === "true";
+
+    const ensureEngine = async (): Promise<PagefindSearchEngine | null> => {
+      const engine = await loadPagefindEngine(scriptUrl, { isDev });
+      if (engine) {
+        this.activeEngine = engine;
+      }
+      return engine;
+    };
 
     const setDesktopPanelVisible = (show: boolean) => {
       if (!panel) return;
@@ -131,14 +96,11 @@ export class SiteSearchElement extends HTMLElement {
       }
 
       const seq = ++this.latestSeq;
-      let items: SearchResultItem[] = [];
-
-      const pagefind = await loadPagefind(scriptUrl);
+      const engine = await ensureEngine();
       if (seq !== this.latestSeq) return;
 
-      if (pagefind) {
-        const response = await pagefind.search(trimmed);
-        items = await Promise.all(response.results.slice(0, 10).map((r) => r.data()));
+      if (engine) {
+        const items = await engine.search(trimmed, 10);
         if (seq !== this.latestSeq) return;
         if (items.length > 0) {
           renderResults(items);
@@ -160,6 +122,11 @@ export class SiteSearchElement extends HTMLElement {
     };
 
     const scheduleSearch = (keyword: string, isDesktop: boolean) => {
+      const trimmed = keyword.trim();
+      // Why: 在防抖等待期提前通知 Worker 预热倒排索引分片，降低用户停笔后首帧渲染延迟
+      if (trimmed && this.activeEngine?.preload) {
+        void this.activeEngine.preload(trimmed);
+      }
       if (this.debounceTimer !== null) window.clearTimeout(this.debounceTimer);
       this.debounceTimer = window.setTimeout(() => {
         void executeSearch(keyword, isDesktop);
@@ -169,7 +136,7 @@ export class SiteSearchElement extends HTMLElement {
     desktopInput?.addEventListener(
       "focus",
       () => {
-        void loadPagefind(scriptUrl);
+        void ensureEngine();
         if (desktopInput.value.trim()) {
           void executeSearch(desktopInput.value, true);
         }
@@ -184,7 +151,7 @@ export class SiteSearchElement extends HTMLElement {
     mobileInput?.addEventListener(
       "focus",
       () => {
-        void loadPagefind(scriptUrl);
+        void ensureEngine();
       },
       { signal },
     );
@@ -197,7 +164,7 @@ export class SiteSearchElement extends HTMLElement {
       "click",
       () => {
         panel?.classList.toggle("float-panel-closed");
-        void loadPagefind(scriptUrl);
+        void ensureEngine();
         if (panel && !panel.classList.contains("float-panel-closed")) {
           mobileInput?.focus();
         }
