@@ -14,7 +14,8 @@
   - `::github{repo="owner/repo"}` 仓库信息卡片（进入视口按需拉取并缓存）；
   - Expressive Code 代码高亮、折叠区块、行号与一键复制；
   - 离线外链图片尺寸清单（`src/assets/image-dimensions.json`），构建期零远程请求锁定真实宽高比，彻底消除首屏布局偏移（CLS）。
-- **解耦的评论子系统**：Twikoo 评论独立封装于 `src/modules/comments/twikoo/`，支持通过环境变量 `PUBLIC_TWIKOO_VERSION` 无代码提交升级前端版本。
+- **解耦的评论与统计子系统**：Twikoo 评论独立封装于 `src/modules/comments/twikoo/`（支持 `PUBLIC_TWIKOO_VERSION` 无提交升级）；Microsoft Clarity 与 Umami 双统计独立封装于 `src/modules/analytics/`，其中 Umami 经由定制 Partytown 集成卸载至 Web Worker 并配主线程被动 Web Vitals 桥接器，Clarity 采用 Post-Load 空闲调度避让首屏与视图过渡。
+- **站内搜索纯 Worker 直连**：`<site-search>` 直连 `/pagefind/pagefind-worker.js` JSON RPC 协议，消除主线程 47.2 KB `pagefind.js` 重复下载与解析开销。
 
 ## 技术栈
 
@@ -50,9 +51,11 @@
 │   ├── i18n/                    # 多语言文案字典
 │   ├── islands/                 # 原生 Web Components 客户端交互群岛与路由过渡协调器
 │   ├── layouts/                 # 页面骨架（BaseLayout / MainGridLayout）
-│   ├── modules/comments/        # 独立解耦的评论子系统（契约 + Twikoo 适配器与隔离主题层）
+│   ├── modules/
+│   │   ├── analytics/           # 独立解耦的双站点统计子系统（Clarity 空闲调度 + Umami Partytown Worker + Web Vitals）
+│   │   └── comments/            # 独立解耦的评论子系统（契约 + Twikoo 适配器与隔离主题层）
 │   ├── pages/                   # Astro 文件路由与 RSS 订阅源
-│   ├── plugins/                 # Remark / Rehype / Expressive Code / 诗词字体子集化插件
+│   ├── plugins/                 # Remark / Rehype / Expressive Code / 字体子集化 / Partytown 集成插件
 │   ├── styles/                  # 原生 CSS 级联层（tokens / base / components / prose / transitions 等）
 │   └── utils/                   # 纯函数工具层（内容聚合、归档筛选、URL、日期、主题存储、DOM）
 └── tests/                       # 单元测试（unit/）、浏览器组件测试（browser/）与端到端测试（e2e/）
@@ -104,6 +107,10 @@ pnpm run sync:image-dims
 | :------------------------- | :------------------------- | :----------------------------------------------------------------------------------------------------------------- |
 | `PUBLIC_TWIKOO_VERSION`    | `2.0.20`                   | Twikoo 评论系统前端版本号。升级 Twikoo 前端时只需在 EdgeOne 控制台修改该变量并点击「重新部署」，无需新增代码提交。 |
 | `PUBLIC_TWIKOO_SCRIPT_URL` | 留空（使用 npmmirror CDN） | 可选自定义 Twikoo 前端脚本完整 URL；配置后优先于 `PUBLIC_TWIKOO_VERSION` 默认 CDN 地址。                           |
+| `PUBLIC_ANALYTICS_ENABLE`  | 跟随构建模式（生产开）     | 双统计总开关，支持 `true`/`false`/`on`/`off`/`1`/`0`；预览环境设为 `false` 可一键停用统计。                        |
+| `PUBLIC_CLARITY_ID`        | `src/config/site.ts` 默认  | 覆盖 Microsoft Clarity 项目 ID；设为 `false`/`off`/`0` 可单独关闭 Clarity。                                        |
+| `PUBLIC_UMAMI_SCRIPT_URL`  | `src/config/site.ts` 默认  | 覆盖 Umami 脚本完整 URL（白名单校验 `http(s)://` 或根路径 `/`）。                                                  |
+| `PUBLIC_UMAMI_WEBSITE_ID`  | `src/config/site.ts` 默认  | 覆盖 Umami 站点 UUID；设为 `false`/`off`/`0` 可单独关闭 Umami。                                                    |
 
 ## 质量校验与测试门禁
 

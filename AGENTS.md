@@ -54,8 +54,9 @@
 | `src/layouts/`                           | `BaseLayout.astro`、`MainGridLayout.astro` 页面骨架                                                    | 禁止堆积业务脚本与第三方库初始化               |
 | `src/components/`                        | 纯静态 Astro UI 组件（按 `layout/post/archive/sidebar/friends/ui` 分域）                               | 禁止直接操作全局 `window` 状态                 |
 | `src/islands/`                           | 原生 Web Components 客户端群岛与路由过渡协调器                                                         | 必须遵循按需加载与 `disconnectedCallback` 清理 |
+| `src/modules/analytics/`                 | 完全解耦的双站点统计子系统（配置校验 + Clarity 空闲调度 + Umami Partytown Worker + Web Vitals 桥接）   | 禁止侵入 `BaseLayout.astro` 写内联统计代码     |
 | `src/modules/comments/`                  | 完全解耦的评论子系统（契约 + `twikoo/` 适配器 + 隔离样式 + 环境变量解析）                              | 禁止反向依赖 `astro:content` 或文章实体类型    |
-| `src/plugins/`                           | Remark / Rehype / Expressive Code / 字体子集化 Vite 插件                                               | 必须是确定性构建，禁止依赖执行顺序巧合         |
+| `src/plugins/`                           | Remark / Rehype / Expressive Code / 字体子集化 / 兼容原地换页的 Partytown Astro 集成插件               | 必须是确定性构建，禁止依赖执行顺序巧合         |
 | `src/utils/`                             | 纯函数工具层（文章聚合、Markdown 检测、URL、日期、主题存储、DOM）                                      | 禁止耦合具体页面组件                           |
 | `scripts/`                               | Node 原生可执行的 TypeScript 门禁与研发辅助脚本                                                        | 禁止使用不可擦除的私有 TS 运行时语法           |
 
@@ -80,7 +81,7 @@
    ```bash
    pnpm run test:browser
    ```
-   在真实 Chromium 中验证 Web Components（`<theme-toggle>`、`<hue-picker>`、`<site-search>`、`<archive-filter>`、`<widget-collapse>`、`<table-of-contents>`、`<twikoo-comments>`）的 DOM 行为、ARIA 状态、主题切换与事件清理。
+   在真实 Chromium 中验证 Web Components（`<theme-toggle>`、`<hue-picker>`、`<site-search>`、`<archive-filter>`、`<widget-collapse>`、`<table-of-contents>`、`<twikoo-comments>`）的 DOM 行为、ARIA 状态、主题切换、Clarity 空闲调度与 Pagefind Worker RPC 及事件清理。
 4. **生产构建与全文索引**：
    ```bash
    pnpm run build           # astro build && pagefind --site dist
