@@ -88,23 +88,26 @@ flowchart TD
 
 全站遵循 **“首屏零框架运行时 + 交互按需激活”** 原则：
 
-| 群岛 / 模块        | 实现载体                             | 加载时机                                                     | 预估体积 (gzip)       |
-| :----------------- | :----------------------------------- | :----------------------------------------------------------- | :-------------------- |
-| 主题防闪烁引导     | `<head>` 内联同步脚本                | 首次 HTML 绘制前                                             | ~0.4 KB               |
-| 路由与视图过渡协调 | `src/islands/router-bridge.ts`       | ClientRouter 生命周期                                        | ~3.5 KB               |
-| 亮暗模式切换       | `<theme-toggle>` Custom Element      | 随顶栏模块加载                                               | ~0.7 KB               |
-| 主题色相调节       | `<hue-picker>` Custom Element        | 随顶栏模块加载                                               | ~0.6 KB               |
-| 侧边栏折叠展开     | `<widget-collapse>` Custom Element   | 存在折叠项时激活                                             | ~0.3 KB               |
-| 归档筛选增强       | `<archive-filter>` Custom Element    | 仅 `/archive/` 页加载                                        | ~0.8 KB               |
-| 站内全文搜索       | `<site-search>` Custom Element       | 首次聚焦/点击搜索框时动态 `import('/pagefind/pagefind.js')`  | 首屏 0 KB（按需加载） |
-| 文章目录高亮       | `<table-of-contents>` Custom Element | 仅文章详情页加载                                             | ~1.2 KB               |
-| 图片灯箱           | `src/islands/image-lightbox.ts`      | 含图文章页首次点击图片时动态 `import('photoswipe/lightbox')` | 首屏 0 KB（按需加载） |
-| GitHub 卡片        | `<github-repo-card>` Custom Element  | 含卡片文章页进入视口时请求并写入 `sessionStorage` 缓存       | ~0.8 KB               |
-| Twikoo 评论        | `<twikoo-comments>` Custom Element   | 含评论页距离视口 `300px` 时懒加载远程脚本                    | 按需加载              |
+| 群岛 / 模块        | 实现载体                             | 加载时机                                                         | 预估体积 (gzip)           |
+| :----------------- | :----------------------------------- | :--------------------------------------------------------------- | :------------------------ |
+| 主题防闪烁引导     | `<head>` 内联同步脚本                | 首次 HTML 绘制前                                                 | ~0.4 KB                   |
+| 路由与视图过渡协调 | `src/islands/router-bridge.ts`       | ClientRouter 生命周期                                            | ~3.5 KB                   |
+| 亮暗模式切换       | `<theme-toggle>` Custom Element      | 随顶栏模块加载                                                   | ~0.7 KB                   |
+| 主题色相调节       | `<hue-picker>` Custom Element        | 随顶栏模块加载                                                   | ~0.6 KB                   |
+| 侧边栏折叠展开     | `<widget-collapse>` Custom Element   | 存在折叠项时激活                                                 | ~0.3 KB                   |
+| 归档筛选增强       | `<archive-filter>` Custom Element    | 仅 `/archive/` 页加载                                            | ~0.8 KB                   |
+| 站内全文搜索       | `<site-search>` Custom Element       | 首次聚焦/点击时直连 `pagefind-worker.js`（Dedicated Web Worker） | 首屏 0 KB（主线程零引擎） |
+| 双站点统计         | `src/modules/analytics/`             | Umami 经 Partytown Worker；Clarity 在 `load` 后空闲激活          | 首屏 0 ms 争抢            |
+| 文章目录高亮       | `<table-of-contents>` Custom Element | 仅文章详情页加载                                                 | ~1.2 KB                   |
+| 图片灯箱           | `src/islands/image-lightbox.ts`      | 含图文章页首次点击图片时动态 `import('photoswipe/lightbox')`     | 首屏 0 KB（按需加载）     |
+| GitHub 卡片        | `<github-repo-card>` Custom Element  | 含卡片文章页进入视口时请求并写入 `sessionStorage` 缓存           | ~0.8 KB                   |
+| Twikoo 评论        | `<twikoo-comments>` Custom Element   | 含评论页距离视口 `300px` 时懒加载远程脚本                        | 按需加载                  |
 
 ---
 
-## 6. Twikoo 评论子系统与环境变量化升级
+## 6. 独立子系统：Twikoo 评论与双站点统计
+
+### 6.1 Twikoo 评论子系统与环境变量化升级
 
 ```text
 src/modules/comments/
@@ -121,6 +124,22 @@ src/modules/comments/
 ### EdgeOne Pages 无提交升级机制
 
 `src/modules/comments/twikoo/config.ts` 在构建期读取 `PUBLIC_TWIKOO_VERSION`（未设置时回退内置稳定版本 `2.0.20`）及可选镜像变量 `PUBLIC_TWIKOO_SCRIPT_URL`，并执行严格的字符白名单校验。线上升级 Twikoo 前端时，只需在 EdgeOne Pages 控制台更新环境变量并点击「重新部署」，即可在不产生任何代码提交的前提下完成升级。
+
+### 6.2 双站点统计子系统与差异化线程调度
+
+```text
+src/modules/analytics/
+├── types.ts                 # 统计配置、加载策略与序列化载荷契约
+├── config.ts                # siteConfig.analytics 默认源 + PUBLIC_* 环境变量白名单校验
+├── AnalyticsHead.astro      # BaseLayout <head> 唯一挂载入口（全节点带 transition-persist）
+├── clarity-loader.ts        # Clarity Post-Load 空闲分片调度器（避让 vt-cover-active）
+├── web-vitals-bridge.ts     # 主线程被动 PerformanceObserver 采集（修复 Worker 丢失 LCP/CLS/INP）
+└── client.ts                # 客户端协调入口与跨壳层换页 Partytown 沙箱 iframe 保活
+```
+
+- **一级轻量 Partytown 集成（`src/plugins/astro-partytown.ts`）**：基于 `@qwik.dev/partytown` 仅提供开发态 `/~partytown/*` 中间件与构建期 `dist/~partytown/` 复制，避开 `@astrojs/partytown` 硬编码 `astro:before-swap` 钩子与本站原地壳层换页冲突导致 Worker 死亡的缺陷；
+- **Umami Worker 化 + 主线程 Web Vitals 补齐**：Umami 在 Partytown Web Worker 中执行，同时在 `astro:before-swap` 标题改写前由 `web-vitals-bridge.ts` 精确结算旧页 `{ url, title, referrer }` 及完整 `ttfb / fcp / lcp / cls / inp`；
+- **Clarity 空闲分片激活**：由于无 COEP 环境下将全量 DOM 录屏引擎 Clarity 强行放入 Partytown 会引发 1,600+ 次 `/~partytown/proxytown` 同步 XHR 风暴，故改为 `window.load` 后留出 1200ms LCP 稳定缓冲（首次用户交互立即唤醒），再经 `requestIdleCallback` 且避开视图过渡帧激活。
 
 ---
 
