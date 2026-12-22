@@ -2,6 +2,8 @@
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import { url } from "@utils/url-utils";
+import IconChevronRight from "~icons/fa6-solid/chevron-right";
+import IconClose from "~icons/material-symbols/close-rounded";
 import IconSearch from "~icons/material-symbols/search";
 ---
 
@@ -13,7 +15,7 @@ import IconSearch from "~icons/material-symbols/search";
   <!-- 桌面端搜索输入框 -->
   <div
     id="search-bar"
-    class="mr-2 hidden h-11 items-center rounded-lg bg-black/4 transition-all focus-within:bg-black/6 hover:bg-black/6 lg:flex dark:bg-white/5 dark:focus-within:bg-white/10 dark:hover:bg-white/10"
+    class="relative mr-2 hidden h-11 items-center rounded-lg bg-black/4 transition-all focus-within:bg-black/6 hover:bg-black/6 lg:flex dark:bg-white/5 dark:focus-within:bg-white/10 dark:hover:bg-white/10"
   >
     <IconSearch class="pointer-events-none absolute my-auto ml-3 text-[1.25rem] text-black/30 transition dark:text-white/30" />
     <input
@@ -21,8 +23,17 @@ import IconSearch from "~icons/material-symbols/search";
       data-search-desktop
       placeholder={i18n(I18nKey.search)}
       aria-label={i18n(I18nKey.search)}
-      class="h-full w-40 bg-transparent pr-3 pl-10 text-sm text-black/50 outline-0 transition-all focus:w-60 active:w-60 dark:text-white/50"
+      class="h-full w-40 bg-transparent pr-9 pl-10 text-sm text-black/50 outline-0 transition-all focus:w-60 active:w-60 dark:text-white/50"
     />
+    <button
+      type="button"
+      data-search-clear="desktop"
+      aria-label="清空搜索"
+      hidden
+      class="absolute right-1.5 hidden h-8 w-8 cursor-pointer items-center justify-center rounded-md text-black/30 transition hover:text-(--primary) active:scale-90 dark:text-white/30 dark:hover:text-(--primary)"
+    >
+      <IconClose class="text-[1.125rem]" />
+    </button>
   </div>
 
   <!-- 移动端/平板端搜索按钮 -->
@@ -50,11 +61,28 @@ import IconSearch from "~icons/material-symbols/search";
         data-search-mobile
         placeholder={i18n(I18nKey.search)}
         aria-label={i18n(I18nKey.search)}
-        class="absolute inset-0 bg-transparent pr-3 pl-10 text-sm text-black/50 outline-0 dark:text-white/50"
+        class="absolute inset-0 bg-transparent pr-10 pl-10 text-sm text-black/50 outline-0 dark:text-white/50"
       />
+      <button
+        type="button"
+        data-search-clear="mobile"
+        aria-label="清空搜索"
+        hidden
+        class="absolute right-1.5 z-10 hidden h-8 w-8 cursor-pointer items-center justify-center rounded-md text-black/30 transition hover:text-(--primary) active:scale-90 dark:text-white/30 dark:hover:text-(--primary)"
+      >
+        <IconClose class="text-[1.125rem]" />
+      </button>
     </div>
     <div data-search-results></div>
   </div>
+
+  <!-- Why: 通过构建期预编译 SVG 模板供动态搜索结果克隆，保持零运行时图标库且严格遵循 scale=1 尺寸契约 -->
+  <template data-search-arrow-template>
+    <IconChevronRight
+      aria-hidden="true"
+      class="my-auto shrink-0 translate-x-1 text-[0.75rem] text-(--primary) transition"
+    />
+  </template>
 </site-search>
 
 <script>
