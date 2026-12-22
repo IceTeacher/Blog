@@ -15,6 +15,8 @@ export const EDGEONE_API_ENDPOINTS = [
   { region: "global", label: "国际站", url: "https://pages-api.edgeone.ai/v1" },
 ] as const;
 
+export const EDGEONE_FETCH_RETRY_DELAYS_MS = [1_000, 2_000, 3_000, 5_000, 8_000] as const;
+
 export type EdgeoneApiRegion = (typeof EDGEONE_API_ENDPOINTS)[number]["region"];
 
 export interface EdgeoneEndpointProbe {
@@ -24,6 +26,20 @@ export interface EdgeoneEndpointProbe {
   elapsedMs: number;
   logUuid?: string;
   error?: string;
+}
+
+export interface EdgeoneRetryFetchOptions {
+  delaysMs?: readonly number[];
+  sleep?: (ms: number) => Promise<void>;
+  onRetry?: (info: {
+    url: string;
+    action?: string;
+    status: number;
+    attempt: number;
+    maxRetries: number;
+    delayMs: number;
+    logUuid?: string;
+  }) => void;
 }
 
 export const REQUIRED_DIST_FILES = [
@@ -173,12 +189,15 @@ export function diagnoseEdgeoneDeployFailure(probes: readonly EdgeoneEndpointPro
   const chinaProbe = probes.find((item) => item.region === "china");
   const globalProbe = probes.find((item) => item.region === "global");
   const has522 =
-    chinaProbe?.status === 522 || globalProbe?.status === 522 || /\bstatus code 522\b|\b522\b/i.test(cliLog);
+    chinaProbe?.status === 522 ||
+    globalProbe?.status === 522 ||
+    /\bstatus code 522\b|-> HTTP 522\b|\bHTTP 522\b/i.test(cliLog);
   const hasTokenError = /Invalid EDGEONE_PAGES_API_TOKEN/i.test(cliLog);
+  const hasTokenVerifiedEarlier = /Project\s+\S+\s+already exists\.|Using Project ID:/i.test(cliLog);
 
-  if (has522) {
+  if (has522 || (hasTokenError && hasTokenVerifiedEarlier)) {
     lines.push(
-      "[diagnose:edgeone] 根因判定：EdgeOne 边缘节点回源超时（HTTP 522），CLI 回退至另一站点后抛出的 Invalid EDGEONE_PAGES_API_TOKEN 为连带误导报错。",
+      "[diagnose:edgeone] 根因判定：EdgeOne 边缘节点间歇性回源超时（HTTP 522），CLI 吞掉 522 并回退至国际站后抛出的 Invalid EDGEONE_PAGES_API_TOKEN 为连带误导报错（令牌本身已通过先前请求验证或因 522 未到达中国站源站）。",
     );
     lines.push(
       "[diagnose:edgeone] 建议处理：1) 为 production 环境配置可稳定访问国内站点的 Secret `EDGEONE_HTTPS_PROXY`；2) 或设置 Variable `DEPLOY_RUNNER` 指向国内自托管 Runner；3) 亦可携上方 eo-log-uuid 联系腾讯云支持或使用本地 `pnpm run deploy:edgeone` 应急发布。",
@@ -196,4 +215,69 @@ export function diagnoseEdgeoneDeployFailure(probes: readonly EdgeoneEndpointPro
   }
 
   return lines;
+}
+
+const EDGEONE_API_URL_SET: ReadonlySet<string> = new Set(EDGEONE_API_ENDPOINTS.map((item) => item.url));
+
+function extractFetchUrl(input: Parameters<typeof fetch>[0]): string {
+  if (typeof input === "string") return input;
+  if (input instanceof URL) return input.href;
+  return input.url;
+}
+
+function extractEdgeoneAction(init?: Parameters<typeof fetch>[1]): string | undefined {
+  if (typeof init?.body !== "string") return undefined;
+  try {
+    const parsed = JSON.parse(init.body) as { Action?: unknown };
+    return typeof parsed.Action === "string" ? parsed.Action : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * 为 EdgeOne Pages API 请求包装逐请求 HTTP 522 自动重试
+ *
+ * Why: edgeone@1.6.47 的内部重试器仅匹配网络异常文案，不重试 HTTP 522；单次部署需串联多次
+ * pages-api.cloud.tencent.com 请求，海外 Runner 面临间歇性 522 时整次部署成功率极低。
+ * HTTP 522 表示边缘节点连源站 TCP 超时（请求未到达源站），因此对所有 Action 均安全可重试；
+ * 对 502/503/504 仅限只读 `Describe*` Action 重试，避免重复创建部署。
+ */
+export function createEdgeoneRetryFetch(baseFetch: typeof fetch, options: EdgeoneRetryFetchOptions = {}): typeof fetch {
+  const delaysMs = options.delaysMs ?? EDGEONE_FETCH_RETRY_DELAYS_MS;
+  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+
+  return async (input, init) => {
+    const url = extractFetchUrl(input);
+    if (!EDGEONE_API_URL_SET.has(url)) {
+      return baseFetch(input, init);
+    }
+
+    const action = extractEdgeoneAction(init);
+    const canRetryGateway5xx = Boolean(action?.startsWith("Describe"));
+
+    for (let attempt = 0; ; attempt++) {
+      const response = await baseFetch(input, init);
+      const isRetryable = response.status === 522 || (canRetryGateway5xx && [502, 503, 504].includes(response.status));
+
+      if (!isRetryable || attempt >= delaysMs.length) {
+        return response;
+      }
+
+      const logUuid = response.headers.get("eo-log-uuid") ?? undefined;
+      await response.body?.cancel().catch(() => {});
+
+      const delayMs = delaysMs[attempt] ?? 1_000;
+      options.onRetry?.({
+        url,
+        action,
+        status: response.status,
+        attempt: attempt + 1,
+        maxRetries: delaysMs.length,
+        delayMs,
+        logUuid,
+      });
+      await sleep(delayMs);
+    }
+  };
 }

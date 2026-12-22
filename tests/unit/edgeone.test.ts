@@ -7,6 +7,7 @@ import {
   type EdgeoneHeaderRule,
   assertEdgeoneHeaders,
   assertEdgeoneRoutes,
+  createEdgeoneRetryFetch,
   diagnoseEdgeoneDeployFailure,
   edgeoneChildEnv,
   findLeakedEnv,
@@ -151,6 +152,14 @@ describe("EdgeOne 打包环境隔离与路由缓存头契约", () => {
     expect(tokenReport).toContain("均连通正常");
     expect(tokenReport).toContain("EDGEONE_API_TOKEN");
 
+    // 先前已查到项目说明令牌有效，随后报 Invalid EDGEONE_PAGES_API_TOKEN 时即使单次探针 200 也应判定为间歇性 522
+    const intermittentReport = diagnoseEdgeoneDeployFailure(
+      okProbes,
+      "[cli][✔] Project rainafter-blog already exists. Using existing project.\nDeployment failed: Invalid EDGEONE_PAGES_API_TOKEN",
+    ).join("\n");
+    expect(intermittentReport).toContain("间歇性回源超时（HTTP 522）");
+    expect(intermittentReport).toContain("连带误导报错");
+
     const networkErrorProbes: EdgeoneEndpointProbe[] = [
       {
         region: "china",
@@ -164,5 +173,83 @@ describe("EdgeOne 打包环境隔离与路由缓存头契约", () => {
     expect(diagnoseEdgeoneDeployFailure(networkErrorProbes, "").join("\n")).toContain(
       "无法正常连通 EdgeOne 中国站 API",
     );
+  });
+
+  test("createEdgeoneRetryFetch 仅对 EdgeOne API 重试 HTTP 522，并限制 502/503/504 仅对只读 Describe* 重试", async () => {
+    const delays: number[] = [];
+    const retries: number[] = [];
+    let calls = 0;
+
+    const retryFetch = createEdgeoneRetryFetch(
+      (async () => {
+        calls += 1;
+        if (calls <= 2) {
+          return new Response("origin timeout", { status: 522, headers: { "eo-log-uuid": `u-${calls}` } });
+        }
+        return new Response(JSON.stringify({ Code: 0 }), { status: 200 });
+      }) as typeof fetch,
+      {
+        delaysMs: [10, 20, 30],
+        sleep: async (ms) => {
+          delays.push(ms);
+        },
+        onRetry: (info) => {
+          retries.push(info.attempt);
+        },
+      },
+    );
+
+    const okRes = await retryFetch("https://pages-api.cloud.tencent.com/v1", {
+      method: "POST",
+      body: JSON.stringify({ Action: "CreatePagesDeployment" }),
+    });
+    expect(okRes.status).toBe(200);
+    expect(calls).toBe(3);
+    expect(delays).toEqual([10, 20]);
+    expect(retries).toEqual([1, 2]);
+
+    // CreatePagesDeployment 遇到 502 不得重试，避免重复创建部署
+    let createCalls = 0;
+    const createFetch = createEdgeoneRetryFetch(
+      (async () => {
+        createCalls += 1;
+        return new Response("bad gateway", { status: 502 });
+      }) as typeof fetch,
+      { delaysMs: [10, 20], sleep: async () => {} },
+    );
+    const create502 = await createFetch("https://pages-api.cloud.tencent.com/v1", {
+      method: "POST",
+      body: JSON.stringify({ Action: "CreatePagesDeployment" }),
+    });
+    expect(create502.status).toBe(502);
+    expect(createCalls).toBe(1);
+
+    // Describe* 遇到 503 允许重试；非 EdgeOne API 域名 522 原样透传不重试
+    let describeCalls = 0;
+    const describeFetch = createEdgeoneRetryFetch(
+      (async () => {
+        describeCalls += 1;
+        return describeCalls === 1 ? new Response("unavailable", { status: 503 }) : new Response("{}", { status: 200 });
+      }) as typeof fetch,
+      { delaysMs: [10], sleep: async () => {} },
+    );
+    const describeRes = await describeFetch("https://pages-api.cloud.tencent.com/v1", {
+      method: "POST",
+      body: JSON.stringify({ Action: "DescribePagesProjects" }),
+    });
+    expect(describeRes.status).toBe(200);
+    expect(describeCalls).toBe(2);
+
+    let otherCalls = 0;
+    const otherFetch = createEdgeoneRetryFetch(
+      (async () => {
+        otherCalls += 1;
+        return new Response("timeout", { status: 522 });
+      }) as typeof fetch,
+      { delaysMs: [10, 20], sleep: async () => {} },
+    );
+    const otherRes = await otherFetch("https://example.invalid/cos-upload", { method: "PUT" });
+    expect(otherRes.status).toBe(522);
+    expect(otherCalls).toBe(1);
   });
 });

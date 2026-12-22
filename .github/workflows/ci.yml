@@ -179,16 +179,20 @@ jobs:
             export NODE_USE_ENV_PROXY=1
           fi
           result="$RUNNER_TEMP/edgeone-deploy.log"
-          # WHY：EdgeOne CLI 选址中国站偶发失败会退到国际站导致找不到项目或报令牌无效，部署查询也可能 522；
-          # 重新部署幂等，仅产生同内容部署记录，因此执行有限退避重试。
+          all_logs="$RUNNER_TEMP/edgeone-deploy-all.log"
+          : >"$all_logs"
+          edgeone_bin="$(node -p "require.resolve('edgeone/edgeone-bin/edgeone.js')")"
+          # WHY：edgeone@1.6.47 内部不重试 HTTP 522，而单次部署需串联多次中国站 API 调用；
+          # 通过 --import 预加载逐请求 522 退避重试钩子，再辅以有限整次重试，大幅提升海外 Runner 部署成功率。
           for attempt in 1 2 3; do
-            if pnpm exec edgeone makers deploy .edgeone -n "$EDGEONE_PROJECT" -e production \
-              -t "$EDGEONE_API_TOKEN" --json --skip-ai-gateway-sync | tee "$result"; then
+            if node --import "$PWD/scripts/edgeone-fetch-retry.ts" "$edgeone_bin" \
+              makers deploy .edgeone -n "$EDGEONE_PROJECT" -e production \
+              -t "$EDGEONE_API_TOKEN" --json --skip-ai-gateway-sync 2>&1 | tee "$result" | tee -a "$all_logs"; then
               break
             fi
             if [ "$attempt" = 3 ]; then
               echo "EdgeOne 部署连续 3 次失败，开始执行无令牌 API 连通性诊断..." >&2
-              node scripts/diagnose-edgeone-deploy.ts --log "$result" || true
+              node scripts/diagnose-edgeone-deploy.ts --log "$all_logs" || true
               exit 1
             fi
             echo "::warning::EdgeOne 部署第 $attempt 次失败，$((attempt * 30)) 秒后重试"
