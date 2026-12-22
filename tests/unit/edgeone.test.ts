@@ -3,9 +3,11 @@ import { describe, expect, test } from "vitest";
 import {
   IMMUTABLE_HEADER_SOURCES,
   NON_IMMUTABLE_HEADER_SOURCES,
+  type EdgeoneEndpointProbe,
   type EdgeoneHeaderRule,
   assertEdgeoneHeaders,
   assertEdgeoneRoutes,
+  diagnoseEdgeoneDeployFailure,
   edgeoneChildEnv,
   findLeakedEnv,
 } from "../../scripts/edgeone.ts";
@@ -111,5 +113,56 @@ describe("EdgeOne 打包环境隔离与路由缓存头契约", () => {
         routes: [{ handle: "filesystem" }, { src: "/.*", dest: "/404.html", "server-name": "file", status: 200 }],
       }),
     ).toThrow(/404/);
+  });
+
+  test("diagnoseEdgeoneDeployFailure 应区分中国站 522 回源超时与双端正常时的令牌失效", () => {
+    const timeoutProbes: EdgeoneEndpointProbe[] = [
+      {
+        region: "china",
+        url: "https://pages-api.cloud.tencent.com/v1",
+        status: 522,
+        elapsedMs: 6120,
+        logUuid: "17535031055191082336",
+      },
+      {
+        region: "global",
+        url: "https://pages-api.edgeone.ai/v1",
+        status: 200,
+        elapsedMs: 180,
+      },
+    ];
+    const timeoutReport = diagnoseEdgeoneDeployFailure(
+      timeoutProbes,
+      "check and set region failed: AxiosError: Request failed with status code 522\nInvalid EDGEONE_PAGES_API_TOKEN",
+    ).join("\n");
+    expect(timeoutReport).toContain("HTTP 522");
+    expect(timeoutReport).toContain("eo-log-uuid=17535031055191082336");
+    expect(timeoutReport).toContain("连带误导报错");
+    expect(timeoutReport).toContain("EDGEONE_HTTPS_PROXY");
+
+    const okProbes: EdgeoneEndpointProbe[] = [
+      { region: "china", url: "https://pages-api.cloud.tencent.com/v1", status: 200, elapsedMs: 190 },
+      { region: "global", url: "https://pages-api.edgeone.ai/v1", status: 200, elapsedMs: 240 },
+    ];
+    const tokenReport = diagnoseEdgeoneDeployFailure(
+      okProbes,
+      "Deployment failed: Invalid EDGEONE_PAGES_API_TOKEN",
+    ).join("\n");
+    expect(tokenReport).toContain("均连通正常");
+    expect(tokenReport).toContain("EDGEONE_API_TOKEN");
+
+    const networkErrorProbes: EdgeoneEndpointProbe[] = [
+      {
+        region: "china",
+        url: "https://pages-api.cloud.tencent.com/v1",
+        status: null,
+        elapsedMs: 10000,
+        error: "TimeoutError",
+      },
+      { region: "global", url: "https://pages-api.edgeone.ai/v1", status: 200, elapsedMs: 210 },
+    ];
+    expect(diagnoseEdgeoneDeployFailure(networkErrorProbes, "").join("\n")).toContain(
+      "无法正常连通 EdgeOne 中国站 API",
+    );
   });
 });

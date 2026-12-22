@@ -120,11 +120,13 @@ jobs:
   deploy-production:
     name: Deploy to EdgeOne production
     needs: [quality, browser-test, e2e]
+    # WHY：显式使用 success() 确保任一前置门禁失败时绝不执行发布（仅写 !cancelled() 会覆盖 GitHub Actions 默认的 success() 语义）。
     if: >-
-      !cancelled() &&
+      success() &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
+    # WHY：默认固定 ubuntu-24.04；若海外 Runner 访问中国站 API 持续 522，可通过 DEPLOY_RUNNER 变量无缝切换至国内自托管 Runner。
+    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     environment:
       name: production
@@ -156,6 +158,7 @@ jobs:
       - name: Package and deploy to EdgeOne Makers
         env:
           EDGEONE_API_TOKEN: ${{ secrets.EDGEONE_API_TOKEN }}
+          EDGEONE_HTTPS_PROXY: ${{ secrets.EDGEONE_HTTPS_PROXY }}
           EDGEONE_PROJECT: ${{ vars.EDGEONE_PROJECT }}
           SITE_URL: ${{ vars.SITE_URL || 'https://www.rainafter.cn/' }}
         run: |
@@ -168,6 +171,13 @@ jobs:
           done
           # 打包脚本隔离父进程环境变量，并在上传前核对 routes.json、缓存头与静态资产完整性。
           pnpm run package:edgeone
+          # WHY：仅在显式配置 EDGEONE_HTTPS_PROXY 时为部署阶段开启代理（Node 24 原生支持 NODE_USE_ENV_PROXY=1 统一覆盖 fetch 与 axios），
+          # 用于绕过 GitHub 海外 Runner 访问中国站 pages-api.cloud.tencent.com 时偶发/持续的 EdgeOne 522 回源超时。
+          if [ -n "${EDGEONE_HTTPS_PROXY:-}" ]; then
+            export HTTPS_PROXY="$EDGEONE_HTTPS_PROXY"
+            export HTTP_PROXY="$EDGEONE_HTTPS_PROXY"
+            export NODE_USE_ENV_PROXY=1
+          fi
           result="$RUNNER_TEMP/edgeone-deploy.log"
           # WHY：EdgeOne CLI 选址中国站偶发失败会退到国际站导致找不到项目或报令牌无效，部署查询也可能 522；
           # 重新部署幂等，仅产生同内容部署记录，因此执行有限退避重试。
@@ -177,7 +187,8 @@ jobs:
               break
             fi
             if [ "$attempt" = 3 ]; then
-              echo "EdgeOne 部署连续 3 次失败" >&2
+              echo "EdgeOne 部署连续 3 次失败，开始执行无令牌 API 连通性诊断..." >&2
+              node scripts/diagnose-edgeone-deploy.ts --log "$result" || true
               exit 1
             fi
             echo "::warning::EdgeOne 部署第 $attempt 次失败，$((attempt * 30)) 秒后重试"
