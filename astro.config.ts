@@ -138,8 +138,11 @@ export default defineConfig({
   vite: {
     plugins: [
       tailwindcss(),
+      // Why: unplugin-icons 默认 scale 为 1.2（生成 width/height="1.2em"），
+      // 与原项目 astro-icon / @iconify/svelte 的 1em 基准不一致，显式设为 1 以精确还原全站图标尺寸。
       Icons({
         compiler: "astro",
+        scale: 1,
       }),
       createFontSubsetPlugin({
         srcFont: path.resolve("./src/assets/fonts/ChenYuluoyan.ttf"),
