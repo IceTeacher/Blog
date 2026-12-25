@@ -66,6 +66,12 @@ export const friendLinks: FriendLinkItem[] = [
     desc: "不求一跃千里，但求日进一步",
     siteurl: "https://cuiyouxin.cn/",
   },
+  {
+    title: "KnowledgeCore",
+    imgurl: "https://happyladysauce.cn/api/v1/files/12a08c06-785f-47b3-adea-9d637ae2bbbb/bytes",
+    desc: "欢迎来到 KnowledgeCore，这是我写代码、做实验和整理学习笔记的地方。",
+    siteurl: "https://happyladysauce.cn",
+  },
 ];
 
 /**
