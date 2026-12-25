@@ -1,8 +1,7 @@
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
-
-const POST_HAITANG = encodeURI("/posts/海棠花开春风徐来/");
-const POST_XINLAN = encodeURI("/posts/心兰相随回风入圃/");
+import { resolvePostHrefFromArchive } from "../helpers/e2e-navigation";
+import { countExternalImagesInBody, getPublishedPosts } from "../helpers/site-data";
 
 async function createMockWebp(width = 1200, height = 900): Promise<Buffer> {
   return sharp({
@@ -22,6 +21,18 @@ test.describe("斜向非线性扫光动画与全站中文提示自证回归", ()
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop-chromium", "桌面端图片扫光与收口验证");
+
+    const publishedWithCover = getPublishedPosts().filter((post) => /^https?:\/\//i.test(post.image));
+    const coverWithExternalImgs = publishedWithCover
+      .filter((post) => countExternalImagesInBody(post.body).markdown >= 2)
+      .toSorted((a, b) => countExternalImagesInBody(a.body).html - countExternalImagesInBody(b.body).html);
+    test.skip(coverWithExternalImgs.length === 0, "当前仓库无带外链封面与 ≥ 2 张外链 Markdown 图片的已发布文章");
+
+    const primaryPostHref = await resolvePostHrefFromArchive(page, coverWithExternalImgs[0]!.title);
+    const reducedMotionPostHref =
+      coverWithExternalImgs.length >= 2
+        ? await resolvePostHrefFromArchive(page, coverWithExternalImgs[1]!.title)
+        : primaryPostHref;
 
     const mockImg = await createMockWebp(1200, 900);
     let holdImages = true;
@@ -53,47 +64,63 @@ test.describe("斜向非线性扫光动画与全站中文提示自证回归", ()
       }).observe({ type: "layout-shift", buffered: true });
     });
 
-    await page.goto(POST_HAITANG, { waitUntil: "domcontentloaded" });
-    await page.waitForTimeout(350);
+    await page.goto(primaryPostHref, { waitUntil: "domcontentloaded" });
+    const coverLocator = page.locator("#post-cover");
+    await expect(coverLocator).toHaveAttribute("data-img-shimmer", "loading");
+    await expect(coverLocator).toHaveAttribute("data-img-in-view", "true");
 
-    // 滚动到正文第一张图，触发其可见加载状态
-    await page.evaluate(() => {
-      document.querySelector(".custom-md img")?.scrollIntoView({ behavior: "instant" });
-    });
-    await page.waitForTimeout(200);
-
-    const loadingSnapshot = await page.evaluate(() => {
-      const cover = document.getElementById("post-cover")!;
-      const firstProseImg = document.querySelector<HTMLImageElement>(".custom-md img")!;
-      const anims = document.getAnimations();
-      const lightSweepAnims = anims.filter((a) => (a as CSSAnimation).animationName === "img-light-sweep");
-      const bgSweepAnims = anims.filter((a) => (a as CSSAnimation).animationName === "img-bg-sweep");
+    // 1. 首屏校验封面容器型扫光动画（非线性 cubic-bezier）
+    const coverLoadingSnapshot = await page.evaluate(() => {
+      const lightSweepAnims = document
+        .getAnimations()
+        .filter((a) => (a as CSSAnimation).animationName === "img-light-sweep");
       const sweepKeyframes = lightSweepAnims[0]?.effect
         ? (lightSweepAnims[0].effect as KeyframeEffect).getKeyframes()
         : [];
       const hasNonlinearEasing = sweepKeyframes.some((kf) => String(kf.easing ?? "").includes("cubic-bezier"));
       return {
-        coverShimmer: cover.dataset.imgShimmer,
-        proseState: firstProseImg.dataset.imgState,
         lightSweepCount: lightSweepAnims.length,
-        bgSweepCount: bgSweepAnims.length,
         hasNonlinearEasing,
       };
     });
+    expect(coverLoadingSnapshot.lightSweepCount).toBeGreaterThanOrEqual(1);
+    expect(coverLoadingSnapshot.hasNonlinearEasing).toBe(true);
 
-    expect(loadingSnapshot.coverShimmer).toBe("loading");
-    expect(loadingSnapshot.proseState).toBe("loading");
-    expect(loadingSnapshot.lightSweepCount).toBeGreaterThanOrEqual(1);
-    expect(loadingSnapshot.bgSweepCount).toBeGreaterThanOrEqual(1);
-    expect(loadingSnapshot.hasNonlinearEasing).toBe(true);
+    // 2. 滚动至正文第一张图并等待视口观测激活（原生 scrollIntoView 会唤醒 content-visibility: auto 祖先并二次校准位置）
+    const firstProseImgLocator = page.locator(".custom-md img").first();
+    await expect(async () => {
+      await firstProseImgLocator.evaluate((el) => el.scrollIntoView({ behavior: "instant", block: "center" }));
+      await expect(firstProseImgLocator).toHaveAttribute("data-img-state", "loading", { timeout: 1000 });
+      await expect(firstProseImgLocator).toHaveAttribute("data-img-in-view", "true", { timeout: 1000 });
+    }).toPass({ timeout: 8000 });
 
-    // 释放挂起图片：其中 1 张模拟 404 断图，其余正常加载
+    const proseBgSweepCount = await page.evaluate(
+      () => document.getAnimations().filter((a) => (a as CSSAnimation).animationName === "img-bg-sweep").length,
+    );
+    expect(proseBgSweepCount).toBeGreaterThanOrEqual(1);
+
+    // 额外滚入第二张正文图，确保至少有一张非首张正文图进入挂起队列用于模拟 404 断图收口
+    const secondProseImgLocator = page.locator(".custom-md img").nth(1);
+    const secondProseSrc = await secondProseImgLocator.getAttribute("src");
+    const firstProseSrc = await firstProseImgLocator.getAttribute("src");
+    await secondProseImgLocator.evaluate((el) => el.scrollIntoView({ behavior: "instant", block: "center" }));
+    await page.waitForTimeout(250);
+
+    // 清零程序化跨章节滚动本身触发的 content-visibility 估算差值，严格隔离并实证「图片加载/断图收口期 CLS === 0」
+    await page.evaluate(() => {
+      (window as unknown as { shimmerCls: number }).shimmerCls = 0;
+    });
+
+    // 释放挂起图片：第二张正文图模拟 404 断图，其余（含封面与首张正文图）正常加载
     holdImages = false;
+    let injectedError = false;
     const queued = heldRoutes.splice(0);
-    for (let i = 0; i < queued.length; i++) {
-      const item = queued[i]!;
-      const isProseErrorTarget = i === queued.length - 1 && queued.length > 1;
-      if (isProseErrorTarget) {
+    for (const item of queued) {
+      const isSecondProseTarget = Boolean(
+        secondProseSrc && item.url === secondProseSrc && secondProseSrc !== firstProseSrc,
+      );
+      if (isSecondProseTarget && !injectedError) {
+        injectedError = true;
         await item.route.fulfill({ status: 404, body: "Not Found" }).catch(() => {});
       } else {
         await item.route.fulfill({ status: 200, contentType: "image/webp", body: mockImg }).catch(() => {});
@@ -136,7 +163,7 @@ test.describe("斜向非线性扫光动画与全站中文提示自证回归", ()
     // 验证 prefers-reduced-motion: reduce 下禁用扫光动画
     holdImages = true;
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto(POST_XINLAN, { waitUntil: "domcontentloaded" });
+    await page.goto(reducedMotionPostHref, { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(250);
     const reducedAnims = await page.evaluate(
       () =>
@@ -154,6 +181,10 @@ test.describe("斜向非线性扫光动画与全站中文提示自证回归", ()
   test("评论加载/失败提示、站内搜索空状态、头图提示、404 页面均已友好中文化", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop-chromium", "桌面端全站中文提示验证");
 
+    const samplePost = getPublishedPosts()[0];
+    expect(samplePost).toBeDefined();
+    const samplePostHref = await resolvePostHrefFromArchive(page, samplePost!.title);
+
     // 1. 挂起 Twikoo 脚本，实证评论区面向普通用户的加载文案（不再暴露“按需加载/模块”）
     const twikooGate: { release: () => void } = { release: () => {} };
     await page.route("**/twikoo.min.js", async (route) => {
@@ -163,7 +194,7 @@ test.describe("斜向非线性扫光动画与全站中文提示自证回归", ()
       await route.abort();
     });
 
-    await page.goto(POST_HAITANG, { waitUntil: "domcontentloaded" });
+    await page.goto(samplePostHref, { waitUntil: "domcontentloaded" });
     await page.evaluate(() => {
       document.querySelector("twikoo-comments")?.scrollIntoView({ behavior: "instant" });
     });

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
+import { findDesktopCardIndexByTitleMorph } from "../helpers/e2e-navigation";
 
 async function createMockWebp(width = 1280, height = 720): Promise<Buffer> {
   return sharp({
@@ -35,10 +36,19 @@ test.describe("文章多元素共享视图过渡与场景感知主体上抬自�
     await page.goto("/", { waitUntil: "networkidle" });
     await page.waitForTimeout(350);
 
+    // 动态选取首页顶部可视区内带封面且标题折行一致的卡片（避免首篇标题长短变化导致误报）
+    const topCardIdx = await findDesktopCardIndexByTitleMorph(page, {
+      expectTitleMorph: true,
+      minIndex: 0,
+      maxIndexOffsetFromEnd: 0,
+    });
+    expect(topCardIdx).toBeGreaterThanOrEqual(0);
+    const topCard = page.locator("#main-content article").nth(topCardIdx);
+
     await expect
       .poll(async () =>
-        page.evaluate(() => {
-          const img = document.querySelector<HTMLImageElement>("article [data-cover-transition] img");
+        topCard.evaluate((card) => {
+          const img = card.querySelector<HTMLImageElement>("[data-cover-transition] img");
           return Boolean(img && img.complete && img.naturalWidth > 0);
         }),
       )
@@ -93,7 +103,7 @@ test.describe("文章多元素共享视图过渡与场景感知主体上抬自�
       probe.active = true;
     });
 
-    await page.locator('article a[href^="/posts/"]').first().click();
+    await page.locator("#main-content article").nth(topCardIdx).locator('a[href^="/posts/"]').first().click();
     await page.waitForURL("**/posts/**");
     await expect
       .poll(
@@ -218,7 +228,7 @@ test.describe("文章多元素共享视图过渡与场景感知主体上抬自�
       probe.contentLiftSeen = false;
       probe.active = true;
     });
-    await page.locator('article a[href^="/posts/"]').first().click();
+    await page.locator("#main-content article").nth(topCardIdx).locator('a[href^="/posts/"]').first().click();
     await page.waitForURL("**/posts/**");
     await page.waitForTimeout(300);
 
@@ -256,10 +266,16 @@ test.describe("文章多元素共享视图过渡与场景感知主体上抬自�
     await page.goto("/", { waitUntil: "networkidle" });
     await page.waitForTimeout(300);
 
-    // 滚动到列表第 7 篇（Banner 完全离开视口）
-    await page.evaluate(() => {
-      document.querySelectorAll("#main-content article")[6]?.scrollIntoView({ behavior: "instant", block: "center" });
+    // 动态选取首页底部带封面且标题折行一致的卡片（滚入居中后 Banner 完全离开视口）
+    const bottomCardIdx = await findDesktopCardIndexByTitleMorph(page, {
+      expectTitleMorph: true,
+      fromBottom: true,
     });
+    expect(bottomCardIdx).toBeGreaterThanOrEqual(0);
+
+    await page.evaluate((idx) => {
+      document.querySelectorAll("#main-content article")[idx]?.scrollIntoView({ behavior: "instant", block: "center" });
+    }, bottomCardIdx);
     await page.waitForTimeout(250);
 
     await page.evaluate(() => {
@@ -300,7 +316,7 @@ test.describe("文章多元素共享视图过渡与场景感知主体上抬自�
       requestAnimationFrame(tick);
     });
 
-    await page.locator("#main-content article").nth(6).locator('a[href^="/posts/"]').first().click();
+    await page.locator("#main-content article").nth(bottomCardIdx).locator('a[href^="/posts/"]').first().click();
     await page.waitForURL("**/posts/**");
     await expect
       .poll(() => page.evaluate(() => document.documentElement.classList.contains("vt-cover-active")), {

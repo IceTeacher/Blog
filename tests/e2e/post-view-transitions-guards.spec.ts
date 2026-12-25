@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
+import { findDesktopCardIndexByTitleMorph } from "../helpers/e2e-navigation";
+import { escapeRegExp, getExpectedTotalPages } from "../helpers/site-data";
 
 async function createMockWebp(width = 1280, height = 720): Promise<Buffer> {
   return sharp({
@@ -31,11 +33,15 @@ test.describe("视图过渡门控与移动端防撞自证回归", () => {
     await page.goto("/", { waitUntil: "networkidle" });
     await page.waitForTimeout(250);
 
-    // 1. 第 8 篇（首页 2 行 72px > 详情 1 行 44px）：居中滚入后进入/退出均保留封面过渡且跳过标题位图硬变形
-    await page.evaluate(() => {
-      document.querySelectorAll("#main-content article")[7]?.scrollIntoView({ behavior: "instant", block: "center" });
-    });
-    await page.waitForTimeout(200);
+    // 1. 动态定位折行高度差帖（列表页与详情页标题折行数不同），支持在首页或第 2 页发现
+    let mismatchListPath = "/";
+    let mismatchCardIdx = await findDesktopCardIndexByTitleMorph(page, { expectTitleMorph: false });
+    if (mismatchCardIdx < 0 && getExpectedTotalPages() >= 2) {
+      mismatchListPath = "/2/";
+      await page.goto(mismatchListPath, { waitUntil: "networkidle" });
+      await page.waitForTimeout(250);
+      mismatchCardIdx = await findDesktopCardIndexByTitleMorph(page, { expectTitleMorph: false });
+    }
 
     const recordGroups = async (action: () => Promise<void>) => {
       await page.evaluate(() => {
@@ -63,31 +69,54 @@ test.describe("视图过渡门控与移动端防撞自证回归", () => {
       });
     };
 
-    const mismatchEnterGroups = await recordGroups(async () => {
-      await page.locator("#main-content article").nth(7).locator('a[href^="/posts/"]').first().click();
-      await page.waitForURL("**/posts/**");
-    });
-    expect(mismatchEnterGroups).toContain("post-cover-hero");
-    expect(mismatchEnterGroups).not.toContain("post-title-hero");
+    if (mismatchCardIdx >= 0) {
+      await page.evaluate((idx) => {
+        document.querySelectorAll("#main-content article").item(idx)?.scrollIntoView({
+          behavior: "instant",
+          block: "center",
+        });
+      }, mismatchCardIdx);
+      await page.waitForTimeout(200);
 
-    const mismatchExitGroups = await recordGroups(async () => {
-      await page.goBack();
-      await page.waitForURL(/\/$/);
-    });
-    expect(mismatchExitGroups).toContain("post-cover-hero");
-    expect(mismatchExitGroups).not.toContain("post-title-hero");
+      const mismatchEnterGroups = await recordGroups(async () => {
+        await page.locator("#main-content article").nth(mismatchCardIdx).locator('a[href^="/posts/"]').first().click();
+        await page.waitForURL("**/posts/**");
+      });
+      expect(mismatchEnterGroups).toContain("post-cover-hero");
+      expect(mismatchEnterGroups).not.toContain("post-title-hero");
 
-    // 2. 第 4 篇滚至视口上方（起点约 80px，明显高于详情 Banner 底缘）：
+      const listUrlPattern = new RegExp(`${escapeRegExp(mismatchListPath)}$`);
+      const mismatchExitGroups = await recordGroups(async () => {
+        await page.goBack();
+        await page.waitForURL(listUrlPattern);
+      });
+      expect(mismatchExitGroups).toContain("post-cover-hero");
+      expect(mismatchExitGroups).not.toContain("post-title-hero");
+    }
+
+    if (mismatchListPath !== "/") {
+      await page.goto("/", { waitUntil: "networkidle" });
+      await page.waitForTimeout(250);
+    }
+
+    // 2. 动态选取带封面且标题折行一致的非首尾卡片并滚至视口上方（起点约 80px，高于详情 Banner 底缘）：
     //    进入与退出均应正常触发完整视图过渡（消除同屏行为断层），且壳层同步下展保证零 65vh Banner 闪现与零跨头图暂留
-    const cardTopBeforeClick = await page.evaluate(() => {
-      const card = document.querySelectorAll("#main-content article")[3];
+    const highPosCardIdx = await findDesktopCardIndexByTitleMorph(page, {
+      expectTitleMorph: true,
+      minIndex: 1,
+      maxIndexOffsetFromEnd: 1,
+    });
+    expect(highPosCardIdx).toBeGreaterThanOrEqual(1);
+
+    const cardTopBeforeClick = await page.evaluate((idx) => {
+      const card = document.querySelectorAll("#main-content article")[idx];
       if (!card) return -1;
       window.scrollTo({
         top: Math.max(0, card.getBoundingClientRect().top + window.scrollY - 80),
         behavior: "instant",
       });
       return Math.round(card.getBoundingClientRect().top);
-    });
+    }, highPosCardIdx);
     expect(cardTopBeforeClick).toBeGreaterThanOrEqual(40);
     expect(cardTopBeforeClick).toBeLessThan(150);
     await page.waitForTimeout(250);
@@ -127,7 +156,7 @@ test.describe("视图过渡门控与移动端防撞自证回归", () => {
       requestAnimationFrame(tick);
     });
 
-    await page.locator("#main-content article").nth(3).locator('a[href^="/posts/"]').first().click();
+    await page.locator("#main-content article").nth(highPosCardIdx).locator('a[href^="/posts/"]').first().click();
     await page.waitForURL("**/posts/**");
     await page.waitForTimeout(380);
 

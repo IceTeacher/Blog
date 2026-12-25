@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { resolvePostHrefFromArchive } from "../helpers/e2e-navigation";
+import { getExpectedPageCount, getPublishedPosts } from "../helpers/site-data";
 
 test.describe("左侧固钉与站内平滑过渡回归验证", () => {
   test("桌面端首页与内页左侧固钉精准锁定 16px，窗口缩放无滞后", async ({ page }, testInfo) => {
@@ -48,11 +50,11 @@ test.describe("左侧固钉与站内平滑过渡回归验证", () => {
     );
     expect(Math.abs(afterResizeTop - 16)).toBeLessThanOrEqual(1.5);
 
-    // 3. 非首页（长文章页）吸顶校验：滚动超过个人资料卡高度后同样精准吸顶于 16px
-    await page.goto(
-      "/posts/%E4%B8%BA%E4%BD%A0%E7%9A%84-android-%E8%AE%BE%E5%A4%87%E8%A1%A5%E9%BD%90%E6%B3%A8%E8%A7%86%E4%BF%9D%E4%BA%AE%E5%8A%9F%E8%83%BD--gazekeep-%E4%BD%BF%E7%94%A8%E6%8C%87%E5%8D%97/",
-      { waitUntil: "networkidle" },
-    );
+    // 3. 非首页（动态选取正文最长的已发布文章）吸顶校验：滚动超过个人资料卡高度后同样精准吸顶于 16px
+    const longestPost = getPublishedPosts().toSorted((a, b) => b.body.length - a.body.length)[0];
+    expect(longestPost).toBeDefined();
+    const longestPostHref = await resolvePostHrefFromArchive(page, longestPost!.title);
+    await page.goto(longestPostHref, { waitUntil: "networkidle" });
     await page.evaluate(() => window.scrollTo(0, 1200));
     await page.waitForTimeout(50);
     const postStickyTop = await page.evaluate(
@@ -177,7 +179,9 @@ test.describe("左侧固钉与站内平滑过渡回归验证", () => {
     await page.waitForTimeout(250);
     await expect(page.locator("#navbar-wrapper")).toHaveClass(/navbar-hidden/);
 
-    await page.locator('article a[href^="/posts/"]').nth(3).click();
+    const postLinks = page.locator('article a[href^="/posts/"]');
+    const targetIdx = Math.min(3, (await postLinks.count()) - 1);
+    await postLinks.nth(targetIdx).click();
     await page.waitForURL("**/posts/**");
     await page.waitForTimeout(400);
 
@@ -202,7 +206,7 @@ test.describe("左侧固钉与站内平滑过渡回归验证", () => {
     await page.goto("/404/", { waitUntil: "networkidle" });
     await page.click('a[href="/"]');
     await page.waitForURL(/\/$/);
-    await expect(page.locator("#main-content article")).toHaveCount(8);
+    await expect(page.locator("#main-content article")).toHaveCount(getExpectedPageCount(1));
 
     expect(pageErrors).toEqual([]);
   });
