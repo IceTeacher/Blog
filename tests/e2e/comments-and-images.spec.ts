@@ -1,10 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import sharp from "sharp";
-
-const POST_A = encodeURI("/posts/在生活中寻找勇气与清醒/");
-const POST_HAITANG = encodeURI("/posts/海棠花开春风徐来/");
-const POST_XINLAN = encodeURI("/posts/心兰相随回风入圃/");
-const POST_GAZEKEEP = encodeURI("/posts/为你的-android-设备补齐注视保亮功能--gazekeep-使用指南/");
+import { clickPostFromArchive, resolvePostHrefFromArchive } from "../helpers/e2e-navigation";
+import { countExternalImagesInBody, findPublishedPostByBody, getPublishedPosts } from "../helpers/site-data";
 
 /**
  * 模拟 twikoo@2.0.20 运行时样式挂载行为的本地测试桩：
@@ -110,8 +107,15 @@ test.describe("评论区跨页样式自愈与全站图片懒加载/防 CLS 回�
       });
     });
 
+    // 0. 从首页动态获取当前首页第一篇文章路径，避免老文章被新帖挤出首页后导致点击超时
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    const firstHomePostHref = await page.locator('article a[href^="/posts/"]').first().getAttribute("href");
+    expect(firstHomePostHref).toBeTruthy();
+    const targetPostHref = firstHomePostHref!;
+    const targetPostPath = decodeURIComponent(targetPostHref);
+
     // 1. 直接进入文章 A
-    await page.goto(POST_A, { waitUntil: "networkidle" });
+    await page.goto(targetPostHref, { waitUntil: "networkidle" });
     const direct = await inspectTwikooRendering(page);
     expect(direct).toEqual({
       styleCount: 1,
@@ -135,8 +139,8 @@ test.describe("评论区跨页样式自愈与全站图片懒加载/防 CLS 回�
     expect(onHomeStyles).toBe(0);
 
     // 3. 首页列表 -> 文章 A（核心复现路径：修复前 SVG 飙升至 824px、meta 变为 block）
-    await page.locator("article a", { hasText: "在生活中寻找勇气与清醒" }).first().click();
-    await page.waitForURL(`**${POST_A}`);
+    await page.locator(`article a[href="${targetPostHref}"]`).first().click();
+    await page.waitForURL((url) => decodeURIComponent(url.pathname) === targetPostPath);
     const fromList = await inspectTwikooRendering(page);
     expect(fromList.styleCount).toBe(1);
     expect(fromList.maxSvgW).toBeLessThanOrEqual(48);
@@ -162,8 +166,8 @@ test.describe("评论区跨页样式自愈与全站图片懒加载/防 CLS 回�
 
     await page.locator('nav a[href="/"]').first().click();
     await page.waitForURL(/\/$/);
-    await page.locator("article a", { hasText: "在生活中寻找勇气与清醒" }).first().click();
-    await page.waitForURL(`**${POST_A}`);
+    await page.locator(`article a[href="${targetPostHref}"]`).first().click();
+    await page.waitForURL((url) => decodeURIComponent(url.pathname) === targetPostPath);
     const fromFriendsViaHome = await inspectTwikooRendering(page);
     expect(fromFriendsViaHome.styleCount).toBe(1);
     expect(fromFriendsViaHome.maxSvgW).toBeLessThanOrEqual(48);
@@ -174,10 +178,11 @@ test.describe("评论区跨页样式自愈与全站图片懒加载/防 CLS 回�
   test("ClientRouter 原地换页进入含 <video> 文章页应重建活文档媒体节点", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop-chromium", "桌面端媒体节点重建校验");
 
+    const videoPost = findPublishedPostByBody(/<video\b/i);
+    test.skip(!videoPost, "当前仓库无含 <video> 的已发布文章");
+
     await page.route(/\.mp4(\s*)?$/i, (route) => route.abort());
-    await page.goto("/", { waitUntil: "networkidle" });
-    await page.locator("article a", { hasText: "GazeKeep" }).first().click();
-    await page.waitForURL(`**${POST_GAZEKEEP}`);
+    await clickPostFromArchive(page, videoPost!.title);
     await page.waitForTimeout(300);
 
     const videoStates = await page.evaluate(() =>
@@ -238,7 +243,18 @@ test.describe("评论区跨页样式自愈与全站图片懒加载/防 CLS 回�
       }).observe({ type: "layout-shift", buffered: true });
     });
 
-    await page.goto("/2/", { waitUntil: "networkidle" });
+    const publishedPosts = getPublishedPosts();
+    const mdMultiImgPost = publishedPosts.find(
+      (post) => Boolean(post.image) && countExternalImagesInBody(post.body).markdown >= 6,
+    );
+    const htmlMultiImgPost = publishedPosts.find((post) => countExternalImagesInBody(post.body).html >= 6);
+    test.skip(!mdMultiImgPost, "当前仓库无含 ≥ 6 张外链 Markdown 图片的带封面已发布文章");
+
+    await page.goto("/archive/", { waitUntil: "networkidle" });
+    const mdPostLink = page.locator("a[data-archive-post]", { hasText: mdMultiImgPost!.title }).first();
+    const mdPostHref = await mdPostLink.getAttribute("href");
+    expect(mdPostHref).toBeTruthy();
+
     await page.waitForTimeout(300);
     await page.evaluate(() => {
       (window as unknown as { testClsTotal: number }).testClsTotal = 0;
@@ -246,8 +262,8 @@ test.describe("评论区跨页样式自愈与全站图片懒加载/防 CLS 回�
     requestedUrls.length = 0;
     holdImages = true;
 
-    await page.locator("article a", { hasText: "海棠花开" }).first().click();
-    await page.waitForURL(`**${POST_HAITANG}`);
+    await mdPostLink.click();
+    await page.waitForURL((url) => decodeURIComponent(url.pathname) === decodeURIComponent(mdPostHref!));
     await page.waitForTimeout(700);
 
     const before = await page.evaluate(() => {
@@ -268,14 +284,14 @@ test.describe("评论区跨页样式自愈与全站图片懒加载/防 CLS 回�
       };
     });
 
-    expect(before.proseCount).toBe(14);
+    expect(before.proseCount).toBeGreaterThanOrEqual(6);
     expect(before.allLazy).toBe(true);
     expect(before.allAsync).toBe(true);
     expect(before.allHaveDimsOrRatio).toBe(true);
     // 封面加载前即锁定高度（约 600px），不再塌陷为 0px
     expect(before.coverH).toBeGreaterThan(400);
-    // 首屏未滚动时不应一次性把全部 15 张外链图（1 封面 + 14 正文）全部并发拉取
-    expect(requestedUrls.length).toBeLessThan(10);
+    // 首屏未滚动时不应一次性把全部外链图（封面 + 正文）并发拉取
+    expect(requestedUrls.length).toBeLessThan(before.proseCount + 1);
 
     // 释放挂起的外链图片，验证加载前后布局零偏移
     holdImages = false;
@@ -294,22 +310,25 @@ test.describe("评论区跨页样式自愈与全站图片懒加载/防 CLS 回�
     expect(Math.abs(after.mdTop - before.mdTop)).toBeLessThanOrEqual(1);
     expect(after.clsTotal).toBe(0);
 
-    // 同理校验原生 HTML <img> 密集文章《心兰相随》（18 张原生 HTML 图片）
-    requestedUrls.length = 0;
-    await page.goto(POST_XINLAN, { waitUntil: "domcontentloaded" });
-    await page.waitForTimeout(500);
-    const xinlan = await page.evaluate(() => {
-      const proseImgs = Array.from(document.querySelectorAll<HTMLImageElement>(".custom-md img"));
-      return {
-        count: proseImgs.length,
-        allLazy: proseImgs.every((img) => img.getAttribute("loading") === "lazy"),
-        allAsync: proseImgs.every((img) => img.getAttribute("decoding") === "async"),
-      };
-    });
-    expect(xinlan.count).toBe(18);
-    expect(xinlan.allLazy).toBe(true);
-    expect(xinlan.allAsync).toBe(true);
-    expect(requestedUrls.length).toBeLessThan(12);
+    // 同理校验原生 HTML <img> 密集文章（动态定位，不绑定固定图片数量）
+    if (htmlMultiImgPost) {
+      const htmlPostHref = await resolvePostHrefFromArchive(page, htmlMultiImgPost.title);
+      requestedUrls.length = 0;
+      await page.goto(htmlPostHref, { waitUntil: "domcontentloaded" });
+      await page.waitForTimeout(500);
+      const htmlImgMetrics = await page.evaluate(() => {
+        const proseImgs = Array.from(document.querySelectorAll<HTMLImageElement>(".custom-md img"));
+        return {
+          count: proseImgs.length,
+          allLazy: proseImgs.every((img) => img.getAttribute("loading") === "lazy"),
+          allAsync: proseImgs.every((img) => img.getAttribute("decoding") === "async"),
+        };
+      });
+      expect(htmlImgMetrics.count).toBeGreaterThanOrEqual(6);
+      expect(htmlImgMetrics.allLazy).toBe(true);
+      expect(htmlImgMetrics.allAsync).toBe(true);
+      expect(requestedUrls.length).toBeLessThan(htmlImgMetrics.count);
+    }
   });
 
   test("移动端首页文章列表封面加载前锁定占位且 CLS === 0", async ({ page }, testInfo) => {

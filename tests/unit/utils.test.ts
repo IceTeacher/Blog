@@ -1,4 +1,5 @@
 import { friendLinks, siteExchangeProfile } from "@config/friends";
+import { profileConfig, siteConfig } from "@config/site";
 import {
   DEFAULT_TWIKOO_VERSION,
   resolveTwikooConfig,
@@ -71,13 +72,30 @@ describe("日期、色相与数学公式检测工具", () => {
 });
 
 describe("友链与 Twikoo 独立升级配置契约", () => {
-  it("完整包含全部 9 位友链、复用站点互换信息并正确解析域名", () => {
-    expect(friendLinks).toHaveLength(9);
+  it("友链配置满足数据结构与 URL 契约、复用站点互换信息并正确解析域名", () => {
+    expect(friendLinks.length).toBeGreaterThan(0);
+
+    const seenSiteKeys = new Set<string>();
     for (const item of friendLinks) {
       expect(Object.keys(item).toSorted()).toEqual(["desc", "imgurl", "siteurl", "title"]);
       expect("tags" in item).toBe(false);
+      expect(item.title.trim().length).toBeGreaterThan(0);
+      expect(item.desc.trim().length).toBeGreaterThan(0);
+
+      const parsedSiteUrl = new URL(item.siteurl);
+      const parsedImgUrl = new URL(item.imgurl);
+      expect(["http:", "https:"]).toContain(parsedSiteUrl.protocol);
+      expect(["http:", "https:"]).toContain(parsedImgUrl.protocol);
+
+      const normalizedSiteKey = `${parsedSiteUrl.hostname.replace(/^www\./, "").toLowerCase()}${parsedSiteUrl.pathname.replace(/\/+$/, "")}`;
+      expect(seenSiteKeys.has(normalizedSiteKey), `检测到重复友链地址：${item.siteurl}`).toBe(false);
+      seenSiteKeys.add(normalizedSiteKey);
     }
-    expect(siteExchangeProfile.title).toBe("雨后初晴社");
+
+    expect(siteExchangeProfile.title).toBe(siteConfig.title);
+    expect(siteExchangeProfile.desc).toBe(profileConfig.bio ?? siteConfig.subtitle);
+    expect(["http:", "https:"]).toContain(new URL(siteExchangeProfile.siteurl).protocol);
+    expect(["http:", "https:"]).toContain(new URL(siteExchangeProfile.imgurl).protocol);
     expect(extractDisplayHost("https://www.toubiec.cn")).toBe("toubiec.cn");
     expect(extractDisplayHost("https://blog.aulypc0x0.online")).toBe("blog.aulypc0x0.online");
   });

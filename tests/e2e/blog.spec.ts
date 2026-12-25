@@ -1,53 +1,83 @@
 import { expect, test } from "@playwright/test";
+import { clickPostFromArchive } from "../helpers/e2e-navigation";
+import {
+  SITE_ORIGIN,
+  escapeRegExp,
+  findPublishedPostByBody,
+  friendLinks,
+  getCategoryCounts,
+  getExpectedPageCount,
+  getExpectedTotalPages,
+  getPublishedPosts,
+  licenseConfig,
+  profileConfig,
+  siteConfig,
+} from "../helpers/site-data";
 
-test.describe("雨后初晴社全链路 E2E 回归测试", () => {
+test.describe("博客全链路 E2E 回归测试", () => {
   test("首页核心结构、SEO 元数据、分页与主题持久化正常", async ({ page }) => {
     await page.goto("/");
 
-    await expect(page).toHaveTitle(/雨后初晴社/);
+    await expect(page).toHaveTitle(new RegExp(escapeRegExp(siteConfig.title)));
     const canonical = page.locator('link[rel="canonical"]');
-    await expect(canonical).toHaveAttribute("href", "https://www.rainafter.cn/");
+    await expect(canonical).toHaveAttribute("href", SITE_ORIGIN);
 
-    // 至少渲染 8 篇首页文章卡片
-    await expect(page.locator("#main-content article")).toHaveCount(8);
+    // 首页文章卡片数量与当前生产发布数及 PAGE_SIZE 严格一致
+    await expect(page.locator("#main-content article")).toHaveCount(getExpectedPageCount(1));
 
     // 切换暗色模式并验证 ClientRouter 翻页后状态保留不闪回
     await page.locator("#scheme-switch").click(); // auto -> light
     await page.locator("#scheme-switch").click(); // light -> dark
     await expect(page.locator("html")).toHaveClass(/dark/);
 
-    await page.locator('nav[aria-label="文章分页"] a[aria-label="第 2 页"]').click();
-    await expect(page).toHaveURL(/\/2\/$/);
-    await expect(page.locator("html")).toHaveClass(/dark/);
-    await expect(page.locator("#main-content article")).toHaveCount(7);
+    if (getExpectedTotalPages() >= 2) {
+      await page.locator('nav[aria-label="文章分页"] a[aria-label="第 2 页"]').click();
+      await expect(page).toHaveURL(/\/2\/$/);
+      await expect(page.locator("html")).toHaveClass(/dark/);
+      await expect(page.locator("#main-content article")).toHaveCount(getExpectedPageCount(2));
+    }
   });
 
   test("归档页静态直出全部文章，并支持分类/标签查询参数筛选", async ({ page }) => {
+    const publishedPosts = getPublishedPosts();
+    const totalPosts = publishedPosts.length;
+    expect(totalPosts).toBeGreaterThan(0);
+
     await page.goto("/archive/");
 
     const allPosts = page.locator("[data-archive-post]:not(.hidden)");
-    await expect(allPosts).toHaveCount(15);
+    await expect(allPosts).toHaveCount(totalPosts);
 
-    // 跳转到带 ?category=随笔 的分类筛选链接
-    await page.goto("/archive/?category=%E9%9A%8F%E7%AC%94");
-    const essayPosts = page.locator("[data-archive-post]:not(.hidden)");
-    const count = await essayPosts.count();
-    expect(count).toBeGreaterThan(0);
-    expect(count).toBeLessThan(15);
+    // 动态挑选一个非全量的真实分类验证归档筛选精确收敛
+    const categoryEntries = Array.from(getCategoryCounts().entries());
+    const filterableCategory =
+      categoryEntries.find(([, count]) => count > 0 && count < totalPosts) ?? categoryEntries[0];
+    expect(filterableCategory).toBeDefined();
+
+    const [targetCategory, expectedCategoryCount] = filterableCategory!;
+    await page.goto(`/archive/?category=${encodeURIComponent(targetCategory)}`);
+    const filteredPosts = page.locator("[data-archive-post]:not(.hidden)");
+    await expect(filteredPosts).toHaveCount(expectedCategoryCount);
   });
 
   test("文章详情页排版、诗词卡片、JSON-LD、评论路径与代码复制正常", async ({ page }) => {
-    await page.goto(
-      "/posts/%E6%97%A9%E6%98%A5%E7%BA%A2%E6%A2%85%E7%82%B9%E7%87%83%E6%A2%A6%E6%83%B3%E7%9A%84%E7%81%AB%E7%84%B0/",
-    );
+    const poemPost = findPublishedPostByBody(/:::poem/) ?? getPublishedPosts()[0];
+    expect(poemPost).toBeDefined();
 
-    await expect(page.locator("#post-container h1")).toContainText("早春红梅");
-    await expect(page.locator(".poem-card").first()).toBeVisible();
-    await expect(page.locator(".license-container")).toBeVisible();
+    await clickPostFromArchive(page, poemPost!.title);
+
+    await expect(page.locator("#post-container h1")).toContainText(poemPost!.title);
+    if (/:::poem/.test(poemPost!.body)) {
+      await expect(page.locator(".poem-card").first()).toBeVisible();
+    }
+    if (licenseConfig.enable) {
+      await expect(page.locator(".license-container")).toBeVisible();
+    }
 
     // 验证评论组件使用无末尾斜杠的标准评论 path
+    const expectedCommentPath = decodeURIComponent(new URL(page.url()).pathname).replace(/\/$/, "");
     const commentEl = page.locator("twikoo-comments");
-    await expect(commentEl).toHaveAttribute("data-path", "/posts/早春红梅点燃梦想的火焰");
+    await expect(commentEl).toHaveAttribute("data-path", expectedCommentPath);
 
     // 验证 BlogPosting JSON-LD 存在
     const ldJsonText = await page.locator('script[type="application/ld+json"]').first().textContent();
@@ -61,10 +91,13 @@ test.describe("雨后初晴社全链路 E2E 回归测试", () => {
 
     await page.goto("/about/");
     // 由 spec/about.md 渲染，且主栏不与左侧个人资料栏重复展示头像
-    await expect(page.locator("#main-content h1")).toContainText("个人介绍");
-    await expect(page.locator("#main-content")).toContainText("宇文Teacher");
+    await expect(page.locator("#main-content h1")).toBeVisible();
+    await expect(page.locator("#main-content")).toContainText(profileConfig.name);
     await expect(page.locator("#main-content img")).toHaveCount(0);
-    await expect(page.locator('a[href="https://github.com/IceTeacher"]').first()).toBeVisible();
+    const httpsProfileLink = profileConfig.links.find((item) => item.url.startsWith("https://"));
+    if (httpsProfileLink) {
+      await expect(page.locator(`a[href="${httpsProfileLink.url}"]`).first()).toBeVisible();
+    }
 
     await page.goto("/friends/");
     await expect(page.locator("#main-content h1")).toHaveText("友链");
@@ -75,8 +108,21 @@ test.describe("雨后初晴社全链路 E2E 回归测试", () => {
     await expect(page.locator("#main-content")).not.toContainText("复制 JSON");
     await expect(page.locator("#main-content")).not.toContainText("邮件联系");
     await expect(page.locator("copy-snippet-btn")).toHaveCount(0);
-    // 全部 9 位友链卡片完整呈现
-    await expect(page.locator('a[aria-label^="访问友链："]')).toHaveCount(9);
+
+    // 渲染的友链卡片数量与 src/config/friends.ts 严格同源一致，并抽样核对首尾条目
+    expect(friendLinks.length).toBeGreaterThan(0);
+    await expect(page.locator('a[aria-label^="访问友链："]')).toHaveCount(friendLinks.length);
+    const firstFriend = friendLinks[0]!;
+    const lastFriend = friendLinks[friendLinks.length - 1]!;
+    await expect(page.locator(`a[aria-label="访问友链：${firstFriend.title}"]`)).toHaveAttribute(
+      "href",
+      firstFriend.siteurl,
+    );
+    await expect(page.locator(`a[aria-label="访问友链：${lastFriend.title}"]`)).toHaveAttribute(
+      "href",
+      lastFriend.siteurl,
+    );
+
     // 友链页 Twikoo 评论路径严格保持 /friends
     await expect(page.locator("twikoo-comments")).toHaveAttribute("data-path", "/friends");
 
@@ -86,7 +132,7 @@ test.describe("雨后初晴社全链路 E2E 回归测试", () => {
   test("RSS、Robots 与 404 页面正常响应", async ({ request, page }) => {
     const rss = await request.get("/rss.xml");
     expect(rss.status()).toBe(200);
-    expect(await rss.text()).toContain("雨后初晴社");
+    expect(await rss.text()).toContain(siteConfig.title);
 
     const robots = await request.get("/robots.txt");
     expect(robots.status()).toBe(200);

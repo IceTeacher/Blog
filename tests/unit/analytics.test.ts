@@ -23,23 +23,49 @@ import { PARTYTOWN_LIB_PATH } from "@plugins/astro-partytown";
 import { describe, expect, it } from "vitest";
 
 describe("双站点统计配置解析与安全校验", () => {
-  it("未传环境变量时应回退至 siteConfig.analytics 默认值且遵循 PROD 开关", () => {
-    const prodCfg = resolveAnalyticsConfig({ PROD: true });
-    expect(prodCfg.enable).toBe(true);
-    expect(prodCfg.partytownLib).toBe(PARTYTOWN_LIB_PATH);
-    expect(prodCfg.clarity?.projectId).toBe(siteConfig.analytics?.clarityId);
-    expect(prodCfg.clarity?.strategy).toBe("idle");
-    expect(prodCfg.umami?.src).toBe(siteConfig.analytics?.umami?.src);
-    expect(prodCfg.umami?.websiteId).toBe(siteConfig.analytics?.umami?.websiteId);
-    expect(prodCfg.umami?.apiEndpoint).toBe("https://umami.rainafter.cn/api/send");
-    expect(prodCfg.umami?.strategy).toBe("worker");
+  it("未传环境变量时应回退至默认配置、遵循 PROD 开关且兼容仓库 siteConfig.analytics", () => {
+    const mockDefaults = {
+      clarityId: "demo_clarity1",
+      umami: {
+        src: "https://stats.example.test/script.js",
+        websiteId: "11111111-2222-4333-8444-555555555555",
+      },
+    };
+    const mockProdCfg = resolveAnalyticsConfig({ PROD: true }, mockDefaults);
+    expect(mockProdCfg.enable).toBe(true);
+    expect(mockProdCfg.partytownLib).toBe(PARTYTOWN_LIB_PATH);
+    expect(mockProdCfg.clarity?.projectId).toBe(mockDefaults.clarityId);
+    expect(mockProdCfg.clarity?.strategy).toBe("idle");
+    expect(mockProdCfg.umami?.src).toBe(mockDefaults.umami.src);
+    expect(mockProdCfg.umami?.websiteId).toBe(mockDefaults.umami.websiteId);
+    expect(mockProdCfg.umami?.apiEndpoint).toBe("https://stats.example.test/api/send");
+    expect(mockProdCfg.umami?.strategy).toBe("worker");
 
-    const devCfg = resolveAnalyticsConfig({ PROD: false });
+    const devCfg = resolveAnalyticsConfig({ PROD: false }, mockDefaults);
     expect(devCfg.enable).toBe(false);
 
-    const payload = toAnalyticsRuntimePayload(prodCfg);
-    expect(payload.clarity?.tagUrl).toBe(`${DEFAULT_CLARITY_TAG_BASE_URL}${siteConfig.analytics?.clarityId}`);
-    expect(payload.umami?.apiEndpoint).toBe("https://umami.rainafter.cn/api/send");
+    // 同源校验仓库当前 siteConfig.analytics 可正常解析且派生地址一致（不硬编码具体域名/ID）
+    const repoProdCfg = resolveAnalyticsConfig({ PROD: true });
+    expect(repoProdCfg.enable).toBe(true);
+    expect(repoProdCfg.partytownLib).toBe(PARTYTOWN_LIB_PATH);
+
+    const payload = toAnalyticsRuntimePayload(repoProdCfg);
+    if (siteConfig.analytics?.clarityId) {
+      expect(repoProdCfg.clarity?.projectId).toBe(siteConfig.analytics.clarityId);
+      expect(payload.clarity?.tagUrl).toBe(`${DEFAULT_CLARITY_TAG_BASE_URL}${siteConfig.analytics.clarityId}`);
+    } else {
+      expect(repoProdCfg.clarity).toBeNull();
+    }
+
+    if (siteConfig.analytics?.umami?.src && siteConfig.analytics.umami.websiteId) {
+      const expectedEndpoint = deriveUmamiApiEndpoint(siteConfig.analytics.umami.src);
+      expect(repoProdCfg.umami?.src).toBe(siteConfig.analytics.umami.src);
+      expect(repoProdCfg.umami?.websiteId).toBe(siteConfig.analytics.umami.websiteId);
+      expect(repoProdCfg.umami?.apiEndpoint).toBe(expectedEndpoint);
+      expect(payload.umami?.apiEndpoint).toBe(expectedEndpoint);
+    } else {
+      expect(repoProdCfg.umami).toBeNull();
+    }
   });
 
   it("应支持通过 PUBLIC_* 环境变量覆盖、裁剪空白及单项禁用", () => {

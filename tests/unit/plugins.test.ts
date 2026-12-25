@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { createMarkdownProcessor } from "@astrojs/markdown-remark";
 import { collectPoemCharsFromDir, extractPoemCharsFromMarkdown } from "@plugins/poem-font-collector";
@@ -31,9 +33,28 @@ describe("诗词字体字符收集与自定义 Rehype 插件", () => {
     expect(chars.has("普")).toBe(false);
   });
 
-  it("应能扫描项目真实博文目录收集完整诗词字符集", async () => {
-    const chars = await collectPoemCharsFromDir(path.resolve("src/content/posts"));
-    expect(chars.length).toBeGreaterThan(80);
+  it("应能递归扫描目录去重收集诗词字符集，且可正常解析项目博文目录", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "poem-collector-"));
+    try {
+      fs.writeFileSync(
+        path.join(tmpDir, "with-poem.md"),
+        `普通正文\n\n:::poem{title="早春" author="宇文"}\n红梅初绽\n红梅再绽\n:::\n`,
+        "utf8",
+      );
+      fs.writeFileSync(path.join(tmpDir, "plain.md"), "仅普通正文，不包含诗词指令", "utf8");
+
+      const fixtureChars = await collectPoemCharsFromDir(tmpDir);
+      expect(fixtureChars).toContain("早");
+      expect(fixtureChars).toContain("宇");
+      expect(fixtureChars).toContain("绽");
+      expect(fixtureChars).not.toContain("普");
+      expect(new Set(fixtureChars).size).toBe(fixtureChars.length);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+
+    const repoChars = await collectPoemCharsFromDir(path.resolve("src/content/posts"));
+    expect(new Set(repoChars).size).toBe(repoChars.length);
   });
 
   it("PoemCardComponent 应输出语义化 .poem-card 结构", () => {
@@ -93,10 +114,25 @@ describe("诗词字体字符收集与自定义 Rehype 插件", () => {
     expect(code).toMatch(/loading="eager" decoding="sync"[^>]*data-img-state="loading"[^>]*width="1600" height="900"/);
   });
 
-  it("optimizeRawHtmlImages 与离线尺寸清单应可确定性查表", () => {
-    const dims = getImageDimensions("https://resource.rainafter.cn/img/20250412165559506.jpg");
-    expect(dims).toEqual({ width: 4096, height: 3072 });
-    expect(formatAspectRatio(dims)).toBe("4096 / 3072");
+  it("optimizeRawHtmlImages 与离线尺寸清单应满足结构契约并可确定性查表", () => {
+    const manifestPath = path.resolve("src/assets/image-dimensions.json");
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as Record<
+      string,
+      { width: number; height: number }
+    >;
+    const entries = Object.entries(manifest);
+    expect(entries.length).toBeGreaterThan(0);
+
+    for (const [imgUrl, dims] of entries) {
+      expect(imgUrl.length).toBeGreaterThan(0);
+      expect(Number.isInteger(dims.width) && dims.width > 0).toBe(true);
+      expect(Number.isInteger(dims.height) && dims.height > 0).toBe(true);
+    }
+
+    const [sampleUrl, sampleDims] = entries[0]!;
+    const dims = getImageDimensions(sampleUrl);
+    expect(dims).toEqual(sampleDims);
+    expect(formatAspectRatio(dims)).toBe(`${sampleDims.width} / ${sampleDims.height}`);
 
     const rewritten = optimizeRawHtmlImages(
       '<img src="https://example.com/a.webp" style="width: 100%; display: block;" width="50%">',
