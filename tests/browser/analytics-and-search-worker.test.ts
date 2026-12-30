@@ -39,7 +39,7 @@ describe("Clarity 空闲延迟调度与视图过渡避让", () => {
     document.documentElement.classList.add("vt-cover-active");
 
     scheduleClarityLoader({
-      projectId: "example-clarity-id",
+      projectId: "demo123456",
       tagUrl: "https://example.invalid/clarity-tag.js",
       postLoadDelayMs: 0,
       idleTimeoutMs: 50,
@@ -64,7 +64,7 @@ describe("Clarity 空闲延迟调度与视图过渡避让", () => {
 
     // 重复调度保持幂等
     scheduleClarityLoader({
-      projectId: "example-clarity-id",
+      projectId: "demo123456",
       tagUrl: "https://example.invalid/clarity-tag.js",
       postLoadDelayMs: 0,
       idleTimeoutMs: 50,
@@ -75,7 +75,7 @@ describe("Clarity 空闲延迟调度与视图过渡避让", () => {
 
   it("在 postLoadDelayMs 缓冲期内应保持静默避让 LCP，但首次用户交互应立即唤醒注入", async () => {
     scheduleClarityLoader({
-      projectId: "example-clarity-id",
+      projectId: "demo123456",
       tagUrl: "https://example.invalid/clarity-lcp-guard.js",
       postLoadDelayMs: 600,
       idleTimeoutMs: 50,

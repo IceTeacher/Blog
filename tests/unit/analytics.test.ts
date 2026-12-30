@@ -111,7 +111,7 @@ describe("双站点统计配置解析与安全校验", () => {
       "https://umami.example.com/api/send",
     );
     expect(deriveUmamiApiEndpoint("/analytics/script.js")).toBe("/analytics/api/send");
-    expect(buildClarityTagUrl("example-clarity-id")).toBe("https://www.clarity.ms/tag/example-clarity-id");
+    expect(buildClarityTagUrl("demo123456")).toBe("https://www.clarity.ms/tag/demo123456");
 
     expect(isLoopbackHostname("localhost")).toBe(true);
     expect(isLoopbackHostname("127.0.0.1")).toBe(true);
@@ -150,7 +150,7 @@ describe("Web Vitals 桥接器纯函数与布局解耦契约", () => {
     expect(normalizeSameOriginReferrer("https://github.com/", "https://www.rainafter.cn")).toBe("https://github.com/");
 
     const body = buildUmamiPerformanceBody(
-      "00000000-0000-0000-0000-000000000000",
+      "00000000-0000-4000-8000-000000000001",
       {
         url: "https://www.rainafter.cn/",
         title: "雨后初晴社 - 宇文Teacher的个人博客",
@@ -175,7 +175,7 @@ describe("Web Vitals 桥接器纯函数与布局解耦契约", () => {
     expect(body).toEqual({
       type: "performance",
       payload: {
-        website: "00000000-0000-0000-0000-000000000000",
+        website: "00000000-0000-4000-8000-000000000001",
         screen: "1440x900",
         language: "zh-CN",
         title: "雨后初晴社 - 宇文Teacher的个人博客",

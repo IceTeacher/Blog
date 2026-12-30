@@ -71,6 +71,7 @@
    pnpm run typecheck       # astro sync + tsc --noEmit --runExternalCode
    pnpm run check:lines     # 单文件 <= 500 行检查
    pnpm run check:tailwind  # Tailwind CSS v4 官方规范类名检查
+   pnpm run check:test-hygiene # 禁止测试硬编码易变站点配置与内容快照
    ```
 2. **单元测试（Vitest Node）**：
    ```bash
@@ -91,9 +92,10 @@
    pnpm run test:e2e
    ```
    在桌面端（`1440×900`）与移动端（`390×844`）双视口下验证首页分页、明暗主题与色相持久化、归档按分类/标签筛选、文章页 TOC 滚动高亮与代码复制、站内搜索、友链展示、评论区视口懒加载及 ClientRouter 跨页过渡。
-6. **测试与配置/内容解耦规范**：
+6. **测试与配置/内容解耦规范**（由 `pnpm run check:test-hygiene` 强制拦截）：
    - 严禁在单元测试或 E2E 测试中硬编码易变业务配置与内容快照（如友链总数、已发布文章数、分页条数、站点标题/统计 ID 字面量、特定老文章在首页的倒序下标或单篇配图数）。
    - 配置测试须检验结构 Schema、合法性与唯一性契约；页面与配置/内容的一致性校验统一通过 `tests/helpers/site-data.ts` 与 `tests/helpers/e2e-navigation.ts` 同源派生或按语义特征动态定位。
+   - 用户视角页面到达路径与视觉验收地图见 [docs/FEATURE_MAP.md](docs/FEATURE_MAP.md)。
 
 ## 6. 常用命令速查
 

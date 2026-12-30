@@ -1,3 +1,4 @@
 pnpm exec lint-staged
 pnpm run check:lines
 pnpm run check:tailwind
+pnpm run check:test-hygiene
