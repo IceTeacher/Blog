@@ -2,7 +2,7 @@
 title: 为你的 Fuwari 博客添加自定义渲染节点 —— 以自定义诗词卡片为例
 published: 2025-03-16
 description: '带你一起活用Markdwon AST，为你的Fuwari博客添加一个渲染诗词卡片的自定义渲染节点。'
-image: "https://image.rainafter.cn/i/2025/03/17/67d83b2697c22.jpg"
+image: "https://resource.rainafter.cn/img/20261231212237855.jpg"
 tags: ["技术","前端"]
 category: "代码人生"
 draft: false 
@@ -304,7 +304,7 @@ poem: PoemCardComponent,
 
 ### 3.1 尝试使用woff2压缩ttf字体
 常见的思路是将ttf字体转换为woff2字体，但是该手写字体在经过压缩后仍然有4M的大小，依然不能满足页面点击后即可快速加载完成的需求。
-![将ttf字体转换为woff2字体](https://image.rainafter.cn/i/2025/03/16/67d6f0582dee4.png)
+![将ttf字体转换为woff2字体](https://resource.rainafter.cn/img/20261231212236508.webp)
 
 ### 3.2 使用工具将字体进行子集化处理
 这里我们使用百度出品的 [**fontmin**](https://www.npmjs.com/package/fontmin) 包，在项目构建时（开发环境构建 和 生产环境构建时）对诗词卡片渲染节点中的所使用到的文字进行子集化处理，这样可以使得引入的字体中仅包含所有的 **.md文件** 中诗词卡片所用到的字，可以极大的压缩字体的体积。
@@ -593,7 +593,7 @@ vite: {
 ```
 
 最后，重新构建项目，即可发现 **dist/fonts** 目录下新增了 **ChenYuluoyan.woff2** 文件，且页面中诗词卡片渲染时，字体已经变为 **ChenYuluoyan.woff2** 字体，此时由于字体仅包含了诗词卡片所用到的字符，因此字体体积非常小。
-![网络加载](https://image.rainafter.cn/i/2025/03/17/67d837e9cf619.png)
+![网络加载](https://resource.rainafter.cn/img/20261231212237157.webp)
 
 ## 四、总结
 通过上述操作，我们已经成功将诗词卡片渲染节点中的字体进行了子集化处理，这样在页面加载时，诗词卡片渲染节点中的字体将会优先使用 **ChenYuluoyan.woff2** 字体，从而使得页面加载速度更快。

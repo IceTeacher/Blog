@@ -40,6 +40,10 @@ export default defineConfig({
       },
       {
         extends: true,
+        // Why: image-lightbox.ts 通过动态 import("photoswipe") 懒加载，预声明 optimizeDeps 避免冷缓存下 Vite 运行时触发测试重载
+        optimizeDeps: {
+          include: ["photoswipe"],
+        },
         test: {
           name: "browser",
           include: ["tests/browser/**/*.test.ts"],

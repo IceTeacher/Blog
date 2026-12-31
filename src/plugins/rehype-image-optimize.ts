@@ -1,3 +1,4 @@
+import { buildResponsiveImageAttrs, PROSE_IMAGE_SIZES, PROSE_IMAGE_WIDTHS } from "@utils/image-cdn";
 import { getImageDimensions, type ImageDimensions } from "@utils/image-dimensions";
 import type { Element, Root } from "hast";
 import { visit } from "unist-util-visit";
@@ -11,9 +12,12 @@ export interface RehypeImageOptimizeOptions {
 
 const RAW_IMG_TAG_RE = /<img\b([^>]*?)\s*(\/?)>/gi;
 const ATTR_SRC_RE = /\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
+const ATTR_SRCSET_RE = /\bsrcset\s*=/i;
 const ATTR_LOADING_RE = /\bloading\s*=/i;
 const ATTR_DECODING_RE = /\bdecoding\s*=/i;
 const ATTR_IMG_STATE_RE = /\bdata-img-state\s*=/i;
+const ATTR_FULL_WIDTH_RE = /\bdata-full-width\s*=/i;
+const ATTR_FULL_HEIGHT_RE = /\bdata-full-height\s*=/i;
 const ATTR_WIDTH_RE = /\bwidth\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i;
 const ATTR_HEIGHT_RE = /\bheight\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i;
 const ATTR_STYLE_RE = /\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
@@ -47,6 +51,25 @@ export function optimizeRawHtmlImages(html: string, lookup: ImageDimensionLookup
     const srcMatch = attrs.match(ATTR_SRC_RE);
     const src = srcMatch?.[1] ?? srcMatch?.[2] ?? "";
     const dims = src ? lookup(src) : undefined;
+
+    if (src && !ATTR_SRCSET_RE.test(attrs)) {
+      const responsive = buildResponsiveImageAttrs(src, {
+        widths: PROSE_IMAGE_WIDTHS,
+        sizes: PROSE_IMAGE_SIZES,
+        naturalWidth: dims?.width,
+      });
+      if (responsive.fullSrc) {
+        const quote = srcMatch?.[1] !== undefined ? '"' : "'";
+        attrs = attrs.replace(ATTR_SRC_RE, `src=${quote}${responsive.src}${quote}`);
+        if (responsive.srcset) additions.push(`srcset="${responsive.srcset}"`);
+        if (responsive.sizes) additions.push(`sizes="${responsive.sizes}"`);
+        additions.push(`data-full-src="${responsive.fullSrc}"`);
+        if (dims) {
+          if (!ATTR_FULL_WIDTH_RE.test(attrs)) additions.push(`data-full-width="${dims.width}"`);
+          if (!ATTR_FULL_HEIGHT_RE.test(attrs)) additions.push(`data-full-height="${dims.height}"`);
+        }
+      }
+    }
 
     if (dims) {
       const widthMatch = attrs.match(ATTR_WIDTH_RE);
@@ -127,6 +150,24 @@ export function rehypeImageOptimize(options: RehypeImageOptimizeOptions = {}) {
         const src = typeof props.src === "string" ? props.src : "";
         const dims = src ? lookup(src) : undefined;
         const styleStr = typeof props.style === "string" ? props.style : "";
+
+        if (src && !props.srcSet && !props.srcset) {
+          const responsive = buildResponsiveImageAttrs(src, {
+            widths: PROSE_IMAGE_WIDTHS,
+            sizes: PROSE_IMAGE_SIZES,
+            naturalWidth: dims?.width,
+          });
+          if (responsive.fullSrc) {
+            props.src = responsive.src;
+            if (responsive.srcset) props.srcset = responsive.srcset;
+            if (responsive.sizes) props.sizes = responsive.sizes;
+            props["data-full-src"] = responsive.fullSrc;
+            if (dims) {
+              props["data-full-width"] ??= dims.width;
+              props["data-full-height"] ??= dims.height;
+            }
+          }
+        }
 
         if (dims && !props.width && !props.height && !hasAspectRatioInStyle(styleStr)) {
           props.width = dims.width;

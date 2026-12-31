@@ -7,6 +7,7 @@ import { AdmonitionComponent } from "@plugins/rehype-component-admonition";
 import { GithubCardComponent } from "@plugins/rehype-component-github-card";
 import { PoemCardComponent, splitPoemLines } from "@plugins/rehype-component-poem-card";
 import { optimizeRawHtmlImages, rehypeImageOptimize } from "@plugins/rehype-image-optimize";
+import { buildResponsiveImageAttrs, supportsTencentCiResize } from "@utils/image-cdn";
 import { formatAspectRatio, getImageDimensions } from "@utils/image-dimensions";
 import { describe, expect, it } from "vitest";
 
@@ -142,5 +143,75 @@ describe("诗词字体字符收集与自定义 Rehype 插件", () => {
     expect(rewritten).toContain('loading="lazy"');
     expect(rewritten).toContain('decoding="async"');
     expect(rewritten).toContain('data-img-state="loading"');
+  });
+
+  it("buildResponsiveImageAttrs 应为腾讯云 COS 栅格图生成免费基础处理 srcset，并跳过非白名单域名与 SVG/GIF", () => {
+    const cosImg = "https://resource.rainafter.cn/img/20261005130841184.webp";
+    expect(supportsTencentCiResize(cosImg)).toBe(true);
+    expect(supportsTencentCiResize("https://resource.rainafter.cn/img/icon.svg")).toBe(false);
+    expect(supportsTencentCiResize("https://resource.rainafter.cn/img/anim.gif")).toBe(false);
+    expect(supportsTencentCiResize("https://example.com/photo.webp")).toBe(false);
+    expect(supportsTencentCiResize(`${cosImg}?imageMogr2/thumbnail/320x`)).toBe(false);
+
+    const attrs = buildResponsiveImageAttrs(cosImg, {
+      widths: [320, 640],
+      sizes: "(max-width: 767px) calc(100vw - 2rem), 280px",
+      naturalWidth: 4096,
+    });
+    expect(attrs.fullSrc).toBe(cosImg);
+    expect(attrs.src).toBe(`${cosImg}?imageMogr2/thumbnail/640x>/format/webp/quality/78/strip`);
+    expect(attrs.srcset).toBe(
+      `${cosImg}?imageMogr2/thumbnail/320x>/format/webp/quality/78/strip 320w, ${cosImg}?imageMogr2/thumbnail/640x>/format/webp/quality/78/strip 640w`,
+    );
+    expect(attrs.sizes).toBe("(max-width: 767px) calc(100vw - 2rem), 280px");
+
+    // 较小的原图（520px）不应请求大于原图宽度的 640w 档位
+    const smallAttrs = buildResponsiveImageAttrs("https://resource.rainafter.cn/img/small.webp", {
+      widths: [320, 640],
+      sizes: "280px",
+      naturalWidth: 520,
+    });
+    expect(smallAttrs.srcset).toContain("320w");
+    expect(smallAttrs.srcset).toContain("520w");
+    expect(smallAttrs.srcset).not.toContain("640w");
+
+    // 第三方外链原样透传
+    expect(buildResponsiveImageAttrs("https://example.com/photo.webp", { widths: [320, 640], sizes: "280px" })).toEqual(
+      { src: "https://example.com/photo.webp" },
+    );
+  });
+
+  it("rehypeImageOptimize 应为腾讯云 COS 图片同步注入 data-full-width/height 供灯箱还原真实原图尺寸", async () => {
+    const processor = await createMarkdownProcessor({
+      rehypePlugins: [
+        [
+          rehypeImageOptimize,
+          {
+            lookup: (src: string) =>
+              src.includes("landscape")
+                ? { width: 4096, height: 3072 }
+                : src.includes("portrait")
+                  ? { width: 3072, height: 4096 }
+                  : undefined,
+          },
+        ],
+      ],
+    });
+
+    const md = [
+      "![横图](https://resource.rainafter.cn/img/landscape.webp)",
+      "",
+      '<div><img src="https://resource.rainafter.cn/img/portrait.webp" style="width: 100%; aspect-ratio: 3/4;" /></div>',
+    ].join("\n");
+
+    const { code } = await processor.render(md);
+
+    expect(code).toContain('data-full-src="https://resource.rainafter.cn/img/landscape.webp"');
+    expect(code).toContain('data-full-width="4096"');
+    expect(code).toContain('data-full-height="3072"');
+    // 原生 HTML 图自带 style="aspect-ratio: 3/4;" 时虽跳过 width/height，仍须输出 data-full-width/height
+    expect(code).toContain('data-full-src="https://resource.rainafter.cn/img/portrait.webp"');
+    expect(code).toContain('data-full-width="3072"');
+    expect(code).toContain('data-full-height="4096"');
   });
 });

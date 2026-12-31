@@ -13,9 +13,13 @@
 
 @layer prose {
   .poem-card {
-    @apply relative isolate my-6 rounded-xl p-10;
-    @apply bg-[url('/poem-card/light.jpg')] bg-cover bg-top bg-no-repeat;
-    @apply dark:bg-[url('/poem-card/dark.jpg')] dark:bg-center dark:before:bg-black/30;
+    @apply relative isolate my-6 rounded-xl bg-cover bg-top bg-no-repeat p-10;
+    background-image: url("../assets/images/poem-card/light.webp");
+    background-image: image-set(
+      url("../assets/images/poem-card/light.avif") type("image/avif"),
+      url("../assets/images/poem-card/light.webp") type("image/webp")
+    );
+    @apply dark:bg-center dark:before:bg-black/30;
     @apply before:absolute before:inset-0 before:rounded-xl before:backdrop-blur-md;
     @apply bg-size-[105%_auto] hover:bg-size-[115%_auto];
     @apply transition-[background-size] duration-500;
@@ -28,6 +32,14 @@
       8.9px 8.9px 11.2px rgba(0, 0, 0, 0.018),
       16.7px 16.7px 20.9px rgba(0, 0, 0, 0.022),
       40px 40px 50px rgba(0, 0, 0, 0.03);
+  }
+
+  :root.dark .poem-card {
+    background-image: url("../assets/images/poem-card/dark.webp");
+    background-image: image-set(
+      url("../assets/images/poem-card/dark.avif") type("image/avif"),
+      url("../assets/images/poem-card/dark.webp") type("image/webp")
+    );
   }
 
   .poem-header,

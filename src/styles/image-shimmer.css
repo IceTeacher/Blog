@@ -85,7 +85,7 @@
     animation: img-light-sweep 1.85s infinite;
   }
 
-  [data-img-shimmer="loading"] > img {
+  [data-img-shimmer="loading"] img {
     opacity: 0;
   }
 
@@ -100,11 +100,11 @@
     animation: none;
   }
 
-  [data-img-shimmer="loaded"] > img {
+  [data-img-shimmer="loaded"] img {
     opacity: 1;
   }
 
-  [data-img-shimmer="loaded"][data-img-reveal="true"] > img {
+  [data-img-shimmer="loaded"][data-img-reveal="true"] img {
     animation: img-soft-reveal 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
 
@@ -117,7 +117,7 @@
     background-color: var(--btn-regular-bg);
   }
 
-  [data-img-shimmer="error"][data-img-fallback="hide-on-error"] > img {
+  [data-img-shimmer="error"][data-img-fallback="hide-on-error"] img {
     opacity: 0;
   }
 
@@ -172,7 +172,7 @@
     animation: none !important;
   }
 
-  [data-img-shimmer="loaded"][data-img-reveal="true"] > img,
+  [data-img-shimmer="loaded"][data-img-reveal="true"] img,
   img[data-img-state="loaded"][data-img-reveal="true"] {
     animation: none !important;
   }

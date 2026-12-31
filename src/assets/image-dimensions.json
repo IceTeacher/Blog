@@ -1,36 +1,4 @@
 {
-  "https://image.rainafter.cn/i/2025/01/23/6791262f81f1b.jpg": {
-    "width": 2000,
-    "height": 1333
-  },
-  "https://image.rainafter.cn/i/2025/03/10/67cea42ca166f.jpeg": {
-    "width": 2457,
-    "height": 1842
-  },
-  "https://image.rainafter.cn/i/2025/03/11/67cfb75ced072.jpeg": {
-    "width": 2457,
-    "height": 1842
-  },
-  "https://image.rainafter.cn/i/2025/03/11/67cfb78c920a2.jpeg": {
-    "width": 2457,
-    "height": 1842
-  },
-  "https://image.rainafter.cn/i/2025/03/11/67cfb7a55fe45.jpeg": {
-    "width": 2457,
-    "height": 1842
-  },
-  "https://image.rainafter.cn/i/2025/03/16/67d6f0582dee4.png": {
-    "width": 875,
-    "height": 174
-  },
-  "https://image.rainafter.cn/i/2025/03/17/67d837e9cf619.png": {
-    "width": 1431,
-    "height": 424
-  },
-  "https://image.rainafter.cn/i/2025/03/17/67d83b2697c22.jpg": {
-    "width": 984,
-    "height": 982
-  },
   "https://raw.githubusercontent.com/IceTeacher/GazeKeep/main/docs/assets/screenshot-apps.png": {
     "width": 1080,
     "height": 2400
@@ -382,6 +350,38 @@
   "https://resource.rainafter.cn/img/20261229095549991.webp": {
     "width": 1600,
     "height": 720
+  },
+  "https://resource.rainafter.cn/img/20261231212231493.jpg": {
+    "width": 2000,
+    "height": 1333
+  },
+  "https://resource.rainafter.cn/img/20261231212232920.jpeg": {
+    "width": 2457,
+    "height": 1842
+  },
+  "https://resource.rainafter.cn/img/20261231212233763.jpeg": {
+    "width": 2457,
+    "height": 1842
+  },
+  "https://resource.rainafter.cn/img/20261231212234570.jpeg": {
+    "width": 2457,
+    "height": 1842
+  },
+  "https://resource.rainafter.cn/img/20261231212235469.jpeg": {
+    "width": 2457,
+    "height": 1842
+  },
+  "https://resource.rainafter.cn/img/20261231212236508.webp": {
+    "width": 875,
+    "height": 174
+  },
+  "https://resource.rainafter.cn/img/20261231212237157.webp": {
+    "width": 1431,
+    "height": 424
+  },
+  "https://resource.rainafter.cn/img/20261231212237855.jpg": {
+    "width": 984,
+    "height": 982
   },
   "https://resource.rainafter.cn/img/AcWing.797-%E5%B7%AE%E5%88%86.png": {
     "width": 1436,

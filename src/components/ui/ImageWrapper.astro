@@ -1,21 +1,28 @@
 ---
 import path from "node:path";
 import type { ImageMetadata } from "astro";
-import { Image } from "astro:assets";
+import { Image, Picture } from "astro:assets";
+import { buildResponsiveImageAttrs } from "@utils/image-cdn";
 import { getImageDimensions } from "@utils/image-dimensions";
 import { url } from "@utils/url-utils";
 
 interface Props {
   id?: string;
   src: string;
+  /** 可选直接传入静态导入的本地 ImageMetadata（用于 LCP 头图等，免去 glob 遍历开销） */
+  localAsset?: ImageMetadata;
   class?: string;
   alt?: string;
   position?: string;
   basePath?: string;
   loading?: "eager" | "lazy";
+  decoding?: "async" | "sync" | "auto";
   fetchpriority?: "high" | "low" | "auto";
   width?: number;
   height?: number;
+  /** 本地图片（Astro Picture）或支持 CI 缩放的外链图使用的响应式宽度梯度 */
+  widths?: readonly number[];
+  sizes?: string;
   aspectRatio?: string;
   shimmer?: boolean;
   coverTransition?: string;
@@ -24,14 +31,18 @@ interface Props {
 const {
   id,
   src,
+  localAsset,
   alt = "",
   position = "center",
   basePath = "/",
   class: className,
   loading = "lazy",
+  decoding = "async",
   fetchpriority = "auto",
   width,
   height,
+  widths,
+  sizes,
   aspectRatio,
   shimmer = true,
   coverTransition,
@@ -39,10 +50,10 @@ const {
 
 const isExternal = /^(https?:|data:)/i.test(src);
 const isPublic = src.startsWith("/");
-const isLocalAsset = !isExternal && !isPublic && src.trim() !== "";
+const isLocalAsset = Boolean(localAsset) || (!isExternal && !isPublic && src.trim() !== "");
 
-let localImage: ImageMetadata | undefined;
-if (isLocalAsset) {
+let localImage: ImageMetadata | undefined = localAsset;
+if (!localImage && isLocalAsset) {
   const files = import.meta.glob<ImageMetadata>("../../assets/images/**/*", {
     import: "default",
   });
@@ -54,6 +65,11 @@ if (isLocalAsset) {
 }
 
 const resolvedDims = width && height ? { width, height } : isExternal ? getImageDimensions(src) : undefined;
+const resolvedFetchPriority = fetchpriority === "auto" ? undefined : fetchpriority;
+const responsiveExternal =
+  isExternal && widths && widths.length > 0 && sizes
+    ? buildResponsiveImageAttrs(src, { widths, sizes, naturalWidth: resolvedDims?.width })
+    : { src: isPublic ? url(src) : src };
 const wrapperStyle = aspectRatio ? `aspect-ratio: ${aspectRatio};` : undefined;
 
 const imageClass = "w-full h-full object-cover";
@@ -68,27 +84,50 @@ const imageStyle = `object-position: ${position}`;
   data-cover-transition={coverTransition}
   data-vt-role={coverTransition ? "cover" : undefined}
 >
-  <div class="pointer-events-none absolute inset-0 z-1 transition dark:bg-black/10"></div>
+  <div class="pointer-events-none absolute inset-0 z-1 transition-colors dark:bg-black/10"></div>
   {isLocalAsset && localImage ? (
-    <Image
-      src={localImage}
-      alt={alt}
-      class={imageClass}
-      style={imageStyle}
-      loading={loading}
-      fetchpriority={fetchpriority}
-    />
+    widths && widths.length > 0 ? (
+      <Picture
+        src={localImage}
+        alt={alt}
+        widths={[...widths]}
+        sizes={sizes ?? "100vw"}
+        formats={["avif", "webp"]}
+        fallbackFormat="webp"
+        pictureAttributes={{ class: "block w-full h-full" }}
+        class={imageClass}
+        style={imageStyle}
+        loading={loading}
+        decoding={decoding}
+        fetchpriority={resolvedFetchPriority}
+      />
+    ) : (
+      <Image
+        src={localImage}
+        alt={alt}
+        class={imageClass}
+        style={imageStyle}
+        loading={loading}
+        decoding={decoding}
+        fetchpriority={resolvedFetchPriority}
+      />
+    )
   ) : (
     <img
-      src={isPublic ? url(src) : src}
+      src={responsiveExternal.src}
+      srcset={responsiveExternal.srcset}
+      sizes={responsiveExternal.sizes}
+      data-full-src={responsiveExternal.fullSrc}
+      data-full-width={responsiveExternal.fullSrc ? resolvedDims?.width : undefined}
+      data-full-height={responsiveExternal.fullSrc ? resolvedDims?.height : undefined}
       alt={alt}
       width={resolvedDims?.width}
       height={resolvedDims?.height}
       class={imageClass}
       style={imageStyle}
       loading={loading}
-      decoding="async"
-      fetchpriority={fetchpriority}
+      decoding={decoding}
+      fetchpriority={resolvedFetchPriority}
     />
   )}
 </div>

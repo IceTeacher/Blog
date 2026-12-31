@@ -4,6 +4,7 @@ import path from "node:path";
 import ImageWrapper from "@components/ui/ImageWrapper.astro";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
+import { CARD_COVER_SIZES, CARD_COVER_WIDTHS } from "@utils/image-cdn";
 import { getDir } from "@utils/url-utils";
 import IconChevronRight from "~icons/material-symbols/chevron-right-rounded";
 import PostMeta from "./PostMeta.astro";
@@ -71,8 +72,7 @@ const excerpt = String(remarkPluginFrontmatter.excerpt ?? "");
       class="group text-90 relative mb-3 block text-3xl font-bold transition before:absolute before:top-1.75 before:left-0 before:hidden before:h-5 before:w-1 before:rounded-md before:bg-(--primary) hover:text-(--primary) active:text-(--title-active) md:-ml-4.5 md:pl-4.5 md:before:block dark:hover:text-(--primary) dark:active:text-(--title-active)"
     >
       {title}
-      <IconChevronRight class="post-card-title-arrow absolute inline translate-y-0.5 text-[2rem] text-(--primary) md:hidden" />
-      <IconChevronRight class="post-card-title-arrow absolute hidden -translate-x-1 translate-y-0.5 text-[2rem] text-(--primary) opacity-0 transition group-hover:translate-x-0 group-hover:opacity-100 md:inline" />
+      <IconChevronRight class="post-card-title-arrow absolute inline translate-y-0.5 text-[2rem] text-(--primary) transition-[opacity,transform] md:-translate-x-1 md:opacity-0 md:group-hover:translate-x-0 md:group-hover:opacity-100" />
     </a>
 
     <PostMeta
@@ -93,7 +93,7 @@ const excerpt = String(remarkPluginFrontmatter.excerpt ?? "");
       {description || excerpt}
     </div>
 
-    <div data-vt-card-extra class="flex gap-4 text-sm text-black/30 transition dark:text-white/30">
+    <div data-vt-card-extra class="flex gap-4 text-sm text-black/60 transition-colors dark:text-white/55">
       <div>
         {words} {i18n(words === 1 ? I18nKey.wordCount : I18nKey.wordsCount)}
       </div>
@@ -122,6 +122,8 @@ const excerpt = String(remarkPluginFrontmatter.excerpt ?? "");
         src={image}
         basePath={path.join("content/posts/", getDir(entry.id))}
         alt={`${title} 的文章封面`}
+        widths={CARD_COVER_WIDTHS}
+        sizes={CARD_COVER_SIZES}
         loading={loading}
         coverTransition={slug}
         class="h-full w-full rounded-xl"

@@ -1,5 +1,7 @@
 ---
+import bannerLocalAsset from "@/assets/images/banner.jpg";
 import BackToTop from "@components/layout/BackToTop.astro";
+import BannerPicture from "@components/layout/BannerPicture.astro";
 import Footer from "@components/layout/Footer.astro";
 import Navbar from "@components/layout/Navbar.astro";
 import SideBar from "@components/sidebar/SideBar.astro";
@@ -21,12 +23,30 @@ interface Props {
   publishedTime?: string;
   modifiedTime?: string;
   headings?: MarkdownHeading[];
+  /** 显式指定 Banner 图片 fetchpriority；未传入时仅在无文章封面图的页面设为 high，避免与 #post-cover 争抢高优带宽 */
+  bannerPriority?: "high" | "low" | "auto";
 }
 
-const { title, banner, description, lang, setOGTypeArticle, publishedTime, modifiedTime, headings = [] } = Astro.props;
+const {
+  title,
+  banner,
+  description,
+  lang,
+  setOGTypeArticle,
+  publishedTime,
+  modifiedTime,
+  headings = [],
+  bannerPriority,
+} = Astro.props;
 
 const hasBannerCredit = siteConfig.banner.enable && siteConfig.banner.credit.enable;
 const hasBannerLink = Boolean(siteConfig.banner.credit.url);
+// Why: 默认头图通过 src/assets/images/banner.jpg 走构建期分端 AVIF/WebP 编译（/_astro/* 1 年强缓存），
+// 同时保留 public/images/banner.jpg 供 OG / 邮件模板外链兼容不破图。
+const resolvedBannerAsset = siteConfig.banner.src === "/images/banner.jpg" ? bannerLocalAsset : undefined;
+const BANNER_WIDTHS = [480, 768, 1080, 1344] as const;
+// Why: 文章详情页自带封面图时，Banner 已收起为 35vh 且被正文卡片覆盖，让位给 #post-cover 独占 fetchpriority="high"
+const resolvedBannerPriority = bannerPriority ?? (banner && banner.trim() !== "" ? "auto" : "high");
 
 const mainPanelTop = siteConfig.banner.enable
   ? `calc(${BANNER_HEIGHT}vh - ${MAIN_PANEL_OVERLAPS_BANNER_HEIGHT}rem)`
@@ -63,16 +83,33 @@ const mainPanelTop = siteConfig.banner.enable
       style={`top: -${BANNER_HEIGHT_EXTEND}vh`}
       transition:persist="global-banner"
     >
-      <ImageWrapper
-        id="banner"
-        alt="博客顶部横幅图"
-        class="scale-105 object-cover opacity-0 transition-[opacity,scale,translate] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
-        src={siteConfig.banner.src}
-        position={siteConfig.banner.position}
-        loading="eager"
-        fetchpriority="high"
-        shimmer={false}
-      />
+      {/* Why: 移除初始 opacity-0 对 JS revealBanner() 的等待，确保 LCP 头图在字节到达瞬间即刻绘制 */}
+      {resolvedBannerAsset ? (
+        <BannerPicture
+          id="banner"
+          alt="博客顶部横幅图"
+          class="object-cover transition-[scale,translate] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          localAsset={resolvedBannerAsset}
+          position={siteConfig.banner.position}
+          loading="eager"
+          decoding="sync"
+          fetchpriority={resolvedBannerPriority}
+        />
+      ) : (
+        <ImageWrapper
+          id="banner"
+          alt="博客顶部横幅图"
+          class="object-cover transition-[scale,translate] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          src={siteConfig.banner.src}
+          widths={BANNER_WIDTHS}
+          sizes="100vw"
+          position={siteConfig.banner.position}
+          loading="eager"
+          decoding="sync"
+          fetchpriority={resolvedBannerPriority}
+          shimmer={false}
+        />
+      )}
     </div>
   )}
 

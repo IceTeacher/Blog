@@ -115,9 +115,11 @@ test.describe("斜向非线性扫光动画与全站中文提示自证回归", ()
     holdImages = false;
     let injectedError = false;
     const queued = heldRoutes.splice(0);
+    const secondProseBase = secondProseSrc?.split("?")[0] ?? "";
+    const firstProseBase = firstProseSrc?.split("?")[0] ?? "";
     for (const item of queued) {
       const isSecondProseTarget = Boolean(
-        secondProseSrc && item.url === secondProseSrc && secondProseSrc !== firstProseSrc,
+        secondProseBase && (item.url.split("?")[0] ?? "") === secondProseBase && secondProseBase !== firstProseBase,
       );
       if (isSecondProseTarget && !injectedError) {
         injectedError = true;
