@@ -3,57 +3,41 @@ import { profileConfig, siteConfig } from "@config/site";
 import { url } from "@utils/url-utils";
 
 const currentYear = new Date().getFullYear();
+
+// Why: Footer 链接需紧邻 `/`、`&` 与前导文本排布，显式使用无负外边距的内联按钮原语替代全局 `.link`（含 `-m-1`），
+// 避免悬停高亮背景框向左覆盖分隔符或与上下行发生 4px 纵向重叠。
+const footerLinkClass =
+  "expand-animation inline-flex items-center rounded-md px-1.5 py-0.5 font-medium text-(--primary) transition";
 ---
 
 <div class="mx-32 my-10 border-t border-dashed border-black/10 transition dark:border-white/15"></div>
-<footer class="mb-12 flex flex-col items-center justify-center rounded-2xl border-dashed border-[oklch(85%_0.01_var(--hue))] px-6 transition dark:border-white/15">
-  <div class="text-50 text-center text-sm transition">
-    &copy; <span id="copyright-year">{currentYear}</span> {profileConfig.name}. All Rights Reserved. /
-    <a
-      class="link font-medium text-(--primary) transition"
-      target="_blank"
-      rel="noopener noreferrer"
-      href={url("rss.xml")}
-    >
+<footer class="mb-12 flex flex-col items-center justify-center gap-1.5 rounded-2xl border-dashed border-[oklch(85%_0.01_var(--hue))] px-6 transition dark:border-white/15">
+  <div class="text-50 flex flex-wrap items-center justify-center gap-x-1 gap-y-1 text-center text-sm leading-6 transition">
+    <span>
+      &copy; <span id="copyright-year">{currentYear}</span> {profileConfig.name}. All Rights Reserved.
+    </span>
+    <span aria-hidden="true">/</span>
+    <a class={footerLinkClass} target="_blank" rel="noopener noreferrer" href={url("rss.xml")}>
       RSS
-    </a>{" "}
-    /
-    <a
-      class="link font-medium text-(--primary) transition"
-      target="_blank"
-      rel="noopener noreferrer"
-      href={url("sitemap-index.xml")}
-    >
+    </a>
+    <span aria-hidden="true">/</span>
+    <a class={footerLinkClass} target="_blank" rel="noopener noreferrer" href={url("sitemap-index.xml")}>
       Sitemap
     </a>
-    <br />
-    Powered by
-    <a
-      class="link font-medium text-(--primary) transition"
-      target="_blank"
-      rel="noopener noreferrer"
-      href="https://astro.build"
-    >
+  </div>
+  <div class="text-50 flex flex-wrap items-center justify-center gap-x-1 gap-y-1 text-center text-sm leading-6 transition">
+    <span>Powered by</span>
+    <a class={footerLinkClass} target="_blank" rel="noopener noreferrer" href="https://astro.build">
       Astro
-    </a>{" "}
-    &amp;
-    <a
-      class="link font-medium text-(--primary) transition"
-      target="_blank"
-      rel="noopener noreferrer"
-      href="https://github.com/saicaca/fuwari"
-    >
+    </a>
+    <span aria-hidden="true">&amp;</span>
+    <a class={footerLinkClass} target="_blank" rel="noopener noreferrer" href="https://github.com/saicaca/fuwari">
       Fuwari
     </a>
   </div>
   {siteConfig.icp && (
-    <div class="text-50 w-full text-center text-sm transition">
-      <a
-        class="link font-medium text-(--primary) transition"
-        target="_blank"
-        rel="noopener noreferrer"
-        href={siteConfig.icp.url}
-      >
+    <div class="text-50 flex w-full items-center justify-center text-center text-sm leading-6 transition">
+      <a class={footerLinkClass} target="_blank" rel="noopener noreferrer" href={siteConfig.icp.url}>
         {siteConfig.icp.text}
       </a>
     </div>
