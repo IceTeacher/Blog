@@ -44,21 +44,21 @@
 
 ## 4. 模块边界与目录职责
 
-| 目录                                     | 职责边界                                                                                               | 禁止事项                                       |
-| :--------------------------------------- | :----------------------------------------------------------------------------------------------------- | :--------------------------------------------- |
-| `src/config/`                            | 站点参数（`site.ts`）、导航预设（`nav.ts`）、友链与互换信息（`friends.ts`）及配置类型（`types.ts`）    | 禁止写 DOM 操作或运行时副作用                  |
-| `src/constants/`                         | 全局布局尺寸与主题模式常量（`layout.ts`）                                                              | 禁止混入依赖业务配置的动态逻辑                 |
-| `src/content/` & `src/content.config.ts` | Markdown 博文与 `spec` 集合 Schema 定义                                                                | 禁止混入页面或 UI 组件                         |
-| `src/assets/`                            | 构建期静态媒体与清单资产（`images/`、`fonts/`、`image-dimensions.json`）                               | 禁止存放无需构建管线处理的公开静态文件         |
-| `src/styles/`                            | CSS 分层（`tokens`/`base`/`components`/`prose`/`admonitions`/`poem-card`/`github-card`/`transitions`） | 禁止写 Twikoo 私有覆盖样式（归属评论模块）     |
-| `src/layouts/`                           | `BaseLayout.astro`、`MainGridLayout.astro` 页面骨架                                                    | 禁止堆积业务脚本与第三方库初始化               |
-| `src/components/`                        | 纯静态 Astro UI 组件（按 `layout/post/archive/sidebar/friends/ui` 分域）                               | 禁止直接操作全局 `window` 状态                 |
-| `src/islands/`                           | 原生 Web Components 客户端群岛与路由过渡协调器                                                         | 必须遵循按需加载与 `disconnectedCallback` 清理 |
-| `src/modules/analytics/`                 | 完全解耦的双站点统计子系统（配置校验 + Clarity 空闲调度 + Umami Partytown Worker + Web Vitals 桥接）   | 禁止侵入 `BaseLayout.astro` 写内联统计代码     |
-| `src/modules/comments/`                  | 完全解耦的评论子系统（契约 + `twikoo/` 适配器 + 隔离样式 + 环境变量解析）                              | 禁止反向依赖 `astro:content` 或文章实体类型    |
-| `src/plugins/`                           | Remark / Rehype / Expressive Code / 字体子集化 / 兼容原地换页的 Partytown Astro 集成插件               | 必须是确定性构建，禁止依赖执行顺序巧合         |
-| `src/utils/`                             | 纯函数工具层（文章聚合、Markdown 检测、URL、日期、主题存储、DOM）                                      | 禁止耦合具体页面组件                           |
-| `scripts/`                               | Node 原生可执行的 TypeScript 门禁与研发辅助脚本                                                        | 禁止使用不可擦除的私有 TS 运行时语法           |
+| 目录                                     | 职责边界                                                                                                               | 禁止事项                                       |
+| :--------------------------------------- | :--------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------- |
+| `src/config/`                            | 站点参数（`site.ts`）、导航预设（`nav.ts`）、友链与互换信息（`friends.ts`）及配置类型（`types.ts`）                    | 禁止写 DOM 操作或运行时副作用                  |
+| `src/constants/`                         | 全局布局尺寸与主题模式常量（`layout.ts`）                                                                              | 禁止混入依赖业务配置的动态逻辑                 |
+| `src/content/` & `src/content.config.ts` | Markdown 博文与 `spec` 集合 Schema 定义                                                                                | 禁止混入页面或 UI 组件                         |
+| `src/assets/`                            | 构建期静态媒体与清单资产（`images/`、`fonts/`、`image-dimensions.json`）                                               | 禁止存放无需构建管线处理的公开静态文件         |
+| `src/styles/`                            | CSS 分层（`tokens`/`base`/`components`/`prose`/`admonitions`/`poem-card`/`github-card`/`transitions`）                 | 禁止写 Twikoo 私有覆盖样式（归属评论模块）     |
+| `src/layouts/`                           | `BaseLayout.astro`、`MainGridLayout.astro` 页面骨架                                                                    | 禁止堆积业务脚本与第三方库初始化               |
+| `src/components/`                        | 纯静态 Astro UI 组件（按 `layout/post/archive/sidebar/friends/ui` 分域）                                               | 禁止直接操作全局 `window` 状态                 |
+| `src/islands/`                           | 原生 Web Components 客户端群岛与路由过渡协调器                                                                         | 必须遵循按需加载与 `disconnectedCallback` 清理 |
+| `src/modules/analytics/`                 | 完全解耦的双站点统计子系统（配置校验 + `runtime/` 共享空闲调度与跨切页持久化 + `providers/` Clarity/Umami/Web Vitals） | 禁止侵入 `BaseLayout.astro` 写内联统计代码     |
+| `src/modules/comments/`                  | 完全解耦的评论子系统（通用契约 + `twikoo/` 模板/配置/`runtime/`/`styles/` 适配器）                                     | 禁止反向依赖 `astro:content` 或文章实体类型    |
+| `src/plugins/`                           | Remark / Rehype / Expressive Code / 诗词字体子集化 Astro & Vite 插件                                                   | 必须是确定性构建，禁止依赖执行顺序巧合         |
+| `src/utils/`                             | 纯函数工具层（文章聚合、Markdown 检测、URL、日期、主题存储、DOM）                                                      | 禁止耦合具体页面组件                           |
+| `scripts/`                               | Node 原生可执行的 TypeScript 门禁与研发辅助脚本                                                                        | 禁止使用不可擦除的私有 TS 运行时语法           |
 
 ## 5. 测试与验收门禁流程
 
@@ -83,17 +83,19 @@
    pnpm run test:browser
    ```
    在真实 Chromium 中验证 Web Components（`<theme-toggle>`、`<hue-picker>`、`<site-search>`、`<archive-filter>`、`<widget-collapse>`、`<table-of-contents>`、`<twikoo-comments>`）的 DOM 行为、ARIA 状态、主题切换、Clarity 空闲调度与 Pagefind Worker RPC 及事件清理。
-4. **生产构建与全文索引**：
+4. **E2E 等价构建与端到端测试（本地与 CI 100% 同构）**：
    ```bash
-   pnpm run build           # astro build && pagefind --site dist
+   pnpm run build:e2e       # 以确定性 E2E 虚构统计变量构建 dist/ + Pagefind 并自检产物
+   pnpm run test:e2e        # 先校验 dist/ 与 E2E 环境一致，再在全局零公网泄漏 Fixture 下运行 Playwright
    ```
-5. **端到端测试（Playwright）**：
+   在桌面端（`1440×900`）与移动端（`390×844`）双视口下验证首页分页、明暗主题与色相持久化、归档按分类/标签筛选、文章页 TOC 滚动高亮与代码复制、站内搜索、友链展示、评论区视口懒加载、双站点统计跨切页存活及 ClientRouter 过渡。
+5. **推送前一键 CI 拟真总闸**（由 `.husky/pre-push` 自动执行）：
    ```bash
-   pnpm run test:e2e
+   pnpm run verify:ci       # check:all + build:e2e + test:e2e + verify:edgeone + git diff --check
    ```
-   在桌面端（`1440×900`）与移动端（`390×844`）双视口下验证首页分页、明暗主题与色相持久化、归档按分类/标签筛选、文章页 TOC 滚动高亮与代码复制、站内搜索、友链展示、评论区视口懒加载及 ClientRouter 跨页过渡。
-6. **测试与配置/内容解耦规范**（由 `pnpm run check:test-hygiene` 强制拦截）：
+6. **测试与配置/内容解耦及零公网泄漏规范**（由 `pnpm run check:test-hygiene` 强制拦截）：
    - 严禁在单元测试或 E2E 测试中硬编码易变业务配置与内容快照（如友链总数、已发布文章数、分页条数、站点标题/统计 ID 字面量、特定老文章在首页的倒序下标或单篇配图数）。
+   - 所有 `tests/e2e/*.spec.ts` 必须从 `tests/helpers/e2e-fixture.ts` 导入 `test`/`expect`，禁止直接从 `@playwright/test` 导入绕过全局外网拦截与零公网泄漏断言。
    - 配置测试须检验结构 Schema、合法性与唯一性契约；页面与配置/内容的一致性校验统一通过 `tests/helpers/site-data.ts` 与 `tests/helpers/e2e-navigation.ts` 同源派生或按语义特征动态定位。
    - 用户视角页面到达路径与视觉验收地图见 [docs/FEATURE_MAP.md](docs/FEATURE_MAP.md)。
 
@@ -101,10 +103,13 @@
 
 - `pnpm dev`：启动本地开发服务
 - `pnpm build`：生产构建（Astro SSG + 诗词字体子集化 + Pagefind 搜索索引）
+- `pnpm run build:e2e`：以与 CI 同构的确定性 E2E 统计变量构建 `dist/` 并自检产物
 - `pnpm preview`：本地预览生产构建产物
+- `pnpm run verify:edgeone`：校验 `dist/` 核心产物与 `edgeone.json` 缓存头契约（兼容本地 `.env.local`）
 - `pnpm run package:edgeone`：隔离环境变量将 `dist/` 打包为 `.edgeone/` 并校验 `routes.json` 与缓存头契约
 - `pnpm run check:deploy -- --url https://www.rainafter.cn/`：执行线上部署冒烟验收
-- `pnpm run check:all`：一键执行 `lint` + `format:check` + `typecheck` + `check:lines` + `check:tailwind` + `test:unit` + `test:browser`
+- `pnpm run check:all`：一键执行 `lint` + `format:check` + `typecheck` + `check:lines` + `check:tailwind` + `check:test-hygiene` + `test:unit` + `test:browser`
+- `pnpm run verify:ci`：推送前本地一键拟真 CI 全量门禁（含 `check:all`、`build:e2e`、`test:e2e`、`verify:edgeone`、`git diff --check`）
 - `pnpm run verify:commits`：使用 `commitlint` 校验提交信息格式
 - `pnpm run new-post <filename>`：创建带标准 Frontmatter 的新文章草稿
 - `pnpm run sync:image-dims`：增量探测并同步外链图片原始像素尺寸清单

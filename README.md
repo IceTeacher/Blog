@@ -14,7 +14,7 @@
   - `::github{repo="owner/repo"}` 仓库信息卡片（进入视口按需拉取并缓存）；
   - Expressive Code 代码高亮、折叠区块、行号与一键复制；
   - 离线外链图片尺寸清单（`src/assets/image-dimensions.json`），构建期零远程请求锁定真实宽高比，彻底消除首屏布局偏移（CLS）。
-- **解耦的评论与统计子系统**：Twikoo 评论独立封装于 `src/modules/comments/twikoo/`（支持 `PUBLIC_TWIKOO_VERSION` 无提交升级）；Microsoft Clarity 与 Umami 双统计独立封装于 `src/modules/analytics/`，其中 Umami 经由定制 Partytown 集成卸载至 Web Worker 并配主线程被动 Web Vitals 桥接器，Clarity 采用 Post-Load 空闲调度避让首屏与视图过渡。
+- **解耦的评论与统计子系统**：Twikoo 评论独立封装于 `src/modules/comments/twikoo/`（支持 `PUBLIC_TWIKOO_VERSION` 无提交升级，样式按需加载）；Microsoft Clarity 与 Umami 双统计独立封装于 `src/modules/analytics/`，通过共享 `runtime/script-lifecycle.ts` 实现 `window.load` 空闲异步激活、视图过渡避让与 ClientRouter 跨切页持久化，并配主线程被动 Web Vitals 桥接器。
 - **站内搜索纯 Worker 直连**：`<site-search>` 直连 `/pagefind/pagefind-worker.js` JSON RPC 协议，消除主线程 47.2 KB `pagefind.js` 重复下载与解析开销。
 
 ## 技术栈
@@ -39,6 +39,9 @@
 ├── scripts/                     # 原生 TypeScript 工程与门禁脚本
 │   ├── check-line-count.ts      # 单文件 ≤ 500 行门禁校验
 │   ├── check-tailwind-canonical.ts # Tailwind CSS v4 规范类名门禁与自动修复
+│   ├── check-test-hygiene.ts    # 测试与易变配置解耦及 E2E Fixture 隔离门禁
+│   ├── e2e-env.ts               # 本地与 CI 共享的 E2E 确定性统计环境与产物一致性格检
+│   ├── run-e2e.ts               # 同构 E2E 构建与测试入口（build:e2e / test:e2e）
 │   ├── new-post.ts              # 新建文章草稿脚手架
 │   ├── serve-dist.ts            # E2E 静态产物预览服务器
 │   └── sync-image-dimensions.ts # 外链图片原始像素宽高增量同步工具
@@ -52,10 +55,10 @@
 │   ├── islands/                 # 原生 Web Components 客户端交互群岛与路由过渡协调器
 │   ├── layouts/                 # 页面骨架（BaseLayout / MainGridLayout）
 │   ├── modules/
-│   │   ├── analytics/           # 独立解耦的双站点统计子系统（Clarity 空闲调度 + Umami Partytown Worker + Web Vitals）
-│   │   └── comments/            # 独立解耦的评论子系统（契约 + Twikoo 适配器与隔离主题层）
+│   │   ├── analytics/           # 独立解耦的双站点统计子系统（runtime/ 共享生命周期 + providers/ Clarity & Umami）
+│   │   └── comments/            # 独立解耦的评论子系统（通用契约 + twikoo/ 配置/runtime/styles 适配器）
 │   ├── pages/                   # Astro 文件路由与 RSS 订阅源
-│   ├── plugins/                 # Remark / Rehype / Expressive Code / 字体子集化 / Partytown 集成插件
+│   ├── plugins/                 # Remark / Rehype / Expressive Code / 诗词字体子集化插件
 │   ├── styles/                  # 原生 CSS 级联层（tokens / base / components / prose / transitions 等）
 │   └── utils/                   # 纯函数工具层（内容聚合、归档筛选、URL、日期、主题存储、DOM）
 └── tests/                       # 单元测试（unit/）、浏览器组件测试（browser/）与端到端测试（e2e/）
@@ -98,9 +101,9 @@ pnpm run sync:image-dims
 
 本项目通过 [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) 在每次推送到 `main`（或手动触发 `workflow_dispatch`）时自动完成全量门禁校验、静态构建、安全打包与 **腾讯云 EdgeOne Makers** 生产直传：
 
-1. **并行门禁**：`quality`（`oxlint --deny-warnings`、`oxfmt`、`typecheck`、`check:lines`、`check:tailwind`、`test:unit`、`commitlint`）、`browser-test`（Vitest Chromium）与 `e2e`（干净默认构建 + Playwright 全链路测试）并行执行；
+1. **并行门禁**：`quality`（`oxlint --deny-warnings`、`oxfmt`、`typecheck`、`check:lines`、`check:tailwind`、`check:test-hygiene`、`test:unit`、`commitlint`）、`browser-test`（Vitest Chromium）与 `e2e`（`build:e2e` + `test:e2e` 确定性统计环境与零公网泄漏 Playwright 回归）并行执行；
 2. **安全打包与直传**：全部门禁通过后，`deploy-production` 注入生产环境变量执行 `pnpm run build`，经 `pnpm run package:edgeone` 以最小化子进程环境与空 `ENV_STR` 生成 `.edgeone/` 并核对 `routes.json`、缓存头与核心产物，随后调用 `edgeone makers deploy .edgeone -e production`（内置 3 次退避重试）直传上线；
-3. **线上冒烟验收**：发布后自动运行 `node scripts/check-deploy.ts --url "$SITE_URL"` 探测核心页面、SEO 端点、Pagefind 索引、诗词字体、Partytown、指纹资源及 404 路由。
+3. **线上冒烟验收**：发布后自动运行 `node scripts/check-deploy.ts --url "$SITE_URL" --require-analytics` 探测核心页面、SEO 端点、Pagefind 索引、诗词字体、统计配置挂载、指纹资源及 404 路由。
 
 ### 首次配置（EdgeOne + GitHub）
 
@@ -130,10 +133,14 @@ pnpm run format:check    # oxfmt 格式一致性检查
 pnpm run typecheck       # astro sync + TypeScript 7 原生类型检查（覆盖 .ts 与 .astro）
 pnpm run check:lines     # 校验所有源码文件均 ≤ 500 行
 pnpm run check:tailwind  # 校验全仓 Tailwind CSS v4 类名均为官方规范写法
+pnpm run check:test-hygiene # 校验测试无易变配置硬编码且 E2E 统一使用零公网隔离 Fixture
 pnpm run test:unit       # 运行 Vitest Node 单元测试
 pnpm run test:browser    # 运行 Vitest Browser Mode（Chromium）组件交互测试
-pnpm run test:e2e        # 运行 Playwright 全链路端到端测试
+pnpm run build:e2e       # 以与 CI 同构的确定性统计变量构建 E2E 静态站点并自检产物
+pnpm run test:e2e        # 运行 Playwright 全链路端到端测试（自动校验 dist 一致性与零公网泄漏）
+pnpm run verify:edgeone  # 本地校验 dist 核心产物与 edgeone.json 缓存头契约
 pnpm run check:all       # 一键执行全部静态门禁与单元/浏览器测试
+pnpm run verify:ci       # 推送前一键执行与 GitHub Actions 同构的全量本地预检（pre-push 默认触发）
 ```
 
 ## 许可协议

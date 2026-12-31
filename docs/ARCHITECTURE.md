@@ -111,37 +111,43 @@ flowchart TD
 
 ```text
 src/modules/comments/
-├── types.ts                 # 通用评论契约：CommentMountProps { path: string; class?: string }
+├── types.ts                 # 供应商无关通用评论契约：CommentMountProps { path: string; class?: string }
 ├── CommentSection.astro     # 统一入口壳组件（不耦合文章集合类型）
 └── twikoo/
-    ├── config.ts            # 版本号与脚本地址解析器（支持 PUBLIC_TWIKOO_VERSION / PUBLIC_TWIKOO_SCRIPT_URL）
-    ├── loader.ts            # 单例脚本加载器（幂等防重复注入、错误重试与超时保护）
-    ├── twikoo-element.ts    # <twikoo-comments> 视口懒加载 Web Component（含卸载清理）
-    ├── TwikooWidget.astro   # 挂载容器 + 按需引入 theme.css / comments.css / panels.css
-    ├── theme.css            # 令牌定义、输入表单、按钮阶梯、排序与分页适配层
-    ├── comments.css         # 评论卡片、圆形头像、管理员操作栏、无边框标签与楼中楼样式层
-    └── panels.css           # OwO 表情面板、评论代码块与管理面板深色覆层样式层
+    ├── TwikooWidget.astro   # 挂载容器 + 按需引入 ./styles/index.css?url 与 ./runtime/element
+    ├── config.ts            # TwikooProviderConfig + PUBLIC_TWIKOO_VERSION / PUBLIC_TWIKOO_SCRIPT_URL 解析校验
+    ├── runtime/
+    │   ├── loader.ts        # 单例脚本加载器（幂等防重复注入、错误重试、ClientRouter 切页样式自愈）
+    │   └── element.ts       # <twikoo-comments> 视口懒加载 Web Component（含卸载清理）
+    └── styles/
+        ├── index.css        # 按需加载聚合入口（0 首屏渲染阻塞）
+        ├── theme.css        # 令牌定义、输入表单、按钮阶梯、排序与分页适配层
+        ├── comments.css     # 评论卡片、圆形头像、管理员操作栏、无边框标签与楼中楼样式层
+        └── panels.css       # OwO 表情面板、评论代码块与管理面板深色覆层样式层
 ```
 
 ### EdgeOne Pages 无提交升级机制
 
-`src/modules/comments/twikoo/config.ts` 在构建期读取 `PUBLIC_TWIKOO_VERSION`（未设置时回退内置稳定版本 `2.0.20`）及可选镜像变量 `PUBLIC_TWIKOO_SCRIPT_URL`，并执行严格的字符白名单校验。线上升级 Twikoo 前端时，只需在 EdgeOne Pages 控制台更新环境变量并点击「重新部署」，即可在不产生任何代码提交的前提下完成升级。
+`src/modules/comments/twikoo/config.ts` 在构建期读取 `PUBLIC_TWIKOO_VERSION`（未设置时回退内置稳定版本 `2.0.20`）及可选镜像变量 `PUBLIC_TWIKOO_SCRIPT_URL`，并执行严格的字符白名单校验。线上升级 Twikoo 前端时，只需在 GitHub `production` Variables 更新环境变量并手动触发一次 `CI & Deploy`，即可在不产生任何代码提交的前提下完成升级。
 
 ### 6.2 双站点统计子系统与轻量化空闲调度
 
 ```text
 src/modules/analytics/
-├── types.ts                 # 统计配置、加载策略与序列化载荷契约
-├── config.ts                # PUBLIC_* 环境变量白名单校验与可选默认值回退
-├── AnalyticsHead.astro      # BaseLayout <head> 唯一挂载入口（配置载体带 transition-persist）
-├── umami-loader.ts          # Umami Post-Load 空闲异步加载器（含早期 track/identify 命令队列回放）
-├── clarity-loader.ts        # Clarity Post-Load 空闲分片调度器（避让 vt-cover-active）
-├── web-vitals-bridge.ts     # 主线程被动 PerformanceObserver 采集（切页前精准结算旧页指标）
-└── client.ts                # 客户端协调入口（本地回环零请求门控）
+├── types.ts                     # 统计配置、加载策略与序列化载荷契约
+├── config.ts                    # PUBLIC_* 环境变量白名单校验、可选默认值回退与本地回环主机门控
+├── AnalyticsHead.astro          # BaseLayout <head> 唯一挂载入口（配置载体带 transition-persist）
+├── runtime/
+│   ├── client.ts                # 客户端协调入口（读取配置载荷、本地回环门控、启动各供应商）
+│   └── script-lifecycle.ts      # 共享原语：Post-Load/空闲/VT 避让调度 + 防重执行注入 + ClientRouter 跨切页持久化守护
+└── providers/
+    ├── clarity.ts               # Clarity 命令队列 + Post-Load LCP 缓冲空闲分片激活
+    ├── umami.ts                 # Umami 早期 track/identify 命令队列回放 + 空闲异步注入（切页保底唤醒）
+    └── umami-web-vitals.ts      # 主线程被动 PerformanceObserver 采集（astro:before-swap 精准结算旧页指标）
 ```
 
-- **轻量化 Umami 空闲注入 + 主线程 Web Vitals 补齐**：实测无 COEP 环境下 Partytown 会为仅 2.85 KB 的 Umami 额外引入 50.5 KB SW + 49.2 KB 沙箱 iframe + 21 次同步 `POST /~partytown/proxytown`；改为 `window.load` 后空闲期异步加载官方脚本（首屏 0 ms 阻塞、0 代理请求），同时在 `astro:before-swap` 标题改写前由 `web-vitals-bridge.ts` 精确结算旧页 `{ url, title, referrer }` 及完整 `ttfb / fcp / lcp / cls / inp`；
-- **Clarity 空闲分片激活**：在 `window.load` 后留出 2500ms LCP 稳定缓冲（首次用户交互立即唤醒），再经 `requestIdleCallback` 且避开视图过渡帧激活。
+- **轻量化 Umami 空闲注入 + 跨切页持久存活**：在 `window.load` 后空闲期经共享 `script-lifecycle.ts` 异步注入官方脚本（首屏 0 ms 阻塞、零代理请求），通过单一 `astro:before-swap` 守护处理器向 `newDocument.head` 同步持久化占位 `<meta>` 并标记 `data-astro-exec=""`，确保同壳层与跨壳层（`/404/`）切页时脚本恒为 1 份且零重复执行；同时由 `providers/umami-web-vitals.ts` 在标题改写前精确结算旧页 `{ url, title, referrer }` 及完整 `ttfb / fcp / lcp / cls / inp`；
+- **Clarity 空闲分片激活**：在 `window.load` 后留出 2500ms LCP 稳定缓冲（首次用户交互立即唤醒），经共享 `script-lifecycle.ts` 避让视图过渡帧激活，并享受同等跨切页持久化与防重执行保护。
 
 ---
 
