@@ -1,142 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { abortExternalRequests } from "../helpers/e2e-navigation";
+import { REALISTIC_TWIKOO_20_SCRIPT } from "../helpers/twikoo-mock";
 
 const CODE_POST_PATH = encodeURI("/posts/为你的fuwari博客添加自定义渲染节点/");
-
-/**
- * 模拟 twikoo@2.0.20 真实内置样式冲突规则的测试桩：
- * 包含 `.tk-row.actions { margin-left: 3.5rem }`、6 类选择器按钮悬停 `#409eff`、
- * `.tk-actions` 管理员操作栏、`.tk-sort-item` 与 `.tk-tag-red` 等真实规则。
- */
-const REALISTIC_TWIKOO_20_SCRIPT = `
-(() => {
-  const style = document.createElement("style");
-  style.setAttribute("data-twikoo", "");
-  style.textContent = [
-    ".twikoo .tk-row { flex-direction: row; flex: 1; justify-content: space-between; display: flex; }",
-    ".twikoo .tk-col { flex-direction: column; flex: 1; display: flex; }",
-    ".twikoo .tk-meta-input { display: flex; margin-bottom: .5rem; }",
-    ".twikoo .tk-input textarea { min-height: 66px; width: 100%; }",
-    ".twikoo .tk-row.actions { justify-content: flex-end; align-items: center; margin-top: 1rem; margin-bottom: 1rem; margin-left: 3.5rem; position: relative; }",
-    ".twikoo .tk-row-actions-start { flex: 1; align-items: center; display: flex; }",
-    ".twikoo .tk-button { color: currentColor; cursor: pointer; white-space: nowrap; background-color: #90939910; border: 1px solid #9093994f; border-radius: 4px; padding: 9px 15px; font-size: .75rem; line-height: 1; display: inline-block; }",
-    ".twikoo .tk-button:not(.tk-button--primary):not(.tk-button--text):not(.is-disabled):active,.twikoo .tk-button:not(.tk-button--primary):not(.tk-button--text):not(.is-disabled):focus,.twikoo .tk-button:not(.tk-button--primary):not(.tk-button--text):not(.is-disabled):hover { color: #409eff; background-color: #409eff10; border-color: #409eff80; }",
-    ".twikoo .tk-button--primary { color: #fff; background: #409eff; border-color: #409eff; }",
-    ".twikoo .tk-button--primary.is-disabled,.twikoo .tk-button--primary.is-disabled:hover { color: #ffffffa1; background-color: #409eff80; border-color: #0000; }",
-    ".twikoo .tk-button--text { color: #409eff; background: 0 0; border-color: #0000; }",
-    ".twikoo .tk-button--text:not(.is-disabled):hover,.twikoo .tk-button--text:not(.is-disabled):focus { color: #66b1ff; background: 0 0; }",
-    ".twikoo .tk-input__inner { box-sizing: border-box; border: 1px solid #9093994f; border-radius: 4px; height: 32px; }",
-    ".twikoo .tk-input__inner:focus { border-color: #409eff; }",
-    ".twikoo .tk-input-group__prepend { box-sizing: border-box; display: inline-flex; align-items: center; height: 32px; border: 1px solid #9093994f; }",
-    ".twikoo .tk-button + .tk-button { margin-left: .5rem; }",
-    ".twikoo .tk-comment { display: flex; flex-direction: row; margin-top: 1rem; }",
-    ".twikoo .tk-main { flex: 1; width: 0; }",
-    ".twikoo .tk-meta { flex-wrap: wrap; align-items: baseline; gap: .25em; display: flex; }",
-    ".twikoo .tk-actions { margin-left: 1em; display: none; }",
-    ".twikoo .tk-comment:hover .tk-actions { display: inline; }",
-    ".twikoo .tk-actions button { appearance: none; color: #409eff; cursor: pointer; background: 0 0; border: none; margin: 0; padding: 0; display: inline; }",
-    ".twikoo .tk-actions button + button { margin-left: .25em; }",
-    ".twikoo .tk-tag { background-color: #f2f6fc; padding: 0 .5em; font-size: .75em; display: inline-block; }",
-    ".twikoo .tk-tag-green { color: #67c23a; background-color: #67c23a21; border: 1px solid #67c23a80; border-radius: 2px; }",
-    ".twikoo .tk-tag-red { color: #f56c6c; background-color: #f56c6c21; border: 1px solid #f56c6c80; border-radius: 2px; }",
-    ".twikoo .tk-tag-yellow { color: #e6a23c; background-color: #e6a23c21; border: 1px solid #e6a23c80; border-radius: 2px; }",
-    ".twikoo .tk-sort-item { cursor: pointer; color: #409eff99; background: 0 0; border: 0; padding: 0; font-size: .75rem; }",
-    ".twikoo .tk-sort-item.__active,.twikoo .tk-sort-item:focus { color: #409eff; }",
-    ".twikoo .tk-content pre { max-width: 100%; overflow-x: auto; }",
-    ".twikoo div.code-toolbar { position: relative; }",
-    ".twikoo div.code-toolbar > .toolbar { position: absolute; top: 4px; right: 4px; display: flex; }",
-    ".twikoo div.code-toolbar > .toolbar > .toolbar-item > span { border-radius: .3em; padding: 2px 4px; }",
-    ".twikoo .tk-admin { color: #fff; background-color: #000000d9; }",
-    ".OwO .OwO-body { color: #4a4a4a; background-color: #fff; border: 1px solid #9093994f; }",
-    ".night .OwO .OwO-body { color: #fff; background-color: #4a4a4a; }",
-  ].join("\\n");
-  document.head.appendChild(style);
-
-  window.twikoo = {
-    async init({ el, path }) {
-      const mount = typeof el === "string" ? document.querySelector(el) : el;
-      if (!mount) return;
-      mount.innerHTML = \`
-        <div class="twikoo" data-mock-path="\${path}">
-          <div class="tk-comments">
-            <div class="tk-submit">
-              <div class="tk-row">
-                <div class="tk-avatar" style="width:40px;height:40px;"></div>
-                <div class="tk-col">
-                  <div class="tk-meta-input">
-                    <div class="tk-input"><span class="tk-input-group__prepend">昵称</span><input class="tk-input__inner" placeholder="昵称" /></div>
-                    <div class="tk-input"><span class="tk-input-group__prepend">邮箱</span><input class="tk-input__inner" placeholder="邮箱" /></div>
-                    <div class="tk-input"><span class="tk-input-group__prepend">网址</span><input class="tk-input__inner" placeholder="网址" /></div>
-                  </div>
-                  <div class="tk-input"><textarea placeholder="发表评论"></textarea></div>
-                </div>
-              </div>
-              <div class="tk-row actions">
-                <div class="tk-row-actions-start">
-                  <div class="OwO OwO-open">
-                    <div class="OwO-body"><span>😀</span></div>
-                  </div>
-                </div>
-                <button type="button" class="tk-button tk-preview tk-button--small">预览</button>
-                <button type="button" class="tk-button tk-send tk-button--primary tk-button--small is-disabled" disabled>发送</button>
-              </div>
-            </div>
-            <div class="tk-comments-search">
-              <div class="tk-input"><input class="tk-input__inner" placeholder="搜索评论" /></div>
-              <button type="button" class="tk-button tk-button--primary tk-search-btn">搜索</button>
-              <button type="button" class="tk-button tk-button--text tk-reset-btn">重置</button>
-            </div>
-            <div class="tk-comments-container">
-              <div class="tk-comments-title">
-                <span class="tk-comments-count">5 条评论</span>
-                <div class="tk-comments-sort">
-                  <button type="button" class="tk-sort-item __active">最新</button>
-                  <button type="button" class="tk-sort-item">最早</button>
-                </div>
-                <span class="tk-icon __comments" data-test-tool-icon><svg viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="8"/></svg></span>
-              </div>
-              <div class="tk-comment tk-master">
-                <div class="tk-main">
-                  <div class="tk-row">
-                    <div class="tk-meta">
-                      <strong>IceTeacher</strong>
-                      <span class="tk-tag tk-tag-green">博主</span>
-                      <span class="tk-tag tk-tag-red">置顶</span>
-                      <span class="tk-tag tk-tag-yellow">审中</span>
-                      <small class="tk-time"><time>2025-03-09</time></small>
-                      <small class="tk-actions">
-                        <button type="button">隐藏</button>
-                        <button type="button">取消置顶</button>
-                        <button type="button">删除</button>
-                      </small>
-                    </div>
-                  </div>
-                  <div class="tk-content">
-                    <div class="code-toolbar">
-                      <pre><code>title: '雨后初晴社'</code></pre>
-                      <div class="toolbar"><div class="toolbar-item"><span>YAML</span></div></div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="tk-admin-container">
-              <div class="tk-admin">
-                <div class="tk-panel">
-                  <div class="tk-admin-config">
-                    <div class="tk-input"><input class="tk-input__inner" value="雨后初晴社" /></div>
-                    <div class="tk-input"><textarea class="tk-input__inner">备注内容</textarea></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      \`;
-    },
-  };
-})();
-`;
 
 test.describe("评论区与代码块样式及代码复制自证回归", () => {
   test("Twikoo 2.0 按钮不右溢、无 #409eff 泄漏且管理操作与标签遵循动态色相", async ({ page }) => {
@@ -215,6 +81,14 @@ test.describe("评论区与代码块样式及代码复制自证回归", () => {
       const rg = green.getBoundingClientRect();
       const rr = red.getBoundingClientRect();
       const ry = yellow.getBoundingClientRect();
+      const greenCS = getComputedStyle(green);
+      const redCS = getComputedStyle(red);
+      const yellowCS = getComputedStyle(yellow);
+      const avatars = Array.from(document.querySelectorAll<HTMLElement>(".twikoo .tk-avatar")).map((el) => {
+        const cs = getComputedStyle(el);
+        const rect = el.getBoundingClientRect();
+        return { radius: Number.parseFloat(cs.borderTopLeftRadius), halfW: rect.width / 2, overflow: cs.overflow };
+      });
       return {
         greenH: rg.height,
         redH: rr.height,
@@ -224,8 +98,10 @@ test.describe("评论区与代码块样式及代码复制自证回归", () => {
         yellowW: ry.width,
         greenTop: rg.top,
         redTop: rr.top,
-        greenBorderW: getComputedStyle(green).borderTopWidth,
-        redBorderW: getComputedStyle(red).borderTopWidth,
+        greenBorder: `${greenCS.borderTopWidth} ${greenCS.borderTopStyle}`,
+        redBorder: `${redCS.borderTopWidth} ${redCS.borderTopStyle}`,
+        yellowBorder: `${yellowCS.borderTopWidth} ${yellowCS.borderTopStyle}`,
+        avatars,
         owoBg: getComputedStyle(owoBody).backgroundColor,
         prependH: prepend.getBoundingClientRect().height,
         metaInputH: metaInput.getBoundingClientRect().height,
@@ -237,12 +113,18 @@ test.describe("评论区与代码块样式及代码复制自证回归", () => {
     expect(Math.abs(tagAndOwoMetrics.greenW - tagAndOwoMetrics.redW)).toBeLessThanOrEqual(0.5);
     expect(Math.abs(tagAndOwoMetrics.greenW - tagAndOwoMetrics.yellowW)).toBeLessThanOrEqual(0.5);
     expect(Math.abs(tagAndOwoMetrics.greenTop - tagAndOwoMetrics.redTop)).toBeLessThanOrEqual(1);
-    expect(tagAndOwoMetrics.greenBorderW).toBe("1px");
-    expect(tagAndOwoMetrics.redBorderW).toBe("1px");
+    expect(tagAndOwoMetrics.greenBorder).toBe("0px none");
+    expect(tagAndOwoMetrics.redBorder).toBe("0px none");
+    expect(tagAndOwoMetrics.yellowBorder).toBe("0px none");
+    expect(tagAndOwoMetrics.avatars.length).toBeGreaterThanOrEqual(3);
+    for (const av of tagAndOwoMetrics.avatars) {
+      expect(av.radius).toBeGreaterThanOrEqual(av.halfW);
+      expect(av.overflow).toBe("hidden");
+    }
     expect(tagAndOwoMetrics.owoBg).not.toBe("rgb(255, 255, 255)");
     expect(Math.abs(tagAndOwoMetrics.prependH - tagAndOwoMetrics.metaInputH)).toBeLessThanOrEqual(0.5);
 
-    // 3. 校验管理员操作区（隐藏 / 取消置顶 / 删除）排版、主题色与动态 --hue 联动
+    // 3. 校验管理员操作区（隐藏 / 取消置顶 / 删除）排版、按钮/标签对称居中与动态 --hue 联动
     await page.locator(".twikoo .tk-comment").first().hover();
     const beforeHue = await page.evaluate(() => {
       const actions = document.querySelector<HTMLElement>(".twikoo .tk-actions")!;
@@ -252,6 +134,11 @@ test.describe("评论区与代码块样式及代码复制自证回归", () => {
       const sortActive = document.querySelector<HTMLElement>(".twikoo .tk-sort-item.__active")!;
       const greenTag = document.querySelector<HTMLElement>(".twikoo .tk-tag-green")!;
       const redTag = document.querySelector<HTMLElement>(".twikoo .tk-tag-red")!;
+      const previewBtn = document.querySelector<HTMLElement>(".twikoo .tk-preview")!;
+      const previewLabel = previewBtn.querySelector<HTMLElement>(".tk-button__label")!;
+      const previewRect = previewBtn.getBoundingClientRect();
+      const labelRect = previewLabel.getBoundingClientRect();
+      const actionBtnCS = getComputedStyle(btns[1]);
       return {
         actionsDisplay: getComputedStyle(actions).display,
         gapPx: Math.round(r1.left - r0.right),
@@ -259,6 +146,16 @@ test.describe("评论区与代码块样式及代码复制自证回归", () => {
         sortColor: getComputedStyle(sortActive).color,
         greenColor: getComputedStyle(greenTag).color,
         redColor: getComputedStyle(redTag).color,
+        previewDisplay: getComputedStyle(previewBtn).display,
+        previewDx: Math.abs(labelRect.left + labelRect.width / 2 - (previewRect.left + previewRect.width / 2)),
+        previewDy: Math.abs(labelRect.top + labelRect.height / 2 - (previewRect.top + previewRect.height / 2)),
+        actionPadDiff: Math.abs(
+          Number.parseFloat(actionBtnCS.paddingLeft) - Number.parseFloat(actionBtnCS.paddingRight),
+        ),
+        actionPadTopDiff: Math.abs(
+          Number.parseFloat(actionBtnCS.paddingTop) - Number.parseFloat(actionBtnCS.paddingBottom),
+        ),
+        actionHeightDiffFromTag: Math.abs(r1.height - greenTag.getBoundingClientRect().height),
       };
     });
 
@@ -268,6 +165,12 @@ test.describe("评论区与代码块样式及代码复制自证回归", () => {
     expect(beforeHue.btnColor).not.toBe("rgb(64, 158, 255)");
     expect(beforeHue.sortColor).not.toBe("rgb(64, 158, 255)");
     expect(beforeHue.redColor).not.toBe(beforeHue.greenColor);
+    expect(beforeHue.previewDisplay).toMatch(/flex/);
+    expect(beforeHue.previewDx).toBeLessThanOrEqual(1);
+    expect(beforeHue.previewDy).toBeLessThanOrEqual(1);
+    expect(beforeHue.actionPadDiff).toBeLessThanOrEqual(0.5);
+    expect(beforeHue.actionPadTopDiff).toBeLessThanOrEqual(0.5);
+    expect(beforeHue.actionHeightDiffFromTag).toBeLessThanOrEqual(1);
 
     // 切换 --hue 后，管理员操作按钮与排序高亮色应同步变化
     const afterHue = await page.evaluate(() => {

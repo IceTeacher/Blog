@@ -1,0 +1,176 @@
+/**
+ * Twikoo 评论列表、头像、身份标签与楼中楼样式层（强作用域非层级规则）
+ *
+ * Why:
+ * 1. 按职责从 theme.css 拆分单条评论卡片与展示区规则，使各样式文件均远离 500 行红线；
+ * 2. 复合前缀 `.twikoo-theme-scope .twikoo ...` 保证特异性严格高于 Twikoo 运行时动态注入的
+ *    `<style data-twikoo="">`，彻底覆盖内置 `border-radius: 5px` 与彩色标签 `1px` 边框。
+ */
+
+/* 评论头像统一为正圆形（覆盖提交框、主评论、楼中楼回复及管理面板的图文/默认图标头像） */
+.twikoo-theme-scope .twikoo .tk-avatar,
+.twikoo-theme-scope .twikoo .tk-avatar .tk-avatar-img,
+.twikoo-theme-scope .twikoo .tk-avatar img.tk-avatar-img {
+  border-radius: 9999px;
+}
+
+.twikoo-theme-scope .twikoo .tk-comment {
+  padding: 1rem;
+  border-radius: var(--radius-large);
+  transition: background-color 0.2s ease;
+}
+
+.twikoo-theme-scope .twikoo .tk-action .tk-action-count {
+  color: var(--btn-content);
+}
+
+/* 管理员快捷操作栏（隐藏 / 置顶 / 删除）：胶囊间距 + 主题色跟随 + 删除危险态区分 */
+.twikoo-theme-scope .twikoo .tk-actions {
+  display: none;
+  align-items: center;
+  gap: 0.375rem;
+  margin-left: 0.5rem;
+}
+
+.twikoo-theme-scope .twikoo .tk-comment:hover .tk-actions,
+.twikoo-theme-scope .twikoo .tk-comment:focus-within .tk-actions {
+  display: inline-flex;
+}
+
+.twikoo-theme-scope .twikoo .tk-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 1.25rem;
+  color: var(--tk-accent);
+  font-size: 0.75rem;
+  line-height: 1;
+  text-align: center;
+  padding: 0 0.5rem;
+  border-radius: 0.375rem;
+  background-color: transparent;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.twikoo-theme-scope .twikoo .tk-actions button + button {
+  margin-left: 0;
+}
+
+.twikoo-theme-scope .twikoo .tk-actions button:hover,
+.twikoo-theme-scope .twikoo .tk-actions button:focus-visible {
+  background-color: var(--btn-plain-bg-hover);
+  color: var(--tk-accent);
+  outline: none;
+}
+
+.twikoo-theme-scope .twikoo .tk-actions button:last-child:hover,
+.twikoo-theme-scope .twikoo .tk-actions button:last-child:focus-visible {
+  color: var(--tk-danger);
+  background-color: var(--tk-danger-bg);
+}
+
+/*
+ * 评论元信息行与身份/状态标签：
+ * Why: 使用 align-items: center 与固定整数高度（1.25rem = 20px）+ 整数横向内边距（0.5rem = 8px），
+ * 消除亚像素宽差与中文字形偏上；显式设置 `border: none` 覆写 Twikoo 内置 1px 彩色边框，
+ * 与全站侧边栏标签的无边框柔底视觉语言保持一致。
+ */
+.twikoo-theme-scope .twikoo .tk-meta {
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.twikoo-theme-scope .twikoo .tk-meta .tk-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 1.25rem;
+  padding: 0 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1;
+  text-align: center;
+  border-radius: 0.375rem;
+  border: none;
+  vertical-align: middle;
+}
+
+/*
+ * Why: `text-box-trim` 按规范不继承给 flex 容器生成的匿名文本子项；对于内部无子 `<span>` 的纯文本标签
+ * （`.tk-tag`）与管理按钮（`.tk-actions button`），在支持 `text-box` 的现代浏览器中切换为
+ * `inline-block` + 对称上下内边距（0.3125rem = 5px）并裁切 `cap alphabetic` 行盒，消除 Roboto + 微软雅黑/CJK
+ * 混排造成的视觉偏上 2px（总高保持 20px），旧浏览器则自动回退上述等高 `inline-flex` 居中。
+ */
+@supports (text-box: trim-both cap alphabetic) {
+  .twikoo-theme-scope .twikoo .tk-meta .tk-tag,
+  .twikoo-theme-scope .twikoo .tk-actions button {
+    display: inline-block;
+    height: auto;
+    padding: 0.3125rem 0.5rem;
+    text-box: trim-both cap alphabetic;
+  }
+}
+
+.twikoo-theme-scope .twikoo .tk-meta .tk-tag-green,
+.twikoo-theme-scope .twikoo .tk-meta .tk-tag-blue {
+  background-color: var(--tk-accent-bg);
+  color: var(--tk-accent-fg);
+}
+
+.twikoo-theme-scope .twikoo .tk-meta .tk-tag-red {
+  background-color: var(--tk-danger-bg);
+  color: var(--tk-danger);
+}
+
+.twikoo-theme-scope .twikoo .tk-meta .tk-tag-yellow {
+  background-color: var(--tk-warn-bg);
+  color: var(--tk-warn);
+}
+
+.twikoo-theme-scope .twikoo .tk-error {
+  color: var(--tk-danger);
+  background-color: var(--tk-danger-bg);
+  border: 1px solid var(--tk-danger-border);
+  border-radius: 0.75rem;
+}
+
+.twikoo-theme-scope .twikoo .tk-content a {
+  color: var(--tk-accent);
+  font-weight: 500;
+  text-decoration: underline dashed 1px var(--link-underline);
+  text-underline-offset: 0.25rem;
+}
+
+.twikoo-theme-scope .twikoo .tk-content .tk-ruser {
+  text-decoration: none;
+}
+
+.twikoo-theme-scope .twikoo .tk-replies .tk-comment {
+  background-color: var(--tk-surface-subtle);
+}
+
+.twikoo-theme-scope .twikoo .tk-expand-wrap .tk-expand,
+.twikoo-theme-scope .twikoo .tk-collapse-wrap .tk-expand {
+  margin-top: 0.25rem;
+  border-radius: 0.5rem;
+  transition: background-color 0.15s ease;
+}
+
+.twikoo-theme-scope .twikoo .tk-expand-wrap .tk-expand:hover,
+.twikoo-theme-scope .twikoo .tk-collapse-wrap .tk-expand:hover {
+  background-color: var(--btn-plain-bg-hover);
+}
+
+.twikoo-theme-scope .twikoo .tk-loading-spinner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.twikoo-theme-scope .twikoo .tk-loading-spinner .path {
+  stroke: var(--tk-accent);
+}

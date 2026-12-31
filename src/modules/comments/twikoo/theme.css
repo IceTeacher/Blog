@@ -27,7 +27,6 @@
   --tk-danger-border: oklch(0.58 0.2 25 / 0.3);
   --tk-warn: oklch(0.52 0.14 65);
   --tk-warn-bg: oklch(0.75 0.15 70 / 0.16);
-  --tk-warn-border: oklch(0.62 0.15 68 / 0.35);
 }
 
 :root.dark .twikoo-theme-scope {
@@ -42,7 +41,6 @@
   --tk-danger-border: oklch(0.72 0.16 25 / 0.38);
   --tk-warn: oklch(0.8 0.14 75);
   --tk-warn-bg: oklch(0.75 0.15 70 / 0.18);
-  --tk-warn-border: oklch(0.78 0.14 75 / 0.38);
 }
 
 .twikoo-theme-scope .twikoo .tk-comments {
@@ -106,8 +104,9 @@
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   height: 2.25rem;
-  line-height: 2.25rem;
+  line-height: 1;
   background-color: var(--tk-surface-subtle);
   border-color: var(--tk-border);
   color: var(--tk-fg-muted);
@@ -162,9 +161,26 @@
   padding: 0.75rem 1rem;
 }
 
-/* 通用按钮与搜索栏按钮统一绑定主题令牌，杜绝非提交区按钮泄漏 #409eff / #66b1ff */
+/*
+ * 通用按钮与搜索栏按钮统一绑定主题令牌与对称 Flex 居中：
+ * Why: Twikoo 内置 `.tk-button` 为 `inline-block`，在 Roboto + CJK（如微软雅黑）混排下靠 `line-height`
+ * 对齐会导致中文视觉偏上；统一改用 `inline-flex` 居中并给 `.tk-button__label` 施加 `text-box: trim-both`
+ * 裁切上下半行距，消除按钮文字偏移并杜绝非提交区按钮泄漏 #409eff / #66b1ff。
+ */
 .twikoo-theme-scope .twikoo .tk-button:not(.tk-button--text) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  line-height: 1;
+  text-align: center;
   border-radius: 0.5rem;
+}
+
+.twikoo-theme-scope .twikoo .tk-button .tk-button__label {
+  display: inline-block;
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
 }
 
 .twikoo-theme-scope
@@ -204,11 +220,15 @@
 }
 
 .twikoo-theme-scope .twikoo .tk-row.actions .tk-button:is(.tk-preview, .tk-send, .tk-cancel) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
   border: none;
   border-radius: 0.5rem;
   padding: 0 0.875rem;
   height: 2rem;
-  line-height: 2rem;
+  line-height: 1;
   font-weight: 500;
   transition:
     background-color 0.15s ease,
@@ -350,145 +370,4 @@
 .twikoo-theme-scope .twikoo .tk-pagination-pager.__current {
   background-color: var(--tk-accent);
   color: var(--deep-text);
-}
-
-.twikoo-theme-scope .twikoo .tk-comment {
-  padding: 1rem;
-  border-radius: var(--radius-large);
-  transition: background-color 0.2s ease;
-}
-
-.twikoo-theme-scope .twikoo .tk-action .tk-action-count {
-  color: var(--btn-content);
-}
-
-/* 管理员快捷操作栏（隐藏 / 置顶 / 删除）：胶囊间距 + 主题色跟随 + 删除危险态区分 */
-.twikoo-theme-scope .twikoo .tk-actions {
-  display: none;
-  align-items: center;
-  gap: 0.375rem;
-  margin-left: 0.5rem;
-}
-
-.twikoo-theme-scope .twikoo .tk-comment:hover .tk-actions,
-.twikoo-theme-scope .twikoo .tk-comment:focus-within .tk-actions {
-  display: inline-flex;
-}
-
-.twikoo-theme-scope .twikoo .tk-actions button {
-  color: var(--tk-accent);
-  font-size: 0.75rem;
-  line-height: 1.35;
-  padding: 0.125rem 0.45rem;
-  border-radius: 0.375rem;
-  background-color: transparent;
-  transition:
-    background-color 0.15s ease,
-    color 0.15s ease;
-}
-
-.twikoo-theme-scope .twikoo .tk-actions button + button {
-  margin-left: 0;
-}
-
-.twikoo-theme-scope .twikoo .tk-actions button:hover,
-.twikoo-theme-scope .twikoo .tk-actions button:focus-visible {
-  background-color: var(--btn-plain-bg-hover);
-  color: var(--tk-accent);
-  outline: none;
-}
-
-.twikoo-theme-scope .twikoo .tk-actions button:last-child:hover,
-.twikoo-theme-scope .twikoo .tk-actions button:last-child:focus-visible {
-  color: var(--tk-danger);
-  background-color: var(--tk-danger-bg);
-}
-
-/*
- * 评论元信息行与身份/状态标签：
- * Why: 使用 align-items: center 与固定整数高度（1.25rem = 20px）+ 整数横向内边距（0.5rem = 8px），
- * 消除 `0.45rem` / `line-height: 1.4` 引起的亚像素宽差与中文字形偏上；
- * 全部变体在亮/暗模式下统一采用「柔底 + 1px 同色语义细描边」，杜绝高亮度实心块带来的视觉膨胀差异。
- */
-.twikoo-theme-scope .twikoo .tk-meta {
-  align-items: center;
-  gap: 0.375rem;
-}
-
-.twikoo-theme-scope .twikoo .tk-meta .tk-tag {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  height: 1.25rem;
-  padding: 0 0.5rem;
-  font-size: 0.75rem;
-  font-weight: 500;
-  line-height: 1;
-  border-radius: 0.375rem;
-  border: 1px solid transparent;
-  vertical-align: middle;
-}
-
-.twikoo-theme-scope .twikoo .tk-meta .tk-tag-green,
-.twikoo-theme-scope .twikoo .tk-meta .tk-tag-blue {
-  background-color: var(--tk-accent-bg);
-  color: var(--tk-accent-fg);
-  border-color: var(--tk-accent-border);
-}
-
-.twikoo-theme-scope .twikoo .tk-meta .tk-tag-red {
-  background-color: var(--tk-danger-bg);
-  color: var(--tk-danger);
-  border-color: var(--tk-danger-border);
-}
-
-.twikoo-theme-scope .twikoo .tk-meta .tk-tag-yellow {
-  background-color: var(--tk-warn-bg);
-  color: var(--tk-warn);
-  border-color: var(--tk-warn-border);
-}
-
-.twikoo-theme-scope .twikoo .tk-error {
-  color: var(--tk-danger);
-  background-color: var(--tk-danger-bg);
-  border: 1px solid var(--tk-danger-border);
-  border-radius: 0.75rem;
-}
-
-.twikoo-theme-scope .twikoo .tk-content a {
-  color: var(--tk-accent);
-  font-weight: 500;
-  text-decoration: underline dashed 1px var(--link-underline);
-  text-underline-offset: 0.25rem;
-}
-
-.twikoo-theme-scope .twikoo .tk-content .tk-ruser {
-  text-decoration: none;
-}
-
-.twikoo-theme-scope .twikoo .tk-replies .tk-comment {
-  background-color: var(--tk-surface-subtle);
-}
-
-.twikoo-theme-scope .twikoo .tk-expand-wrap .tk-expand,
-.twikoo-theme-scope .twikoo .tk-collapse-wrap .tk-expand {
-  margin-top: 0.25rem;
-  border-radius: 0.5rem;
-  transition: background-color 0.15s ease;
-}
-
-.twikoo-theme-scope .twikoo .tk-expand-wrap .tk-expand:hover,
-.twikoo-theme-scope .twikoo .tk-collapse-wrap .tk-expand:hover {
-  background-color: var(--btn-plain-bg-hover);
-}
-
-.twikoo-theme-scope .twikoo .tk-loading-spinner {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.twikoo-theme-scope .twikoo .tk-loading-spinner .path {
-  stroke: var(--tk-accent);
 }
