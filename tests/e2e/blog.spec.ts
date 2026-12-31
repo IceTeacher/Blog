@@ -214,6 +214,144 @@ test.describe("博客全链路 E2E 回归测试", () => {
     expect(hovered.bg).not.toBe(okState!.articleBg);
   });
 
+  test("关于页与正文 section 外边距无叠加断层且保留 content-visibility: auto", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop-chromium", "桌面端以 16px 基准字号校验正文与关于页章节像素间距");
+    await abortExternalRequests(page);
+
+    await page.goto("/about/", { waitUntil: "load" });
+    const aboutMetrics = await page.evaluate(() => {
+      const root = document.querySelector<HTMLElement>(".custom-md")!;
+      const sections = Array.from(root.querySelectorAll<HTMLElement>("section"));
+      const directH1ToH2Gaps: number[] = [];
+      const siblingSectionGaps: number[] = [];
+
+      for (const h1 of Array.from(root.querySelectorAll<HTMLElement>("h1:has(+ section > h2)"))) {
+        const h2 = h1.nextElementSibling?.querySelector<HTMLElement>(":scope > h2");
+        if (!h2) continue;
+        h1.scrollIntoView({ behavior: "instant", block: "center" });
+        directH1ToH2Gaps.push(Math.round(h2.getBoundingClientRect().top - h1.getBoundingClientRect().bottom));
+      }
+
+      for (const sec of sections) {
+        const nextSec = sec.nextElementSibling;
+        if (!nextSec || nextSec.tagName !== "SECTION") continue;
+        const lastBlock = sec.lastElementChild as HTMLElement | null;
+        const nextHeading = nextSec.querySelector<HTMLElement>(":scope > h2");
+        if (!lastBlock || !nextHeading) continue;
+        nextHeading.scrollIntoView({ behavior: "instant", block: "center" });
+        siblingSectionGaps.push(
+          Math.round(nextHeading.getBoundingClientRect().top - lastBlock.getBoundingClientRect().bottom),
+        );
+      }
+
+      return {
+        allAutoCV: sections.length > 0 && sections.every((s) => getComputedStyle(s).contentVisibility === "auto"),
+        directH1ToH2Gaps,
+        siblingSectionGaps,
+      };
+    });
+
+    expect(aboutMetrics.allAutoCV).toBe(true);
+    expect(aboutMetrics.siblingSectionGaps.length).toBeGreaterThan(0);
+    for (const gap of aboutMetrics.directH1ToH2Gaps) {
+      expect(gap).toBeGreaterThanOrEqual(20);
+      expect(gap).toBeLessThanOrEqual(32);
+    }
+    for (const gap of aboutMetrics.siblingSectionGaps) {
+      expect(gap).toBeGreaterThanOrEqual(30);
+      expect(gap).toBeLessThanOrEqual(40);
+    }
+
+    // 校验普通文章中「h2 直连 h3」不再发生 56px 双倍外边距叠加
+    const nestedHeadingPost = findPublishedPostByBody(/^## .+\r?\n+\r?\n*### /m);
+    expect(nestedHeadingPost).toBeDefined();
+    await clickPostFromArchive(page, nestedHeadingPost!.title);
+    const h2ToH3 = await page.evaluate(() => {
+      const h2 = document.querySelector<HTMLElement>(".custom-md h2:has(+ section > h3)");
+      const h3 = h2?.nextElementSibling?.querySelector<HTMLElement>(":scope > h3");
+      if (!h2 || !h3) return null;
+      h2.scrollIntoView({ behavior: "instant", block: "center" });
+      return Math.round(h3.getBoundingClientRect().top - h2.getBoundingClientRect().bottom);
+    });
+    expect(h2ToH3).not.toBeNull();
+    expect(h2ToH3!).toBeGreaterThanOrEqual(16);
+    expect(h2ToH3!).toBeLessThanOrEqual(28);
+
+    // 校验根层引导段落直接衔接首个 h2 的文章不出现 56px 外边距叠加
+    const introPost = findPublishedPostByBody(/^(?!#|\s*$|:::).+\r?\n[\s\S]*?\r?\n## /);
+    expect(introPost).toBeDefined();
+    await clickPostFromArchive(page, introPost!.title);
+    const introToH2 = await page.evaluate(() => {
+      const leadBlock = document.querySelector<HTMLElement>(".custom-md > :not(section):has(+ section > h2)");
+      const firstH2 = leadBlock?.nextElementSibling?.querySelector<HTMLElement>(":scope > h2");
+      if (!leadBlock || !firstH2) return null;
+      firstH2.scrollIntoView({ behavior: "instant", block: "center" });
+      return Math.round(firstH2.getBoundingClientRect().top - leadBlock.getBoundingClientRect().bottom);
+    });
+    expect(introToH2).not.toBeNull();
+    expect(introToH2!).toBeGreaterThanOrEqual(30);
+    expect(introToH2!).toBeLessThanOrEqual(40);
+  });
+
+  test("Footer 链接与分隔符间距合理、悬浮高亮零覆盖且行间零重叠", async ({ page }) => {
+    await abortExternalRequests(page);
+    await page.goto("/about/", { waitUntil: "load" });
+
+    // 主布局包含桌面端与移动端两份 footer，仅检验当前视口可见的 footer
+    const visibleFooter = page.locator("footer:visible").first();
+    await visibleFooter.scrollIntoViewIfNeeded();
+    const fuwariLink = visibleFooter.locator('a[href="https://github.com/saicaca/fuwari"]');
+    await fuwariLink.hover();
+
+    const footerMetrics = await visibleFooter.evaluate((footer) => {
+      const rows = Array.from(footer.children).map((row) => {
+        const items = Array.from(row.children).map((el) => {
+          const r = el.getBoundingClientRect();
+          const cs = getComputedStyle(el);
+          return {
+            tag: el.tagName.toLowerCase(),
+            text: (el.textContent ?? "").trim(),
+            left: r.left,
+            right: r.right,
+            top: r.top,
+            bottom: r.bottom,
+            marginLeft: cs.marginLeft,
+          };
+        });
+        return { items, rect: row.getBoundingClientRect() };
+      });
+      return rows;
+    });
+
+    expect(footerMetrics.length).toBeGreaterThanOrEqual(2);
+
+    // 同一视觉行内相邻节点横向严格零重叠且保留正向间距（避免 `/`、`&`、`by` 被覆盖）
+    for (const row of footerMetrics) {
+      for (let i = 1; i < row.items.length; i++) {
+        const prev = row.items[i - 1]!;
+        const curr = row.items[i]!;
+        const sameVisualLine = Math.abs(curr.top - prev.top) < 8;
+        if (sameVisualLine) {
+          expect(curr.left).toBeGreaterThanOrEqual(prev.right + 1);
+        }
+      }
+    }
+
+    // 所有 Footer 链接不使用负外边距，且跨行之间垂直零重叠
+    for (const row of footerMetrics) {
+      for (const item of row.items) {
+        if (item.tag === "a") {
+          expect(item.marginLeft).toBe("0px");
+        }
+      }
+    }
+    for (let i = 1; i < footerMetrics.length; i++) {
+      const prevRowBottom = Math.max(...footerMetrics[i - 1]!.items.map((x) => x.bottom));
+      const currRowTop = Math.min(...footerMetrics[i]!.items.map((x) => x.top));
+      expect(currRowTop).toBeGreaterThanOrEqual(prevRowBottom - 0.5);
+    }
+  });
+
   test("RSS、Robots 与 404 页面正常响应", async ({ request, page }) => {
     const rss = await request.get("/rss.xml");
     expect(rss.status()).toBe(200);
