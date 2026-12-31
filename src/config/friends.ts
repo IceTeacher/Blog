@@ -85,7 +85,7 @@ export const friendLinks: FriendLinkItem[] = [
  */
 export const siteExchangeProfile = {
   title: siteConfig.title,
-  imgurl: "https://image.rainafter.cn/i/2025/03/08/67cbf3ae27bed.jpg",
+  imgurl: "https://resource.rainafter.cn/img/avatar.jpg",
   desc: profileConfig.bio ?? siteConfig.subtitle,
   siteurl: "https://www.rainafter.cn",
   email: "Ice.Teacher@Outlook.com",
