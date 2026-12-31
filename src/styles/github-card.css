@@ -19,13 +19,14 @@
 @layer prose {
   github-repo-card {
     display: block;
+    margin: 0.5rem 0;
   }
 
   .custom-md a.card-github {
     display: block;
     background: var(--license-block-bg);
     position: relative;
-    margin: 0.5rem 0;
+    margin: 0;
     padding: 1.1rem 1.5rem;
     color: var(--tw-prose-body);
     border-radius: var(--radius-large);

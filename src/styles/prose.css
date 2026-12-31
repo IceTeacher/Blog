@@ -18,6 +18,31 @@
     contain-intrinsic-size: auto 280px;
   }
 
+  /*
+   * Why: `content-visibility: auto` 会隐式施加 `contain: layout`，使每个 remark-sectionize 生成的
+   * `<section>` 成为独立 BFC 并阻断相邻外边距折叠，同时 `<section>` 嵌套会打断 `@tailwindcss/typography`
+   * 的 `h2 + *` 与 `:first-child/:last-child` 规则，导致 `h1 -> h2`（75px）、`p/ul -> h2`（68px）、
+   * `h2 -> h3`（56px）出现双倍断层。此处在不回退 `content-visibility: auto` 的前提下，消除 `<section>`
+   * 边界冗余外边距并将 `h2` 顶距收敛至 `1.5em`（36px）。
+   */
+  .custom-md h2 {
+    margin-top: 1.5em;
+  }
+
+  .custom-md > section:first-child > :first-child,
+  .custom-md :is(h1, h2, h3, h4) + section > :first-child {
+    margin-top: 0;
+  }
+
+  .custom-md > :not(section):has(+ section),
+  .custom-md > :is(ul, ol):has(+ section) > li:last-child,
+  .custom-md section > :last-child,
+  .custom-md section > :not(h1, h2, h3, h4, h5, h6):has(+ section),
+  .custom-md section > :is(ul, ol):last-child > li:last-child,
+  .custom-md section > :is(ul, ol):has(+ section) > li:last-child {
+    margin-bottom: 0;
+  }
+
   .custom-md h1 {
     @apply text-3xl;
   }
