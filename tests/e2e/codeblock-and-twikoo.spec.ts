@@ -42,6 +42,10 @@ const REALISTIC_TWIKOO_20_SCRIPT = `
     ".twikoo .tk-sort-item { cursor: pointer; color: #409eff99; background: 0 0; border: 0; padding: 0; font-size: .75rem; }",
     ".twikoo .tk-sort-item.__active,.twikoo .tk-sort-item:focus { color: #409eff; }",
     ".twikoo .tk-content pre { max-width: 100%; overflow-x: auto; }",
+    ".twikoo div.code-toolbar { position: relative; }",
+    ".twikoo div.code-toolbar > .toolbar { position: absolute; top: 4px; right: 4px; display: flex; }",
+    ".twikoo div.code-toolbar > .toolbar > .toolbar-item > span { border-radius: .3em; padding: 2px 4px; }",
+    ".twikoo .tk-admin { color: #fff; background-color: #000000d9; }",
     ".OwO .OwO-body { color: #4a4a4a; background-color: #fff; border: 1px solid #9093994f; }",
     ".night .OwO .OwO-body { color: #fff; background-color: #4a4a4a; }",
   ].join("\\n");
@@ -88,6 +92,7 @@ const REALISTIC_TWIKOO_20_SCRIPT = `
                   <button type="button" class="tk-sort-item __active">最新</button>
                   <button type="button" class="tk-sort-item">最早</button>
                 </div>
+                <span class="tk-icon __comments" data-test-tool-icon><svg viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="8"/></svg></span>
               </div>
               <div class="tk-comment tk-master">
                 <div class="tk-main">
@@ -106,7 +111,20 @@ const REALISTIC_TWIKOO_20_SCRIPT = `
                     </div>
                   </div>
                   <div class="tk-content">
-                    <pre><code>title: '雨后初晴社'</code></pre>
+                    <div class="code-toolbar">
+                      <pre><code>title: '雨后初晴社'</code></pre>
+                      <div class="toolbar"><div class="toolbar-item"><span>YAML</span></div></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="tk-admin-container">
+              <div class="tk-admin">
+                <div class="tk-panel">
+                  <div class="tk-admin-config">
+                    <div class="tk-input"><input class="tk-input__inner" value="雨后初晴社" /></div>
+                    <div class="tk-input"><textarea class="tk-input__inner">备注内容</textarea></div>
                   </div>
                 </div>
               </div>
@@ -259,6 +277,75 @@ test.describe("评论区与代码块样式及代码复制自证回归", () => {
     });
     expect(afterHue.btnColor).not.toBe(beforeHue.btnColor);
     expect(afterHue.sortColor).not.toBe(beforeHue.sortColor);
+  });
+
+  test("Twikoo 亮色模式下按钮阶梯、工具图标降噪、代码块标签与管理面板输入值清晰可读", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop-chromium", "桌面端亮色模式 Twikoo 配色与管理面板回归");
+
+    await page.route("**/twikoo.min.js", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/javascript; charset=utf-8",
+        body: REALISTIC_TWIKOO_20_SCRIPT,
+      });
+    });
+
+    await page.goto("/friends/", { waitUntil: "networkidle" });
+    await page.evaluate(() => {
+      document.documentElement.classList.remove("dark");
+      document.querySelector("twikoo-comments")?.scrollIntoView({ behavior: "instant" });
+    });
+    await page.waitForSelector(".twikoo .tk-admin .tk-input__inner", { timeout: 10_000 });
+
+    const lightMetrics = await page.evaluate(() => {
+      const preview = document.querySelector<HTMLElement>(".twikoo .tk-preview")!;
+      const send = document.querySelector<HTMLButtonElement>(".twikoo .tk-send")!;
+      const toolIcon = document.querySelector<HTMLElement>(".twikoo [data-test-tool-icon]")!;
+      const sortActive = document.querySelector<HTMLElement>(".twikoo .tk-sort-item.__active")!;
+      const [yamlRgb, adminInputRgb, adminTextareaRgb] = [
+        ".twikoo div.code-toolbar > .toolbar > .toolbar-item > span",
+        ".twikoo .tk-admin input.tk-input__inner",
+        ".twikoo .tk-admin textarea.tk-input__inner",
+      ].map((sel) =>
+        (getComputedStyle(document.querySelector<HTMLElement>(sel)!).color.match(/[\d.]+/g) ?? [])
+          .slice(0, 3)
+          .map(Number),
+      );
+
+      const disabledSendBg = getComputedStyle(send).backgroundColor;
+      send.disabled = false;
+      send.classList.remove("is-disabled");
+      const enabledSendBg = getComputedStyle(send).backgroundColor;
+
+      return {
+        previewBg: getComputedStyle(preview).backgroundColor,
+        disabledSendBg,
+        enabledSendBg,
+        toolIconColor: getComputedStyle(toolIcon).color,
+        sortActiveColor: getComputedStyle(sortActive).color,
+        yamlRgb: yamlRgb!,
+        adminInputRgb: adminInputRgb!,
+        adminTextareaRgb: adminTextareaRgb!,
+      };
+    });
+
+    // 主次按钮阶梯：发送禁用态与可用态明显分层，且可用态与次要预览按钮区分
+    expect(lightMetrics.enabledSendBg).not.toBe(lightMetrics.disabledSendBg);
+    expect(lightMetrics.enabledSendBg).not.toBe(lightMetrics.previewBg);
+
+    // 工具栏图标静止态保持中性色，不与排序高亮项争抢焦点
+    expect(lightMetrics.toolIconColor).not.toBe(lightMetrics.sortActiveColor);
+
+    // 亮色博客下：代码块 YAML 标签与管理面板深色覆层输入框值均保持高对比浅色
+    for (const channel of lightMetrics.yamlRgb) {
+      expect(channel).toBeGreaterThanOrEqual(180);
+    }
+    for (const channel of lightMetrics.adminInputRgb) {
+      expect(channel).toBeGreaterThanOrEqual(200);
+    }
+    for (const channel of lightMetrics.adminTextareaRgb) {
+      expect(channel).toBeGreaterThanOrEqual(200);
+    }
   });
 
   test("代码块复制按钮定位精确、无假横向溢出，且经 ClientRouter 切页后可真实复制代码", async ({

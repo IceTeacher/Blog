@@ -20,6 +20,7 @@
   --tk-accent: var(--primary);
   --tk-accent-fg: var(--btn-content);
   --tk-accent-bg: var(--btn-regular-bg);
+  --tk-send-fg: #ffffff;
   --tk-accent-border: oklch(0.7 0.14 var(--hue) / 0.32);
   --tk-danger: oklch(0.54 0.19 25);
   --tk-danger-bg: oklch(0.58 0.2 25 / 0.1);
@@ -34,6 +35,7 @@
   --tk-fg-muted: rgba(255, 255, 255, 0.55);
   --tk-accent-fg: var(--tk-accent);
   --tk-accent-bg: oklch(0.75 0.14 var(--hue) / 0.18);
+  --tk-send-fg: var(--deep-text);
   --tk-accent-border: oklch(0.75 0.14 var(--hue) / 0.38);
   --tk-danger: oklch(0.75 0.16 25);
   --tk-danger-bg: oklch(0.68 0.18 25 / 0.18);
@@ -208,27 +210,59 @@
   height: 2rem;
   line-height: 2rem;
   font-weight: 500;
-  background-color: var(--btn-regular-bg-active);
-  color: var(--btn-content);
   transition:
     background-color 0.15s ease,
     color 0.15s ease,
     opacity 0.15s ease;
 }
 
+/* 次要按钮（预览 / 取消）对齐全站 .btn-regular 阶梯，避免按下态底色被错用作常态 */
+.twikoo-theme-scope .twikoo .tk-row.actions .tk-button:is(.tk-preview, .tk-cancel) {
+  background-color: var(--btn-regular-bg);
+  color: var(--btn-content);
+}
+
 /* Why: 复合特异性高于 Twikoo 内置 6 类选择器 `.twikoo .tk-button:not(...):hover`，杜绝悬停闪现 #409eff */
 .twikoo-theme-scope
   .twikoo
   .tk-row.actions
-  .tk-button:is(.tk-preview, .tk-send, .tk-cancel):not(:disabled):not(.is-disabled):is(
-    :hover,
-    :focus,
-    :focus-visible,
-    :active
-  ) {
+  .tk-button:is(.tk-preview, .tk-cancel):not(:disabled):not(.is-disabled):is(:hover, :focus, :focus-visible) {
   background-color: var(--btn-regular-bg-hover);
   color: var(--btn-content);
   border-color: transparent;
+}
+
+.twikoo-theme-scope
+  .twikoo
+  .tk-row.actions
+  .tk-button:is(.tk-preview, .tk-cancel):not(:disabled):not(.is-disabled):active {
+  background-color: var(--btn-regular-bg-active);
+  color: var(--btn-content);
+  border-color: transparent;
+}
+
+/* 主操作按钮（发送）可用态采用主题主色确立主次层级，禁用态退为柔和中性底 */
+.twikoo-theme-scope .twikoo .tk-row.actions .tk-button.tk-send:not(:disabled):not(.is-disabled) {
+  background-color: var(--tk-accent);
+  color: var(--tk-send-fg);
+  border-color: transparent;
+}
+
+.twikoo-theme-scope
+  .twikoo
+  .tk-row.actions
+  .tk-button.tk-send:not(:disabled):not(.is-disabled):is(:hover, :focus, :focus-visible) {
+  background-color: var(--tk-accent);
+  color: var(--tk-send-fg);
+  border-color: transparent;
+  opacity: 0.9;
+}
+
+.twikoo-theme-scope .twikoo .tk-row.actions .tk-button.tk-send:not(:disabled):not(.is-disabled):active {
+  background-color: var(--tk-accent);
+  color: var(--tk-send-fg);
+  border-color: transparent;
+  opacity: 0.82;
 }
 
 .twikoo-theme-scope
@@ -239,18 +273,26 @@
   .twikoo
   .tk-row.actions
   .tk-button:is(.tk-preview, .tk-send, .tk-cancel):is(:disabled, .is-disabled):hover {
-  background-color: var(--btn-regular-bg);
+  background-color: var(--tk-surface-subtle);
   color: var(--tk-fg-muted);
   border-color: transparent;
-  opacity: 0.65;
+  opacity: 0.75;
 }
 
-/* Twikoo 2.0 工具栏、排序、文字按钮、操作图标与分页统一绑定全站动态色相 */
-.twikoo-theme-scope .twikoo .tk-icon.__comments,
+/* Twikoo 2.0 操作链接、文字按钮与分页统一绑定全站动态色相；工具栏图标静止态保持中性色降噪 */
 .twikoo-theme-scope .twikoo .tk-action-link,
 .twikoo-theme-scope .twikoo .tk-action-icon,
 .twikoo-theme-scope .twikoo .tk-button--text,
 .twikoo-theme-scope .twikoo .tk-nick-link:hover {
+  color: var(--tk-accent);
+}
+
+.twikoo-theme-scope .twikoo .tk-icon.__comments {
+  color: var(--tk-fg-muted);
+  transition: color 0.15s ease;
+}
+
+.twikoo-theme-scope .twikoo .tk-icon.__comments:is(:hover, :focus, :focus-visible) {
   color: var(--tk-accent);
 }
 
@@ -261,7 +303,10 @@
   opacity: 0.85;
 }
 
-.twikoo-theme-scope .twikoo .tk-comments-title .__comments svg,
+.twikoo-theme-scope .twikoo .tk-comments-title .__comments svg {
+  fill: currentColor;
+}
+
 .twikoo-theme-scope .twikoo .tk-comment .tk-action-icon svg {
   fill: var(--tk-accent);
 }
@@ -281,7 +326,12 @@
   transition: color 0.15s ease;
 }
 
-.twikoo-theme-scope .twikoo .tk-sort-item:is(:hover, :focus, :focus-visible, .__active) {
+.twikoo-theme-scope .twikoo .tk-sort-item.__active {
+  color: var(--tk-accent);
+  font-weight: 600;
+}
+
+.twikoo-theme-scope .twikoo .tk-sort-item:is(:hover, :focus, :focus-visible) {
   color: var(--tk-accent);
 }
 
@@ -399,38 +449,6 @@
   border-color: var(--tk-warn-border);
 }
 
-/* OwO 表情面板暗色适配（Why: Twikoo 内置仅识别 .night/.darkmode 等类，未匹配本站 :root.dark） */
-.twikoo-theme-scope .OwO .OwO-body {
-  color: var(--tk-fg);
-  background-color: var(--tk-surface);
-  border: 1px solid var(--tk-border);
-  border-radius: 0.75rem;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.14);
-}
-
-:root.dark .twikoo-theme-scope .OwO .OwO-body {
-  background-color: var(--float-panel-bg);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
-}
-
-.twikoo-theme-scope .OwO .OwO-body .OwO-bar {
-  border-top-color: var(--tk-border);
-  background-color: var(--tk-surface-subtle);
-  border-radius: 0 0 0.75rem 0.75rem;
-}
-
-.twikoo-theme-scope .OwO .OwO-body .OwO-items .OwO-item:hover,
-.twikoo-theme-scope .OwO .OwO-body .OwO-bar .OwO-packages li:hover,
-.twikoo-theme-scope .OwO .OwO-body .OwO-bar .OwO-packages .OwO-package-active {
-  background-color: var(--btn-plain-bg-hover);
-}
-
-.twikoo-theme-scope .twikoo .OwO .tk-owo-preview-panel {
-  background-color: var(--tk-surface);
-  border-color: var(--tk-border);
-  border-radius: 0.5rem;
-}
-
 .twikoo-theme-scope .twikoo .tk-error {
   color: var(--tk-danger);
   background-color: var(--tk-danger-bg);
@@ -451,16 +469,6 @@
 
 .twikoo-theme-scope .twikoo .tk-replies .tk-comment {
   background-color: var(--tk-surface-subtle);
-}
-
-/* Why: Twikoo 2.0 评论内代码块直接渲染为 `.tk-content pre`（无 `.code-block` 包装类） */
-.twikoo-theme-scope .twikoo .tk-content pre,
-.twikoo-theme-scope .twikoo .tk-preview-container pre {
-  border-radius: 0.75rem;
-  padding: 0.875rem 1rem;
-  overflow-x: auto;
-  max-width: 100%;
-  box-sizing: border-box;
 }
 
 .twikoo-theme-scope .twikoo .tk-expand-wrap .tk-expand,

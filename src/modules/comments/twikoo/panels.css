@@ -1,0 +1,148 @@
+/**
+ * Twikoo 扩展面板与深色覆层样式层（OwO 表情面板、评论代码块工具栏、管理面板）
+ *
+ * Why:
+ * 1. 按职责从 theme.css 拆分出独立浮层与深色表面覆写，保持单文件行数远低于 500 行红线；
+ * 2. Prism 代码块右上角 `.toolbar` 位于 `<pre>` 兄弟节点，亮色模式下会继承黑色前景色导致黑字配黑底，
+ *    必须显式绑定深色代码块浅色前景；
+ * 3. Twikoo 内置 `.tk-admin` 管理面板固定为深色半透明覆层（`#000000d9`），需在作用域内重绑定局部令牌，
+ *    避免博客亮色模式下 `.tk-input__inner` 与 `textarea` 被覆写为黑色字体。
+ */
+
+/* OwO 表情面板暗色适配（Why: Twikoo 内置仅识别 .night/.darkmode 等类，未匹配本站 :root.dark） */
+.twikoo-theme-scope .OwO .OwO-body {
+  color: var(--tk-fg);
+  background-color: var(--tk-surface);
+  border: 1px solid var(--tk-border);
+  border-radius: 0.75rem;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.14);
+}
+
+:root.dark .twikoo-theme-scope .OwO .OwO-body {
+  background-color: var(--float-panel-bg);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
+.twikoo-theme-scope .OwO .OwO-body .OwO-bar {
+  border-top-color: var(--tk-border);
+  background-color: var(--tk-surface-subtle);
+  border-radius: 0 0 0.75rem 0.75rem;
+}
+
+.twikoo-theme-scope .OwO .OwO-body .OwO-items .OwO-item:hover,
+.twikoo-theme-scope .OwO .OwO-body .OwO-bar .OwO-packages li:hover,
+.twikoo-theme-scope .OwO .OwO-body .OwO-bar .OwO-packages .OwO-package-active {
+  background-color: var(--btn-plain-bg-hover);
+}
+
+.twikoo-theme-scope .twikoo .OwO .tk-owo-preview-panel {
+  background-color: var(--tk-surface);
+  border-color: var(--tk-border);
+  border-radius: 0.5rem;
+}
+
+/* 评论内代码块与 Prism 语言标签/复制工具栏（统一对齐全站 --codeblock-bg，保证亮暗模式下标签可读） */
+.twikoo-theme-scope .twikoo .tk-content pre,
+.twikoo-theme-scope .twikoo .tk-preview-container pre {
+  background-color: var(--codeblock-bg);
+  border-radius: 0.75rem;
+  padding: 0.875rem 1rem;
+  overflow-x: auto;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.twikoo-theme-scope .twikoo div.code-toolbar > .toolbar {
+  top: 0.5rem;
+  right: 0.625rem;
+}
+
+.twikoo-theme-scope .twikoo div.code-toolbar > .toolbar > .toolbar-item > :is(span, a, button) {
+  color: rgba(255, 255, 255, 0.72);
+  background-color: rgba(255, 255, 255, 0.08);
+  border: 1px solid transparent;
+  border-radius: 0.375rem;
+  padding: 0.125rem 0.45rem;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.twikoo-theme-scope
+  .twikoo
+  div.code-toolbar
+  > .toolbar
+  > .toolbar-item
+  > :is(a, button):is(:hover, :focus, :focus-visible) {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.16);
+}
+
+/* Twikoo 管理面板（评论管理 / 配置管理 / 导入导出 / 登录）固定深色覆层令牌隔离 */
+.twikoo-theme-scope .twikoo .tk-admin {
+  --tk-fg: rgba(255, 255, 255, 0.92);
+  --tk-fg-muted: rgba(255, 255, 255, 0.56);
+  --tk-surface: rgba(255, 255, 255, 0.06);
+  --tk-surface-subtle: rgba(255, 255, 255, 0.08);
+  --tk-border: rgba(255, 255, 255, 0.2);
+  color: var(--tk-fg);
+}
+
+.twikoo-theme-scope .twikoo .tk-admin .tk-input__inner,
+.twikoo-theme-scope .twikoo .tk-admin .tk-input textarea {
+  background-color: var(--tk-surface);
+  border-color: var(--tk-border);
+  color: var(--tk-fg);
+}
+
+.twikoo-theme-scope .twikoo .tk-admin .tk-input__inner::placeholder,
+.twikoo-theme-scope .twikoo .tk-admin .tk-input textarea::placeholder {
+  color: var(--tk-fg-muted);
+}
+
+.twikoo-theme-scope .twikoo .tk-admin .tk-input__inner:hover,
+.twikoo-theme-scope .twikoo .tk-admin .tk-input textarea:hover {
+  border-color: rgba(255, 255, 255, 0.36);
+}
+
+.twikoo-theme-scope .twikoo .tk-admin .tk-input__inner:focus,
+.twikoo-theme-scope .twikoo .tk-admin .tk-input textarea:focus,
+.twikoo-theme-scope .twikoo .tk-admin .tk-admin-comment-filter-type:focus,
+.twikoo-theme-scope .twikoo .tk-admin .tk-admin-import select:focus {
+  border-color: var(--tk-accent);
+  outline: none;
+}
+
+.twikoo-theme-scope .twikoo .tk-admin .tk-input-group__prepend,
+.twikoo-theme-scope .twikoo .tk-admin .tk-input-group__append {
+  background-color: var(--tk-surface-subtle);
+  border-color: var(--tk-border);
+  color: var(--tk-fg-muted);
+}
+
+.twikoo-theme-scope .twikoo .tk-admin .tk-panel .tk-tab.__active {
+  color: #ffffff;
+  border-bottom-color: var(--tk-accent);
+}
+
+.twikoo-theme-scope .twikoo .tk-admin .tk-button:not(.tk-button--primary):not(.tk-button--text) {
+  color: var(--tk-fg);
+  background-color: var(--tk-surface-subtle);
+  border-color: var(--tk-border);
+}
+
+.twikoo-theme-scope
+  .twikoo
+  .tk-admin
+  .tk-button:not(.tk-button--primary):not(.tk-button--text):not(.is-disabled):is(
+    :hover,
+    :focus,
+    :focus-visible,
+    :active
+  ) {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.14);
+  border-color: var(--tk-accent);
+}
