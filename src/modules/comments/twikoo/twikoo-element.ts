@@ -1,4 +1,4 @@
-import { captureTwikooStyles, ensureTwikooStyles, loadTwikooScript } from "./loader";
+import { captureTwikooStyles, ensureTwikooStyles, ensureTwikooThemeStylesheet, loadTwikooScript } from "./loader";
 
 /**
  * Twikoo 视口懒加载 Web Component（<twikoo-comments>）
@@ -73,6 +73,7 @@ export class TwikooCommentsElement extends HTMLElement {
     const envId = this.dataset.envId;
     const path = this.dataset.path;
     const scriptUrl = this.dataset.scriptUrl;
+    const themeCssUrl = this.dataset.themeCssUrl;
     const lang = this.dataset.lang || "zh-CN";
     const mountTarget = this.querySelector<HTMLElement>("[data-twikoo-mount]");
 
@@ -85,7 +86,10 @@ export class TwikooCommentsElement extends HTMLElement {
     this.setState("loading");
 
     try {
-      const api = await loadTwikooScript(scriptUrl);
+      const [api] = await Promise.all([
+        loadTwikooScript(scriptUrl),
+        themeCssUrl ? ensureTwikooThemeStylesheet(themeCssUrl) : Promise.resolve(),
+      ]);
       if (!this.isConnected) return;
 
       ensureTwikooStyles();

@@ -95,5 +95,15 @@ export function applyThemeToDocument(
  */
 export function setTheme(theme: LightDarkMode): void {
   localStorage.setItem(THEME_STORAGE_KEY, theme);
+  // Why: 切换明暗模式瞬间临时禁用全站 CSS transition 1 帧，避免数百节点同时色彩插值引发 400+ 次重绘与掉帧
+  const root = typeof document !== "undefined" ? document.documentElement : null;
+  if (root) root.classList.add("theme-switching");
   applyThemeToDocument(theme);
+  if (root && typeof requestAnimationFrame === "function") {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => root.classList.remove("theme-switching"));
+    });
+  } else if (root) {
+    root.classList.remove("theme-switching");
+  }
 }

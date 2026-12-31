@@ -174,11 +174,18 @@ function performInPlaceShellSwap(
   restoreFocus();
 }
 
-function toggleClassInstantly(el: HTMLElement, className: string, force: boolean): void {
-  el.classList.add("navbar-instant-reset");
-  el.classList.toggle(className, force);
-  void el.offsetHeight;
-  el.classList.remove("navbar-instant-reset");
+let cachedScrollState: {
+  hideBackToTop: boolean | null;
+  hideToc: boolean | null;
+  hideNavbar: boolean | null;
+} = {
+  hideBackToTop: null,
+  hideToc: null,
+  hideNavbar: null,
+};
+
+function resetScrollStateCache(): void {
+  cachedScrollState = { hideBackToTop: null, hideToc: null, hideNavbar: null };
 }
 
 function syncScrollDrivenUI(options: { instantSync?: boolean } = {}): void {
@@ -188,41 +195,59 @@ function syncScrollDrivenUI(options: { instantSync?: boolean } = {}): void {
   const instant = Boolean(options.instantSync);
 
   const backToTopBtn = document.getElementById("back-to-top-btn");
-  if (backToTopBtn) {
-    const shouldHideBackToTop = scrollTop <= bannerThreshold;
-    if (instant) {
-      toggleClassInstantly(backToTopBtn, "hide", shouldHideBackToTop);
-    } else {
-      backToTopBtn.classList.toggle("hide", shouldHideBackToTop);
+  const toc = bannerEnabled ? document.getElementById("toc-wrapper") : null;
+  const navbar = bannerEnabled ? document.getElementById("navbar-wrapper") : null;
+
+  const shouldHideBackToTop = scrollTop <= bannerThreshold;
+  const shouldHideToc = scrollTop <= bannerThreshold;
+
+  let shouldHideNavbar = false;
+  if (navbar) {
+    const isDesktopHome = document.body.classList.contains("is-home") && window.innerWidth >= DESKTOP_BREAKPOINT_PX;
+    const effectiveBannerVh = isDesktopHome ? BANNER_HEIGHT_HOME : BANNER_HEIGHT;
+    const overlapPx = MAIN_PANEL_OVERLAPS_BANNER_HEIGHT * 16;
+    const hideThreshold = window.innerHeight * (effectiveBannerVh / 100) - NAVBAR_HEIGHT_PX - overlapPx - 16;
+    shouldHideNavbar = scrollTop >= hideThreshold;
+  }
+
+  const instantTargets: HTMLElement[] = [];
+
+  if (backToTopBtn && (instant || cachedScrollState.hideBackToTop !== shouldHideBackToTop)) {
+    cachedScrollState.hideBackToTop = shouldHideBackToTop;
+    if (instant && backToTopBtn.classList.contains("hide") !== shouldHideBackToTop) {
+      backToTopBtn.classList.add("navbar-instant-reset");
+      instantTargets.push(backToTopBtn);
     }
+    backToTopBtn.classList.toggle("hide", shouldHideBackToTop);
   }
 
-  const toc = document.getElementById("toc-wrapper");
-  if (bannerEnabled && toc) {
-    const shouldHideToc = scrollTop <= bannerThreshold;
-    if (instant) {
-      toggleClassInstantly(toc, "toc-hide", shouldHideToc);
-    } else {
-      toc.classList.toggle("toc-hide", shouldHideToc);
+  if (toc && (instant || cachedScrollState.hideToc !== shouldHideToc)) {
+    cachedScrollState.hideToc = shouldHideToc;
+    if (instant && toc.classList.contains("toc-hide") !== shouldHideToc) {
+      toc.classList.add("navbar-instant-reset");
+      instantTargets.push(toc);
     }
+    toc.classList.toggle("toc-hide", shouldHideToc);
   }
 
-  const navbar = document.getElementById("navbar-wrapper");
-  if (!bannerEnabled || !navbar) return;
-
-  const isDesktopHome = document.body.classList.contains("is-home") && window.innerWidth >= DESKTOP_BREAKPOINT_PX;
-  const effectiveBannerVh = isDesktopHome ? BANNER_HEIGHT_HOME : BANNER_HEIGHT;
-  const overlapPx = MAIN_PANEL_OVERLAPS_BANNER_HEIGHT * 16;
-  const hideThreshold = window.innerHeight * (effectiveBannerVh / 100) - NAVBAR_HEIGHT_PX - overlapPx - 16;
-
-  const shouldHide = scrollTop >= hideThreshold;
-  if (instant) {
-    // Why: 切页发生滚动位跳变时无论显隐都瞬时同步导航栏，防止退回已滚动列表时在左上角残留半透明导航胶囊
-    toggleClassInstantly(navbar, "navbar-hidden", shouldHide);
-    return;
+  if (navbar && (instant || cachedScrollState.hideNavbar !== shouldHideNavbar)) {
+    cachedScrollState.hideNavbar = shouldHideNavbar;
+    if (instant && navbar.classList.contains("navbar-hidden") !== shouldHideNavbar) {
+      // Why: 切页发生滚动位跳变时无论显隐都瞬时同步导航栏，防止退回已滚动列表时在左上角残留半透明导航胶囊
+      navbar.classList.add("navbar-instant-reset");
+      instantTargets.push(navbar);
+    }
+    navbar.classList.toggle("navbar-hidden", shouldHideNavbar);
   }
 
-  navbar.classList.toggle("navbar-hidden", shouldHide);
+  // Why: 将此前 3 次独立 `void el.offsetHeight` 合并为仅当确有状态变更时的单次异步帧清除，消除切页 3 连同步全文档回流
+  if (instantTargets.length > 0) {
+    requestAnimationFrame(() => {
+      for (const el of instantTargets) {
+        el.classList.remove("navbar-instant-reset");
+      }
+    });
+  }
 }
 
 function closeAllFloatPanels(): void {
@@ -304,6 +329,7 @@ export function initRouterBridge(): void {
   });
 
   document.addEventListener("astro:after-swap", () => {
+    resetScrollStateCache();
     closeAllFloatPanels();
     revealBanner();
     syncScrollDrivenUI({ instantSync: true });

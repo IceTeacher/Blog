@@ -88,6 +88,25 @@ export function ensureTwikooStyles(doc: Document = document): boolean {
   return true;
 }
 
+/**
+ * 按需加载本站评论区主题适配样式表（避开首屏 `<head>` 渲染阻塞，与 Twikoo 脚本并行加载）
+ */
+export function ensureTwikooThemeStylesheet(cssUrl: string, doc: Document = document): Promise<void> {
+  if (!cssUrl || typeof doc === "undefined" || !doc.head) return Promise.resolve();
+  const existing = doc.head.querySelector<HTMLLinkElement>(`link[data-twikoo-theme-css="${CSS.escape(cssUrl)}"]`);
+  if (existing) return Promise.resolve();
+
+  return new Promise((resolve) => {
+    const link = doc.createElement("link");
+    link.rel = "stylesheet";
+    link.href = cssUrl;
+    link.dataset.twikooThemeCss = cssUrl;
+    link.addEventListener("load", () => resolve(), { once: true });
+    link.addEventListener("error", () => resolve(), { once: true });
+    doc.head.appendChild(link);
+  });
+}
+
 export function loadTwikooScript(scriptUrl: string): Promise<TwikooGlobalApi> {
   if (typeof window !== "undefined" && window.twikoo?.init) {
     ensureTwikooStyles();

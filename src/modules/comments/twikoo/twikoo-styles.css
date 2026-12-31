@@ -1,0 +1,7 @@
+/**
+ * Twikoo 评论区主题样式聚合入口（通过 `?url` 在视口懒加载时按需注入，避免阻塞文章/友链首屏渲染）
+ */
+
+@import "./theme.css";
+@import "./comments.css";
+@import "./panels.css";

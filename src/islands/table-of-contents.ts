@@ -1,12 +1,18 @@
 /**
  * 文章目录高亮与联动滚动群岛（<table-of-contents>）
  *
- * Why: 使用 IntersectionObserver 追踪 remark-sectionize 生成的 `<section>` 区域，
- * 避免 scroll 事件中频繁触发全量标题布局重排，并在页面卸载时释放全部监听器。
+ * Why:
+ * 1. 仅在桌面 2XL 宽屏（`min-width: 1536px`，与 MainGridLayout `2xl:block` 严格一致）时激活观察器，
+ *    在移动端与常规笔记本视口下完全休眠，彻底消除隐藏状态下滚屏触发的 80ms 强迫同步重排；
+ * 2. 激活态使用 IntersectionObserver 追踪 `<section>`，并在单次 rAF 内先批量完成所有几何读再统一写入样式，
+ *    杜绝 Read-Write-Read 布局抖动，并在卸载或缩窄视口时自动释放全部监听器。
  */
+const TOC_DESKTOP_MEDIA_QUERY = "(min-width: 1536px)";
+
 export class TableOfContentsElement extends HTMLElement {
   private tocEl: HTMLElement | null = null;
   private observer: IntersectionObserver | null = null;
+  private mediaQuery: MediaQueryList | null = null;
   private anchorNavTarget: HTMLElement | null = null;
   private headingIdxMap = new Map<string, number>();
   private headings: HTMLElement[] = [];
@@ -15,11 +21,43 @@ export class TableOfContentsElement extends HTMLElement {
   private active: boolean[] = [];
   private activeIndicator: HTMLElement | null = null;
   private abortController: AbortController | null = null;
+  private activeController: AbortController | null = null;
+  private rafScheduled = false;
+  private lastIndicatorTop = Number.NaN;
+  private lastIndicatorHeight = Number.NaN;
   private readonly visibleClass = "visible";
 
   connectedCallback(): void {
     this.cleanup();
     this.abortController = new AbortController();
+
+    this.mediaQuery = typeof window.matchMedia === "function" ? window.matchMedia(TOC_DESKTOP_MEDIA_QUERY) : null;
+    if (this.mediaQuery) {
+      this.mediaQuery.addEventListener("change", this.handleViewportChange, {
+        signal: this.abortController.signal,
+      });
+      if (!this.mediaQuery.matches) {
+        return;
+      }
+    }
+
+    this.scheduleInit();
+  }
+
+  disconnectedCallback(): void {
+    this.cleanup();
+  }
+
+  private handleViewportChange = (event: MediaQueryListEvent): void => {
+    if (event.matches) {
+      this.scheduleInit();
+    } else {
+      this.deactivate();
+    }
+  };
+
+  private scheduleInit(): void {
+    if (this.observer) return;
     const proseEl = document.querySelector(".prose");
 
     // 等待入场动画或共享视图过渡结束后再初始化目录，避免在切页快照瞬间同步调用 getBoundingClientRect() 强迫全量回流
@@ -28,13 +66,14 @@ export class TableOfContentsElement extends HTMLElement {
       let initialized = false;
       const start = () => {
         if (initialized || !this.isConnected) return;
+        if (this.mediaQuery && !this.mediaQuery.matches) return;
         initialized = true;
         this.init();
       };
       if (proseEl && !isVtRunning) {
         proseEl.addEventListener("animationend", start, {
           once: true,
-          signal: this.abortController.signal,
+          signal: this.abortController?.signal,
         });
       }
       window.setTimeout(start, isVtRunning ? 360 : 400);
@@ -43,23 +82,30 @@ export class TableOfContentsElement extends HTMLElement {
     }
   }
 
-  disconnectedCallback(): void {
-    this.cleanup();
-  }
-
-  private cleanup(): void {
+  private deactivate(): void {
     this.observer?.disconnect();
     this.observer = null;
-    this.abortController?.abort();
-    this.abortController = null;
+    this.activeController?.abort();
+    this.activeController = null;
     this.headingIdxMap.clear();
     this.headings = [];
     this.sections = [];
     this.tocEntries = [];
     this.active = [];
+    this.rafScheduled = false;
+    this.lastIndicatorTop = Number.NaN;
+    this.lastIndicatorHeight = Number.NaN;
+  }
+
+  private cleanup(): void {
+    this.deactivate();
+    this.abortController?.abort();
+    this.abortController = null;
+    this.mediaQuery = null;
   }
 
   private init(): void {
+    this.deactivate();
     this.tocEl = document.getElementById("toc-inner-wrapper");
     if (!this.tocEl) return;
 
@@ -67,9 +113,10 @@ export class TableOfContentsElement extends HTMLElement {
     this.tocEntries = Array.from(this.querySelectorAll<HTMLAnchorElement>("a[href^='#']"));
     if (this.tocEntries.length === 0) return;
 
+    this.activeController = new AbortController();
     this.tocEl.addEventListener("click", this.handleAnchorClick, {
       capture: true,
-      signal: this.abortController?.signal,
+      signal: this.activeController.signal,
     });
 
     this.sections = [];
@@ -115,7 +162,10 @@ export class TableOfContentsElement extends HTMLElement {
     this.update();
   };
 
-  private toggleActiveHeading(): void {
+  /**
+   * 合并高亮与目录联动滚动为单次「批量类更新 -> 批量几何读 -> 批量样式写」，彻底避免 Read-Write-Read 布局抖动
+   */
+  private flushVisualUpdate(): void {
     let min = this.active.length - 1;
     let max = 0;
     let hasActive = false;
@@ -141,37 +191,48 @@ export class TableOfContentsElement extends HTMLElement {
       hasActive = true;
     }
 
-    if (hasActive && this.activeIndicator && this.tocEntries[min] && this.tocEntries[max]) {
-      const parentRect = this.getBoundingClientRect();
-      const top = this.tocEntries[min].getBoundingClientRect().top - parentRect.top;
-      const bottom = this.tocEntries[max].getBoundingClientRect().bottom - parentRect.top;
-      this.activeIndicator.style.top = `${top}px`;
-      this.activeIndicator.style.height = `${bottom - top}px`;
+    if (!hasActive) return;
+    const topmost = this.tocEntries[min];
+    const bottommost = this.tocEntries[max];
+    if (!topmost || !bottommost) return;
+
+    // 1. 统一几何读取阶段（绝不穿插 DOM 写入）
+    const parentRect = this.activeIndicator ? this.getBoundingClientRect() : null;
+    const topRect = topmost.getBoundingClientRect();
+    const bottomRect = bottommost.getBoundingClientRect();
+    const shouldScrollToc = !this.anchorNavTarget && Boolean(this.tocEl);
+    const tocHeight = shouldScrollToc && this.tocEl ? this.tocEl.clientHeight : 0;
+    const topmostOffsetTop = shouldScrollToc ? topmost.offsetTop : 0;
+    const bottommostOffsetTop = shouldScrollToc ? bottommost.offsetTop : 0;
+
+    // 2. 统一写入阶段
+    if (this.activeIndicator && parentRect) {
+      const top = topRect.top - parentRect.top;
+      const height = bottomRect.bottom - topRect.top;
+      if (top !== this.lastIndicatorTop || height !== this.lastIndicatorHeight) {
+        this.lastIndicatorTop = top;
+        this.lastIndicatorHeight = height;
+        this.activeIndicator.style.top = `${top}px`;
+        this.activeIndicator.style.height = `${height}px`;
+      }
+    }
+
+    if (shouldScrollToc && this.tocEl) {
+      const targetTop =
+        bottomRect.bottom - topRect.top < 0.9 * tocHeight
+          ? topmostOffsetTop - 32
+          : bottommostOffsetTop - tocHeight * 0.8;
+      this.tocEl.scrollTo({ top: targetTop, left: 0, behavior: "smooth" });
     }
   }
 
-  private scrollToActiveHeading(): void {
-    if (this.anchorNavTarget || !this.tocEl) return;
-    const activeNodes = this.querySelectorAll<HTMLElement>(`a.${this.visibleClass}`);
-    if (activeNodes.length === 0) return;
-
-    const topmost = activeNodes[0];
-    const bottommost = activeNodes[activeNodes.length - 1];
-    if (!topmost || !bottommost) return;
-
-    const tocHeight = this.tocEl.clientHeight;
-    const top =
-      bottommost.getBoundingClientRect().bottom - topmost.getBoundingClientRect().top < 0.9 * tocHeight
-        ? topmost.offsetTop - 32
-        : bottommost.offsetTop - tocHeight * 0.8;
-
-    this.tocEl.scrollTo({ top, left: 0, behavior: "smooth" });
-  }
-
   private update(): void {
+    if (this.rafScheduled) return;
+    this.rafScheduled = true;
     requestAnimationFrame(() => {
-      this.toggleActiveHeading();
-      this.scrollToActiveHeading();
+      this.rafScheduled = false;
+      if (!this.isConnected || (this.mediaQuery && !this.mediaQuery.matches)) return;
+      this.flushVisualUpdate();
     });
   }
 
