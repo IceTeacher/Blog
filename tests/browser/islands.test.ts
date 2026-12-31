@@ -10,8 +10,8 @@ import {
   ensureTwikooStyles,
   loadTwikooScript,
   resetTwikooLoaderForTest,
-} from "@modules/comments/twikoo/loader";
-import { registerTwikooComments, type TwikooCommentsElement } from "@modules/comments/twikoo/twikoo-element";
+} from "@modules/comments/twikoo/runtime/loader";
+import { registerTwikooComments, type TwikooCommentsElement } from "@modules/comments/twikoo/runtime/element";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 registerThemeToggle();

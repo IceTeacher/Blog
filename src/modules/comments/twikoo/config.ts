@@ -1,4 +1,20 @@
-import type { TwikooProviderConfig } from "../types";
+/**
+ * Twikoo 评论供应商配置类型契约
+ */
+export interface TwikooProviderConfig {
+  /** 是否启用 Twikoo 评论 */
+  enable: boolean;
+  /** Twikoo 前端版本号（支持通过环境变量 `PUBLIC_TWIKOO_VERSION` 覆盖） */
+  version: string;
+  /** Twikoo 后端服务地址（envId） */
+  envId: string;
+  /** 可选自定义脚本地址（自托管或私有镜像时覆盖默认 npmmirror CDN，支持 `PUBLIC_TWIKOO_SCRIPT_URL`） */
+  customScriptUrl?: string;
+  /** 评论界面语言 */
+  lang: string;
+  /** 视口懒加载预触发边距 */
+  lazyRootMargin: string;
+}
 
 /**
  * Twikoo 前端默认版本号（未设置 `PUBLIC_TWIKOO_VERSION` 环境变量时的稳定兜底值）

@@ -1,7 +1,7 @@
 ---
 import type { CommentMountProps } from "../types";
 import { resolveTwikooScriptUrl, twikooConfig } from "./config";
-import twikooThemeCssUrl from "./twikoo-styles.css?url";
+import twikooThemeCssUrl from "./styles/index.css?url";
 
 type Props = CommentMountProps;
 
@@ -35,5 +35,5 @@ const scriptUrl = resolveTwikooScriptUrl(twikooConfig);
 </twikoo-comments>
 
 <script>
-  import "./twikoo-element";
+  import "./runtime/element";
 </script>
