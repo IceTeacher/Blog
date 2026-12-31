@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../helpers/e2e-fixture";
 import sharp from "sharp";
-import { abortExternalRequests, resolvePostHrefFromArchive } from "../helpers/e2e-navigation";
+import { resolvePostHrefFromArchive } from "../helpers/e2e-navigation";
 import { countExternalImagesInBody, getPublishedPosts, REPO_ROOT } from "../helpers/site-data";
 
 const COS_HOST = "resource.rainafter.cn";
@@ -88,7 +88,6 @@ test.describe("图片传输优化：灯箱严格单图加载、Banner 分端画�
   test("桌面端 Banner 命中高画质分端源，且文章页不与封面图争抢 fetchpriority=high", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop-chromium", "桌面端 Banner 画质与优先级契约");
 
-    await abortExternalRequests(page);
     await page.goto("/", { waitUntil: "networkidle" });
 
     const homeBannerInfo = await page.evaluate(() => {
@@ -144,7 +143,6 @@ test.describe("图片传输优化：灯箱严格单图加载、Banner 分端画�
   test("移动端 Banner 命中轻量化移动源而非桌面高码率源，且 CLS === 0", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "mobile-chromium", "移动端 Banner 轻量化与零偏移契约");
 
-    await abortExternalRequests(page);
     await page.addInitScript(() => {
       const w = window as unknown as { bannerCls: number };
       w.bannerCls = 0;

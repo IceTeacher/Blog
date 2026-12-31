@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { abortExternalRequests, clickPostFromArchive } from "../helpers/e2e-navigation";
+import { expect, test } from "../helpers/e2e-fixture";
+import { clickPostFromArchive } from "../helpers/e2e-navigation";
 import {
   SITE_ORIGIN,
   escapeRegExp,
@@ -16,7 +16,6 @@ import {
 
 test.describe("博客全链路 E2E 回归测试", () => {
   test("首页核心结构、SEO 元数据、分页与主题持久化正常", async ({ page }) => {
-    await abortExternalRequests(page);
     await page.goto("/");
 
     await expect(page).toHaveTitle(new RegExp(escapeRegExp(siteConfig.title)));
@@ -62,7 +61,6 @@ test.describe("博客全链路 E2E 回归测试", () => {
   });
 
   test("文章详情页排版、诗词卡片、JSON-LD、评论路径与代码复制正常", async ({ page }) => {
-    await abortExternalRequests(page);
     const poemPost = findPublishedPostByBody(/:::poem/) ?? getPublishedPosts()[0];
     expect(poemPost).toBeDefined();
 
@@ -88,7 +86,6 @@ test.describe("博客全链路 E2E 回归测试", () => {
   });
 
   test("关于页与精简友链页完整渲染且无 JS 报错", async ({ page }) => {
-    await abortExternalRequests(page);
     const errors: string[] = [];
     page.on("pageerror", (err) => errors.push(err.message));
 
@@ -143,7 +140,7 @@ test.describe("博客全链路 E2E 回归测试", () => {
 
     await page.route("**/*", async (route) => {
       if (route.request().resourceType() !== "image") {
-        await route.continue();
+        await route.fallback();
         return;
       }
       const reqUrl = route.request().url();
@@ -213,7 +210,6 @@ test.describe("博客全链路 E2E 回归测试", () => {
 
   test("关于页与正文 section 外边距无叠加断层且保留 content-visibility: auto", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop-chromium", "桌面端以 16px 基准字号校验正文与关于页章节像素间距");
-    await abortExternalRequests(page);
 
     await page.goto("/about/", { waitUntil: "load" });
     const aboutMetrics = await page.evaluate(() => {
@@ -291,7 +287,6 @@ test.describe("博客全链路 E2E 回归测试", () => {
   });
 
   test("Footer 链接与分隔符间距合理、悬浮高亮零覆盖且行间零重叠", async ({ page }) => {
-    await abortExternalRequests(page);
     await page.goto("/about/", { waitUntil: "load" });
 
     // 主布局包含桌面端与移动端两份 footer，仅检验当前视口可见的 footer

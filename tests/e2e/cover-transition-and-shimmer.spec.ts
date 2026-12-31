@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../helpers/e2e-fixture";
 import sharp from "sharp";
 import { resolvePostHrefFromArchive } from "../helpers/e2e-navigation";
 import { countExternalImagesInBody, getPublishedPosts } from "../helpers/site-data";

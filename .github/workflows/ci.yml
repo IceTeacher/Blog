@@ -39,6 +39,7 @@ jobs:
           pnpm run typecheck
           pnpm run check:lines
           pnpm run check:tailwind
+          pnpm run check:test-hygiene
           pnpm run test:unit
 
       - name: Check commit messages and whitespace
@@ -101,20 +102,12 @@ jobs:
         with:
           playwright: "true"
 
-      # WHY：源码不再内置生产统计 ID；E2E 注入确定性虚构测试变量，确保 Partytown Worker、
-      # Web Vitals 性能信标与 Clarity 空闲调度在 CI 全链路实测执行而不被静默跳过。
+      # WHY：本地与 CI 共用 `scripts/run-e2e.ts` 注入同一套确定性虚构测试统计变量，
+      # 防止两端环境分叉导致统计断言在本地静默跳过、推到 CI 才暴露缺陷。
       - name: Build static site for E2E
-        env:
-          PUBLIC_CLARITY_ID: e2e_clarity_test
-          PUBLIC_UMAMI_SCRIPT_URL: https://umami.e2e.invalid/script.js
-          PUBLIC_UMAMI_WEBSITE_ID: 11111111-2222-4333-8444-555555555555
-        run: pnpm run build
+        run: pnpm run build:e2e
 
       - name: Run Playwright E2E tests
-        env:
-          PUBLIC_CLARITY_ID: e2e_clarity_test
-          PUBLIC_UMAMI_SCRIPT_URL: https://umami.e2e.invalid/script.js
-          PUBLIC_UMAMI_WEBSITE_ID: 11111111-2222-4333-8444-555555555555
         run: pnpm run test:e2e
 
       - name: Upload Playwright failure artifacts

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../helpers/e2e-fixture";
 import sharp from "sharp";
 import { findDesktopCardIndexByTitleMorph } from "../helpers/e2e-navigation";
 import { escapeRegExp, getExpectedTotalPages } from "../helpers/site-data";

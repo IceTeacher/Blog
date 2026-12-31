@@ -13,23 +13,51 @@ import { fileURLToPath } from "node:url";
 import {
   EDGEONE_BUILD_ARGS,
   REQUIRED_DIST_FILES,
+  assertEdgeoneHeaders,
   assertEdgeoneRoutes,
   edgeoneChildEnv,
   findLeakedEnv,
+  type EdgeoneHeaderRule,
 } from "./edgeone.ts";
 
 const rootDir = fileURLToPath(new URL("../", import.meta.url));
 const at = (...segments: string[]) => path.join(rootDir, ...segments);
+const verifyOnly = process.argv.includes("--verify-only");
+
+for (const relPath of REQUIRED_DIST_FILES) {
+  if (!existsSync(at("dist", relPath))) {
+    throw new Error(`dist/${relPath} 缺失，请先运行 pnpm run build 或 pnpm run build:e2e`);
+  }
+}
+
+const edgeoneConfigPath = at("edgeone.json");
+if (!existsSync(edgeoneConfigPath)) {
+  throw new Error("缺少仓库根目录 edgeone.json 配置文件");
+}
+const edgeoneConfig = JSON.parse(readFileSync(edgeoneConfigPath, "utf8")) as {
+  installCommand?: string;
+  buildCommand?: string;
+  outputDirectory?: string;
+  headers?: EdgeoneHeaderRule[];
+};
+if (
+  edgeoneConfig.installCommand !== "true" ||
+  edgeoneConfig.buildCommand !== "true" ||
+  edgeoneConfig.outputDirectory !== "dist"
+) {
+  throw new Error("edgeone.json 静态直传配置异常：installCommand/buildCommand 必须为 true 且 outputDirectory 为 dist");
+}
+assertEdgeoneHeaders(edgeoneConfig.headers);
+
+if (verifyOnly) {
+  console.log("[package:edgeone] --verify-only 契约校验通过：dist/ 核心产物与 edgeone.json 缓存头均符合要求。");
+  process.exit(0);
+}
+
 const cli = at("node_modules", ".bin", process.platform === "win32" ? "edgeone.cmd" : "edgeone");
 
 if (!existsSync(cli)) {
   throw new Error("未找到本地 edgeone CLI，请先执行 pnpm install");
-}
-
-for (const relPath of REQUIRED_DIST_FILES) {
-  if (!existsSync(at("dist", relPath))) {
-    throw new Error(`dist/${relPath} 缺失，请先运行 pnpm run build`);
-  }
 }
 
 for (const envFile of [".env", ".env.local"]) {

@@ -1,9 +1,7 @@
-import { expect, test } from "@playwright/test";
-import { abortExternalRequests } from "../helpers/e2e-navigation";
+import { expect, test } from "../helpers/e2e-fixture";
 
 test.describe("全站图标比例（1em）与搜索栏交互自证测试", () => {
   test("全站图标 SVG 均以 scale=1（1em）编译，渲染高度严格等于其字号而非 1.2x 膨胀", async ({ page }, testInfo) => {
-    await abortExternalRequests(page);
     await page.addInitScript(() => {
       if (!localStorage.getItem("theme")) {
         localStorage.setItem("theme", "dark");
@@ -71,7 +69,6 @@ test.describe("全站图标比例（1em）与搜索栏交互自证测试", () =>
   test("亮/暗模式应正确同步 color-scheme，搜索框隐藏原生蓝色清除按钮并呈现主题一致的清除图标与矢量结果箭头", async ({
     page,
   }, testInfo) => {
-    await abortExternalRequests(page);
     await page.addInitScript(() => {
       if (!localStorage.getItem("theme")) {
         localStorage.setItem("theme", "dark");

@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 export interface TestHygieneViolation {
   file: string;
   line: number;
-  rule: "hardcoded-friend-count" | "hardcoded-article-count" | "hardcoded-analytics-id";
+  rule: "hardcoded-friend-count" | "hardcoded-article-count" | "hardcoded-analytics-id" | "direct-playwright-import";
   message: string;
 }
 
@@ -25,6 +25,7 @@ const OPT_OUT_RE = /\/\/\s*test-hygiene-ok\s*:/;
 const FRIEND_COUNT_RE =
   /\bexpect\s*\(\s*friendLinks(?:\.length)?\s*\)\s*\.\s*(?:toHaveLength|toBe|toEqual)\s*\(\s*([1-9]\d*)\s*\)/;
 const ARTICLE_COUNT_RE = /#main-content\s+article[\s\S]{0,80}\.toHaveCount\s*\(\s*([1-9]\d*)\s*\)/;
+const DIRECT_PLAYWRIGHT_TEST_IMPORT_RE = /^\s*import\s+\{[^}]*\btest\b[^}]*\}\s+from\s+["']@playwright\/test["']/;
 
 /**
  * 扫描单个测试文件内容，检出硬编码的易变站点数据断言
@@ -71,6 +72,15 @@ export function scanTestHygiene(source: string, relPath: string, literals: SiteC
         line: lineNo,
         rule: "hardcoded-analytics-id",
         message: "禁止硬编码生产 umami.websiteId 字面量（请使用虚构测试样本或从环境变量同源派生）",
+      });
+    }
+
+    if (relPath.startsWith("tests/e2e/") && DIRECT_PLAYWRIGHT_TEST_IMPORT_RE.test(line)) {
+      violations.push({
+        file: relPath,
+        line: lineNo,
+        rule: "direct-playwright-import",
+        message: "E2E 用例必须从 ../helpers/e2e-fixture 导入 test/expect，禁止绕过全局零公网泄漏隔离",
       });
     }
   }

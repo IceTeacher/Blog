@@ -1,0 +1,26 @@
+#!/usr/bin/env sh
+set -eu
+
+# 推送前执行与 GitHub Actions 同构的本地总闸校验，杜绝“推送试错”
+# 仅当待推送变更全部为非构建期文档/技能文件（docs/** / .agents/** / AGENTS.md / README.md）时降级为轻量校验；
+# 博文 Markdown（src/content/**）会影响 SSG、字体子集与 Pagefind 索引，仍走完整 `verify:ci`。
+# 紧急场景可通过 `HUSKY=0 git push` 临时跳过。
+
+upstream="$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || echo 'origin/main')"
+if git rev-parse --verify "$upstream" >/dev/null 2>&1; then
+  base="$(git merge-base "$upstream" HEAD)"
+  changed_files="$(git diff --name-only "$base"..HEAD)"
+else
+  changed_files=""
+fi
+
+if [ -n "$changed_files" ] && ! printf '%s\n' "$changed_files" | grep -Ev '^(docs/|\.agents/|AGENTS\.md$|README\.md$)' >/dev/null 2>&1; then
+  echo "[pre-push] 仅检测到文档/技能变更，执行轻量门禁校验..."
+  pnpm run format:check
+  pnpm run check:lines
+  git diff --check "$base"..HEAD
+  exit 0
+fi
+
+echo "[pre-push] 执行与 CI 同构的全量预检（pnpm run verify:ci）..."
+pnpm run verify:ci
