@@ -12,7 +12,7 @@ import CommentSection from "@modules/comments/CommentSection.astro";
   <section class="card-base onload-animation mb-4 p-6 md:p-8">
     <h1 class="text-90 mb-6 text-2xl font-bold md:text-3xl">{i18n(I18nKey.friends)}</h1>
 
-    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
       {friendLinks.map((friend) => (
         <FriendCard friend={friend} />
       ))}

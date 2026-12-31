@@ -129,6 +129,86 @@ test.describe("博客全链路 E2E 回归测试", () => {
     expect(errors).toEqual([]);
   });
 
+  test("友链卡片头像加载态透明无透字、失败态回退首字且悬浮无边框高亮", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop-chromium", "桌面端验证友链头像三态与悬浮交互");
+    test.skip(friendLinks.length < 2, "需要至少两条友链配置以验证成功与失败双态");
+
+    // 1x1 透明 PNG，保证离线/无外网波动下稳定触发 loaded 态
+    const transparentPng = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+      "base64",
+    );
+    const okFriend = friendLinks[0]!;
+    const failFriend = friendLinks[1]!;
+
+    await page.route("**/*", async (route) => {
+      if (route.request().resourceType() !== "image") {
+        await route.continue();
+        return;
+      }
+      const reqUrl = route.request().url();
+      if (reqUrl === failFriend.imgurl || reqUrl.endsWith(failFriend.imgurl)) {
+        await route.fulfill({ status: 404, contentType: "text/plain", body: "not found" });
+        return;
+      }
+      await route.fulfill({ status: 200, contentType: "image/png", body: transparentPng });
+    });
+
+    await page.goto("/friends/", { waitUntil: "domcontentloaded" });
+
+    const okCard = page.locator(`a[aria-label="访问友链：${okFriend.title}"]`);
+    const failCard = page.locator(`a[aria-label="访问友链：${failFriend.title}"]`);
+    const okAvatar = okCard.locator('[data-img-fallback="hide-on-error"]');
+    const failAvatar = failCard.locator('[data-img-fallback="hide-on-error"]');
+
+    await okCard.scrollIntoViewIfNeeded();
+    await failCard.scrollIntoViewIfNeeded();
+    await expect(okAvatar).toHaveAttribute("data-img-shimmer", "loaded");
+    await expect(failAvatar).toHaveAttribute("data-img-shimmer", "error");
+
+    const [okState, failState] = await page.evaluate(
+      (titles) =>
+        titles.map((title) => {
+          const card = document.querySelector(`a[aria-label="访问友链：${title}"]`)!;
+          const article = card.querySelector("article")!;
+          const wrap = card.querySelector<HTMLElement>('[data-img-fallback="hide-on-error"]')!;
+          const fallback = wrap.querySelector<HTMLElement>("[data-img-fallback-text]")!;
+          const img = wrap.querySelector<HTMLImageElement>("img")!;
+          return {
+            wrapBg: getComputedStyle(wrap).backgroundColor,
+            wrapRadius: getComputedStyle(wrap).borderTopLeftRadius,
+            fallbackOpacity: getComputedStyle(fallback).opacity,
+            imgOpacity: getComputedStyle(img).opacity,
+            articleBg: getComputedStyle(article).backgroundColor,
+            articleBorderWidth: getComputedStyle(article).borderTopWidth,
+          };
+        }),
+      [okFriend.title, failFriend.title],
+    );
+
+    // 加载成功：头像容器圆形且彻底透明、兜底首字隐藏、卡片无边框
+    expect(okState!.wrapBg).toBe("rgba(0, 0, 0, 0)");
+    expect(Number.parseFloat(okState!.wrapRadius)).toBeGreaterThanOrEqual(24);
+    expect(okState!.fallbackOpacity).toBe("0");
+    expect(okState!.imgOpacity).toBe("1");
+    expect(okState!.articleBorderWidth).toBe("0px");
+
+    // 加载失败：隐藏破损图、显示兜底首字并补齐主题淡底
+    expect(failState!.wrapBg).not.toBe("rgba(0, 0, 0, 0)");
+    expect(failState!.fallbackOpacity).toBe("1");
+    expect(failState!.imgOpacity).toBe("0");
+
+    // 悬浮高亮：采用主题色背景切换且保持无边框
+    await okCard.hover();
+    await page.waitForTimeout(250);
+    const hovered = await okCard.locator("article").evaluate((el) => ({
+      bg: getComputedStyle(el).backgroundColor,
+      borderWidth: getComputedStyle(el).borderTopWidth,
+    }));
+    expect(hovered.borderWidth).toBe("0px");
+    expect(hovered.bg).not.toBe(okState!.articleBg);
+  });
+
   test("RSS、Robots 与 404 页面正常响应", async ({ request, page }) => {
     const rss = await request.get("/rss.xml");
     expect(rss.status()).toBe(200);
