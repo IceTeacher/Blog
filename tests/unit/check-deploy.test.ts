@@ -95,6 +95,30 @@ describe("EdgeOne 线上部署冒烟脚本 checkDeploy", () => {
     expect(errors.some((item) => item.includes("/_astro/client.abc123.js"))).toBe(true);
   });
 
+  test("启用 requireAnalytics 时应拦截漏注入统计脚本的首页并在完整注入时通过", async () => {
+    const missing = createMockFetcher();
+    const missingErrors = await checkDeploy("https://www.rainafter.cn/", {
+      fetcher: missing.fetcher,
+      attempts: 1,
+      requireAnalytics: true,
+    });
+    expect(missingErrors.some((item) => item.includes("analytics-runtime-config"))).toBe(true);
+    expect(missingErrors.some((item) => item.includes('data-analytics-provider="umami"'))).toBe(true);
+
+    const present = createMockFetcher({
+      "/": {
+        status: 200,
+        body: '<!doctype html><title>雨后初晴社</title><script data-analytics-provider="umami"></script><script id="analytics-runtime-config">{}</script><script type="module" src="/_astro/client.abc123.js"></script>',
+      },
+    });
+    const okErrors = await checkDeploy("https://www.rainafter.cn/", {
+      fetcher: present.fetcher,
+      attempts: 1,
+      requireAnalytics: true,
+    });
+    expect(okErrors).toEqual([]);
+  });
+
   test("边缘节点短暂传播失败后可通过重试收敛成功", async () => {
     let calls = 0;
     const base = createMockFetcher();

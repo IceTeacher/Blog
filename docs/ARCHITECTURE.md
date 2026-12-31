@@ -117,8 +117,10 @@ src/modules/comments/
     ├── config.ts            # 版本号与脚本地址解析器（支持 PUBLIC_TWIKOO_VERSION / PUBLIC_TWIKOO_SCRIPT_URL）
     ├── loader.ts            # 单例脚本加载器（幂等防重复注入、错误重试与超时保护）
     ├── twikoo-element.ts    # <twikoo-comments> 视口懒加载 Web Component（含卸载清理）
-    ├── TwikooWidget.astro   # 挂载容器 + 按需引入 theme.css
-    └── theme.css            # @layer comments 主题令牌适配层（自动跟随 --hue 与 .dark）
+    ├── TwikooWidget.astro   # 挂载容器 + 按需引入 theme.css / comments.css / panels.css
+    ├── theme.css            # 令牌定义、输入表单、按钮阶梯、排序与分页适配层
+    ├── comments.css         # 评论卡片、圆形头像、管理员操作栏、无边框标签与楼中楼样式层
+    └── panels.css           # OwO 表情面板、评论代码块与管理面板深色覆层样式层
 ```
 
 ### EdgeOne Pages 无提交升级机制
@@ -130,7 +132,7 @@ src/modules/comments/
 ```text
 src/modules/analytics/
 ├── types.ts                 # 统计配置、加载策略与序列化载荷契约
-├── config.ts                # siteConfig.analytics 默认源 + PUBLIC_* 环境变量白名单校验
+├── config.ts                # PUBLIC_* 环境变量白名单校验与可选默认值回退
 ├── AnalyticsHead.astro      # BaseLayout <head> 唯一挂载入口（全节点带 transition-persist）
 ├── clarity-loader.ts        # Clarity Post-Load 空闲分片调度器（避让 vt-cover-active）
 ├── web-vitals-bridge.ts     # 主线程被动 PerformanceObserver 采集（修复 Worker 丢失 LCP/CLS/INP）

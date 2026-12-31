@@ -51,9 +51,15 @@ function resolveSiteOrigin(): string {
 export const SITE_ORIGIN = resolveSiteOrigin();
 
 /**
- * 生产构建默认统计解析配置（与 `siteConfig.analytics` 同源，不依赖外部环境变量）
+ * 生产构建统计解析配置（与当前进程注入的 `PUBLIC_*` 变量同源）
  */
-export const defaultProdAnalytics = resolveAnalyticsConfig({ PROD: true });
+export const defaultProdAnalytics = resolveAnalyticsConfig({
+  PROD: true,
+  PUBLIC_ANALYTICS_ENABLE: process.env.PUBLIC_ANALYTICS_ENABLE,
+  PUBLIC_CLARITY_ID: process.env.PUBLIC_CLARITY_ID,
+  PUBLIC_UMAMI_SCRIPT_URL: process.env.PUBLIC_UMAMI_SCRIPT_URL,
+  PUBLIC_UMAMI_WEBSITE_ID: process.env.PUBLIC_UMAMI_WEBSITE_ID,
+});
 
 function stripYamlQuotes(raw: string): string {
   const trimmed = raw.trim();

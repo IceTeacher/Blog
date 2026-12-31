@@ -61,7 +61,7 @@ export function scanTestHygiene(source: string, relPath: string, literals: SiteC
         file: relPath,
         line: lineNo,
         rule: "hardcoded-analytics-id",
-        message: "禁止硬编码生产 clarityId 字面量（请从 tests/helpers/site-data.ts 引用 siteConfig.analytics）",
+        message: "禁止硬编码生产 clarityId 字面量（请使用虚构测试样本或从环境变量同源派生）",
       });
     }
 
@@ -70,7 +70,7 @@ export function scanTestHygiene(source: string, relPath: string, literals: SiteC
         file: relPath,
         line: lineNo,
         rule: "hardcoded-analytics-id",
-        message: "禁止硬编码生产 umami.websiteId 字面量（请从 tests/helpers/site-data.ts 引用 siteConfig.analytics）",
+        message: "禁止硬编码生产 umami.websiteId 字面量（请使用虚构测试样本或从环境变量同源派生）",
       });
     }
   }

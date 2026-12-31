@@ -98,6 +98,11 @@ test.describe("双站点统计模块化、Partytown Worker 与站内搜索 Worke
 
     const umamiCfg = defaultProdAnalytics.umami;
     const clarityCfg = defaultProdAnalytics.clarity;
+    // Why: CI E2E 显式注入虚构测试统计变量，必须强制全链路覆盖，防止未来配置变动导致统计断言静默跳过。
+    if (process.env.CI || process.env.PUBLIC_CLARITY_ID || process.env.PUBLIC_UMAMI_WEBSITE_ID) {
+      expect(umamiCfg).not.toBeNull();
+      expect(clarityCfg).not.toBeNull();
+    }
     const umamiOrigin = umamiCfg ? new URL(umamiCfg.src).origin : null;
     const clarityOrigin = clarityCfg ? new URL(clarityCfg.tagBaseUrl).origin : null;
 
@@ -189,7 +194,7 @@ test.describe("双站点统计模块化、Partytown Worker 与站内搜索 Worke
 
     await page.goto("/");
 
-    // 1. 实证 Umami 被 Partytown 接管执行且首页 PV 成功送达
+    // 1. 实证 Umami 被 Partytown 接管执行且首页 PV 成功送达；未配置统计变量时绝不注入脚本
     if (umamiCfg) {
       await expect(page.locator('script[data-analytics-provider="umami"]')).toHaveAttribute("type", "text/partytown-x");
       await expect
@@ -208,6 +213,8 @@ test.describe("双站点统计模块化、Partytown Worker 与站内搜索 Worke
           timeout: 8000,
         })
         .toBe(true);
+    } else {
+      await expect(page.locator('script[data-analytics-provider="umami"]')).toHaveCount(0);
     }
 
     // 等待浏览器记录首页 LCP/FCP，确保后续切页结算的性能包包含真实指标
@@ -217,6 +224,8 @@ test.describe("双站点统计模块化、Partytown Worker 与站内搜索 Worke
     if (clarityCfg) {
       await expect.poll(() => clarityRequests.length, { timeout: 8000 }).toBe(1);
       expect(clarityRequests[0]).toContain(buildClarityTagUrl(clarityCfg.projectId, clarityCfg.tagBaseUrl));
+    } else if (!umamiCfg) {
+      await expect(page.locator("#analytics-runtime-config")).toHaveCount(0);
     }
 
     // 3. 实证原地壳层换页（/ -> /about/）时沙箱 iframe 存活、旧页性能信标标题不串页

@@ -2,7 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { siteConfig } from "@config/site";
 import {
-  DEFAULT_CLARITY_TAG_BASE_URL,
   buildClarityTagUrl,
   deriveUmamiApiEndpoint,
   isLoopbackHostname,
@@ -23,7 +22,7 @@ import { PARTYTOWN_LIB_PATH } from "@plugins/astro-partytown";
 import { describe, expect, it } from "vitest";
 
 describe("双站点统计配置解析与安全校验", () => {
-  it("未传环境变量时应回退至默认配置、遵循 PROD 开关且兼容仓库 siteConfig.analytics", () => {
+  it("未传环境变量时应遵循 PROD 开关、支持显式默认值且源码默认零统计挂载", () => {
     const mockDefaults = {
       clarityId: "demo_clarity1",
       umami: {
@@ -44,28 +43,14 @@ describe("双站点统计配置解析与安全校验", () => {
     const devCfg = resolveAnalyticsConfig({ PROD: false }, mockDefaults);
     expect(devCfg.enable).toBe(false);
 
-    // 同源校验仓库当前 siteConfig.analytics 可正常解析且派生地址一致（不硬编码具体域名/ID）
+    // 源码 siteConfig.analytics 默认不内置生产统计 ID，未传环境变量时应保持零统计挂载
     const repoProdCfg = resolveAnalyticsConfig({ PROD: true });
     expect(repoProdCfg.enable).toBe(true);
     expect(repoProdCfg.partytownLib).toBe(PARTYTOWN_LIB_PATH);
-
-    const payload = toAnalyticsRuntimePayload(repoProdCfg);
-    if (siteConfig.analytics?.clarityId) {
-      expect(repoProdCfg.clarity?.projectId).toBe(siteConfig.analytics.clarityId);
-      expect(payload.clarity?.tagUrl).toBe(`${DEFAULT_CLARITY_TAG_BASE_URL}${siteConfig.analytics.clarityId}`);
-    } else {
-      expect(repoProdCfg.clarity).toBeNull();
-    }
-
-    if (siteConfig.analytics?.umami?.src && siteConfig.analytics.umami.websiteId) {
-      const expectedEndpoint = deriveUmamiApiEndpoint(siteConfig.analytics.umami.src);
-      expect(repoProdCfg.umami?.src).toBe(siteConfig.analytics.umami.src);
-      expect(repoProdCfg.umami?.websiteId).toBe(siteConfig.analytics.umami.websiteId);
-      expect(repoProdCfg.umami?.apiEndpoint).toBe(expectedEndpoint);
-      expect(payload.umami?.apiEndpoint).toBe(expectedEndpoint);
-    } else {
-      expect(repoProdCfg.umami).toBeNull();
-    }
+    expect(siteConfig.analytics).toBeUndefined();
+    expect(repoProdCfg.clarity).toBeNull();
+    expect(repoProdCfg.umami).toBeNull();
+    expect(toAnalyticsRuntimePayload(repoProdCfg)).toEqual({ partytownLib: PARTYTOWN_LIB_PATH });
   });
 
   it("应支持通过 PUBLIC_* 环境变量覆盖、裁剪空白及单项禁用", () => {

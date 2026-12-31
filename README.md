@@ -115,9 +115,9 @@ pnpm run sync:image-dims
 | `PUBLIC_TWIKOO_VERSION`    | `2.0.20`                   | Twikoo 评论系统前端版本号。升级 Twikoo 前端时只需在 GitHub Variables 修改该变量并手动触发一次 `CI & Deploy` 即可。 |
 | `PUBLIC_TWIKOO_SCRIPT_URL` | 留空（使用 npmmirror CDN） | 可选自定义 Twikoo 前端脚本完整 URL；配置后优先于 `PUBLIC_TWIKOO_VERSION` 默认 CDN 地址。                           |
 | `PUBLIC_ANALYTICS_ENABLE`  | 跟随构建模式（生产开）     | 双统计总开关，支持 `true`/`false`/`on`/`off`/`1`/`0`。                                                             |
-| `PUBLIC_CLARITY_ID`        | `src/config/site.ts` 默认  | 覆盖 Microsoft Clarity 项目 ID；设为 `false`/`off`/`0` 可单独关闭 Clarity。                                        |
-| `PUBLIC_UMAMI_SCRIPT_URL`  | `src/config/site.ts` 默认  | 覆盖 Umami 脚本完整 URL（白名单校验 `http(s)://` 或根路径 `/`）。                                                  |
-| `PUBLIC_UMAMI_WEBSITE_ID`  | `src/config/site.ts` 默认  | 覆盖 Umami 站点 UUID；设为 `false`/`off`/`0` 可单独关闭 Umami。                                                    |
+| `PUBLIC_CLARITY_ID`        | 留空（不启用）             | Microsoft Clarity 项目 ID（在 GitHub `production` Variables 中配置；设为 `false`/`off`/`0` 可关闭）。              |
+| `PUBLIC_UMAMI_SCRIPT_URL`  | 留空（不启用）             | Umami 脚本完整 URL（在 GitHub `production` Variables 中配置，白名单校验 `http(s)://` 或根路径 `/`）。              |
+| `PUBLIC_UMAMI_WEBSITE_ID`  | 留空（不启用）             | Umami 站点 UUID（在 GitHub `production` Variables 中配置；设为 `false`/`off`/`0` 可关闭）。                        |
 
 > 本地应急部署命令：`pnpm run deploy:edgeone -- -n <项目名> -t "$(cat ~/.config/edgeone-token)"`（令牌文件请置于仓库外并设为 `600` 权限）。
 

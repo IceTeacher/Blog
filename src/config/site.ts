@@ -22,7 +22,11 @@ export const defaultFavicons: Favicon[] = [
 ];
 
 /**
- * 站点基础配置（集中维护标题、主题色、横幅、备案与统计参数）
+ * 站点基础配置（集中维护标题、主题色、横幅与备案参数）
+ *
+ * Why: 双站点统计实例（Clarity / Umami）不再硬编码于公开源码，统一通过构建环境变量
+ * `PUBLIC_CLARITY_ID`、`PUBLIC_UMAMI_SCRIPT_URL` 与 `PUBLIC_UMAMI_WEBSITE_ID`
+ * （GitHub Actions `production` Environment Variables）按需注入。
  */
 export const siteConfig: SiteConfig = {
   title: "雨后初晴社",
@@ -50,13 +54,6 @@ export const siteConfig: SiteConfig = {
   icp: {
     text: "豫ICP备19036546号-1",
     url: "https://beian.miit.gov.cn/",
-  },
-  analytics: {
-    clarityId: "example-clarity-id",
-    umami: {
-      src: "https://umami.example.com/script.js",
-      websiteId: "00000000-0000-0000-0000-000000000000",
-    },
   },
 };
 

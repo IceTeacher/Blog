@@ -149,8 +149,8 @@ export function shouldRunAnalyticsOnHost(hostname: string, forceLocal = false): 
 /**
  * 生成完整双站点统计解析配置
  *
- * Why: 默认读取 `siteConfig.analytics` 保持单一配置源，同时允许在 EdgeOne Pages 等部署平台
- * 通过 `PUBLIC_*` 环境变量零代码提交切换统计实例或关闭预览环境统计。
+ * Why: 默认通过 `PUBLIC_*` 构建环境变量注入统计实例（源码不内置生产统计 ID），
+ * 同时保留 `defaults` 参数以便单测或自定义站点显式传入回退配置。
  */
 export function resolveAnalyticsConfig(
   env: AnalyticsEnvInput = readRuntimeAnalyticsEnv(),

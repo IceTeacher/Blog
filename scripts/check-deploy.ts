@@ -17,6 +17,8 @@ export interface CheckDeployOptions {
   attempts?: number;
   delayMs?: number;
   timeoutMs?: number;
+  /** 生产环境强制校验首页已挂载统计配置与 Umami 脚本，防止 CI Variables 漏配导致静默失活 */
+  requireAnalytics?: boolean;
 }
 
 interface ProbeRule {
@@ -81,7 +83,13 @@ const PROBES: readonly ProbeRule[] = [
   { path: "/__edgeone-smoke-404__/", status: 404 },
 ];
 
-async function probeOnce(base: URL, cookie: string, fetcher: DeployFetcher, timeoutMs: number): Promise<string[]> {
+async function probeOnce(
+  base: URL,
+  cookie: string,
+  fetcher: DeployFetcher,
+  timeoutMs: number,
+  requireAnalytics: boolean,
+): Promise<string[]> {
   const errors: string[] = [];
   const headers: Record<string, string> = cookie ? { cookie } : {};
   let astroAssetPath: string | null = null;
@@ -107,6 +115,14 @@ async function probeOnce(base: URL, cookie: string, fetcher: DeployFetcher, time
         }
         if (probe.path === "/") {
           astroAssetPath = body.match(ASTRO_ASSET_PATTERN)?.[1] ?? null;
+          if (requireAnalytics) {
+            if (!body.includes('id="analytics-runtime-config"')) {
+              errors.push("首页 HTML 缺少 #analytics-runtime-config（生产统计变量可能未注入）");
+            }
+            if (!body.includes('data-analytics-provider="umami"')) {
+              errors.push('首页 HTML 缺少 data-analytics-provider="umami" 脚本');
+            }
+          }
         }
       }
     } catch (error) {
@@ -143,7 +159,13 @@ async function probeOnce(base: URL, cookie: string, fetcher: DeployFetcher, time
  */
 export async function checkDeploy(
   address: string,
-  { fetcher = fetch, attempts = 6, delayMs = 10_000, timeoutMs = 15_000 }: CheckDeployOptions = {},
+  {
+    fetcher = fetch,
+    attempts = 6,
+    delayMs = 10_000,
+    timeoutMs = 15_000,
+    requireAnalytics = false,
+  }: CheckDeployOptions = {},
 ): Promise<string[]> {
   let base: URL;
   try {
@@ -170,7 +192,7 @@ export async function checkDeploy(
 
   let errors: string[] = [];
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
-    errors = await probeOnce(base, cookie, fetcher, timeoutMs);
+    errors = await probeOnce(base, cookie, fetcher, timeoutMs, requireAnalytics);
     if (errors.length === 0) return [];
     if (attempt < attempts) await sleep(delayMs);
   }
@@ -183,15 +205,16 @@ if (isMain) {
   const { values } = parseArgs({
     options: {
       url: { type: "string" },
+      "require-analytics": { type: "boolean", default: false },
     },
   });
 
   if (!values.url) {
-    console.error("用法：node scripts/check-deploy.ts --url <站点根地址>");
+    console.error("用法：node scripts/check-deploy.ts --url <站点根地址> [--require-analytics]");
     process.exit(1);
   }
 
-  const errors = await checkDeploy(values.url);
+  const errors = await checkDeploy(values.url, { requireAnalytics: Boolean(values["require-analytics"]) });
   const origin = new URL(values.url).origin;
   if (errors.length > 0) {
     console.error(`[check:deploy] 部署冒烟失败（${origin}）：`);

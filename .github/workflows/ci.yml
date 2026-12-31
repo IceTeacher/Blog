@@ -101,11 +101,20 @@ jobs:
         with:
           playwright: "true"
 
-      # WHY：E2E 始终使用仓库默认确定性构建（不注入外部覆盖的 PUBLIC_* 变量），避免线上统计覆盖值干扰测试断言。
+      # WHY：源码不再内置生产统计 ID；E2E 注入确定性虚构测试变量，确保 Partytown Worker、
+      # Web Vitals 性能信标与 Clarity 空闲调度在 CI 全链路实测执行而不被静默跳过。
       - name: Build static site for E2E
+        env:
+          PUBLIC_CLARITY_ID: e2e_clarity_test
+          PUBLIC_UMAMI_SCRIPT_URL: https://umami.e2e.invalid/script.js
+          PUBLIC_UMAMI_WEBSITE_ID: 11111111-2222-4333-8444-555555555555
         run: pnpm run build
 
       - name: Run Playwright E2E tests
+        env:
+          PUBLIC_CLARITY_ID: e2e_clarity_test
+          PUBLIC_UMAMI_SCRIPT_URL: https://umami.e2e.invalid/script.js
+          PUBLIC_UMAMI_WEBSITE_ID: 11111111-2222-4333-8444-555555555555
         run: pnpm run test:e2e
 
       - name: Upload Playwright failure artifacts
@@ -143,8 +152,8 @@ jobs:
       - name: Set up workspace
         uses: ./.github/actions/setup
 
-      # WHY：切至 GitHub Actions 构建直传后，无提交升级 Twikoo 或调整统计配置通过 GitHub vars + workflow_dispatch 完成；
-      # 未配置的空变量会自动回退源码默认值。
+      # WHY：生产统计 ID 与 Twikoo 版本均由 GitHub production Variables 注入，源码不保留敏感/私有统计标识；
+      # 未配置的统计变量会自动跳过挂载，Twikoo 版本留空则回退源码内置稳定版本。
       - name: Build production static site
         env:
           PUBLIC_TWIKOO_VERSION: ${{ vars.PUBLIC_TWIKOO_VERSION }}
@@ -214,4 +223,4 @@ jobs:
       - name: Smoke test production
         env:
           SITE_URL: ${{ vars.SITE_URL || 'https://www.rainafter.cn/' }}
-        run: node scripts/check-deploy.ts --url "$SITE_URL"
+        run: node scripts/check-deploy.ts --url "$SITE_URL" --require-analytics
