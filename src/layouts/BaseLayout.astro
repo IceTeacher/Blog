@@ -1,7 +1,7 @@
 ---
-import "@fontsource/roboto/400.css";
-import "@fontsource/roboto/500.css";
-import "@fontsource/roboto/700.css";
+import "@fontsource/roboto/latin-400.css";
+import "@fontsource/roboto/latin-500.css";
+import "@fontsource/roboto/latin-700.css";
 import "@styles/global.css";
 
 import { ClientRouter } from "astro:transitions";
@@ -70,7 +70,7 @@ const websiteJsonLd = !setOGTypeArticle
 <!doctype html>
 <html
   lang={siteLang}
-  class="bg-(--page-bg) transition"
+  class="bg-(--page-bg) transition-colors"
   style={`--hue: ${configHue}; --page-width: ${PAGE_WIDTH}rem; --banner-height: ${BANNER_HEIGHT}vh; --banner-height-home: ${BANNER_HEIGHT_HOME}vh; --banner-offset: ${bannerOffset};`}
 >
   <head>
@@ -81,6 +81,8 @@ const websiteJsonLd = !setOGTypeArticle
     <meta name="author" content={profileConfig.name} />
     <meta name="generator" content={Astro.generator} />
     <link rel="canonical" href={canonicalUrl} />
+    <link rel="preconnect" href="https://resource.rainafter.cn" crossorigin />
+    <link rel="dns-prefetch" href="https://resource.rainafter.cn" />
 
     <!-- OpenGraph / Twitter 社交元数据（全部使用绝对 URL 保障爬虫解析） -->
     <meta property="og:site_name" content={siteConfig.title} />
@@ -153,7 +155,7 @@ const websiteJsonLd = !setOGTypeArticle
     <AnalyticsHead />
   </head>
 
-  <body class:list={["min-h-screen transition", { "is-home": isHomePage, "enable-banner": enableBanner }]}>
+  <body class:list={["min-h-screen", { "is-home": isHomePage, "enable-banner": enableBanner }]}>
     <div id="config-carrier" data-hue={configHue} class="hidden"></div>
     <slot />
 

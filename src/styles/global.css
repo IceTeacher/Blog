@@ -1,7 +1,6 @@
 @layer theme, base, components, utilities, prose, comments;
 
 @import "tailwindcss";
-@plugin "@tailwindcss/typography";
 
 /* Why: 采用基于类名（`html.dark`）的显式深色模式变体，便于主题切换器控制亮/暗/跟随系统三种状态 */
 @custom-variant dark (&:where(.dark, .dark *));

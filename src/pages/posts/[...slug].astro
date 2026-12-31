@@ -12,9 +12,14 @@ import MainGridLayout from "@layouts/MainGridLayout.astro";
 import CommentSection from "@modules/comments/CommentSection.astro";
 import { getSortedPosts } from "@utils/content-utils";
 import { formatDateToISO } from "@utils/date-utils";
-import { hasMathSyntax } from "@utils/markdown-utils";
+import { detectMarkdownFeatures } from "@utils/markdown-utils";
+import { POST_COVER_SIZES, POST_COVER_WIDTHS } from "@utils/image-cdn";
 import { formatAspectRatio, getImageDimensions } from "@utils/image-dimensions";
 import { getDir, getPostCommentPath, getPostUrlBySlug, toAbsoluteUrl } from "@utils/url-utils";
+import admonitionsCssUrl from "@styles/admonitions.css?url";
+import codeFontsCssUrl from "@styles/code-fonts.css?url";
+import githubCardCssUrl from "@styles/github-card.css?url";
+import poemCardCssUrl from "@styles/poem-card.css?url";
 import katexCssUrl from "katex/dist/katex.min.css?url";
 import IconChevronLeft from "~icons/material-symbols/chevron-left-rounded";
 import IconChevronRight from "~icons/material-symbols/chevron-right-rounded";
@@ -35,7 +40,7 @@ const { Content, headings, remarkPluginFrontmatter } = await render(entry);
 
 const words = Number(remarkPluginFrontmatter.words ?? 0);
 const minutes = Number(remarkPluginFrontmatter.minutes ?? 1);
-const needsKatex = hasMathSyntax(entry.body);
+const mdFeatures = detectMarkdownFeatures(entry.body);
 
 const siteOrigin = Astro.site?.href ?? "https://www.rainafter.cn/";
 const articleUrl = new URL(getPostUrlBySlug(slug), siteOrigin).href;
@@ -93,14 +98,20 @@ const jsonLd = {
   headings={headings}
 >
   <script is:inline slot="head" type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
-  {needsKatex && <link slot="head" rel="stylesheet" href={katexCssUrl} />}
+  {mdFeatures.hasCode && (
+    <link slot="head" rel="stylesheet" href={codeFontsCssUrl} media="print" onload="this.media = 'all'" />
+  )}
+  {mdFeatures.hasAdmonition && <link slot="head" rel="stylesheet" href={admonitionsCssUrl} />}
+  {mdFeatures.hasGithub && <link slot="head" rel="stylesheet" href={githubCardCssUrl} />}
+  {mdFeatures.hasPoem && <link slot="head" rel="stylesheet" href={poemCardCssUrl} />}
+  {mdFeatures.hasMath && <link slot="head" rel="stylesheet" href={katexCssUrl} />}
 
   <div class="relative mb-4 flex w-full overflow-hidden rounded-(--radius-large)">
     <article id="post-container" data-vt-post={slug} class="card-base relative z-10 w-full px-6 pt-6 pb-4 md:px-9">
       <!-- 字数与预计阅读时间（随文章头轻微错峰浮现，避免从底端逆向穿越标题/Meta） -->
       <div
         data-vt-stagger
-        class="onload-animation mb-3 flex flex-row gap-5 text-black/30 transition dark:text-white/30"
+        class="onload-animation mb-3 flex flex-row gap-5 text-black/60 transition-colors dark:text-white/55"
       >
         <div class="flex flex-row items-center">
           <div class="mr-2 flex h-6 w-6 items-center justify-center rounded-md bg-black/5 text-black/50 transition dark:bg-white/10 dark:text-white/50">
@@ -155,6 +166,8 @@ const jsonLd = {
           alt={`${entry.data.title} 的文章封面`}
           width={coverDims?.width}
           height={coverDims?.height}
+          widths={POST_COVER_WIDTHS}
+          sizes={POST_COVER_SIZES}
           aspectRatio={coverAspectRatio}
           coverTransition={slug}
           class="banner-container onload-animation mb-8 rounded-xl"
