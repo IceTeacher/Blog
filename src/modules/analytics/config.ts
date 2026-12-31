@@ -2,11 +2,6 @@ import { siteConfig } from "@config/site";
 import type { AnalyticsDefaults, AnalyticsEnvInput, AnalyticsRuntimePayload, ResolvedAnalyticsConfig } from "./types";
 
 /**
- * Partytown 运行时静态资源默认挂载前缀（与 `src/plugins/astro-partytown.ts` 保持一致）
- */
-export const DEFAULT_PARTYTOWN_LIB_PATH = "/~partytown/";
-
-/**
  * Microsoft Clarity 官方标签脚本基准地址
  */
 export const DEFAULT_CLARITY_TAG_BASE_URL = "https://www.clarity.ms/tag/";
@@ -15,10 +10,10 @@ export const DEFAULT_CLARITY_TAG_BASE_URL = "https://www.clarity.ms/tag/";
  * Clarity 在 `window.load` 后的首屏 LCP 稳定缓冲时间（ms）
  *
  * Why: 实机 4× CPU 移动端火焰图显示，若在 `window.load` 后首个空闲片立即注入 74.3 KB `clarity.js`，
- * 其评估长任务（~80ms）仍可能抢在懒加载首图 LCP（~916–1036ms）之前执行；
- * 增加 1200ms 缓冲（首次用户交互可立即唤醒）可将 Clarity 彻底移出移动端首屏关键渲染窗口。
+ * 其评估长任务（~80ms）与第三方 Cookie 会干扰移动端首屏指标与 Best Practices；
+ * 增加 2500ms 缓冲（首次用户交互可立即唤醒）可将 Clarity 彻底移出移动端首屏关键渲染窗口。
  */
-export const DEFAULT_CLARITY_POST_LOAD_DELAY_MS = 1200;
+export const DEFAULT_CLARITY_POST_LOAD_DELAY_MS = 2500;
 
 /**
  * Clarity 空闲调度最大等待超时（ms），确保长期高负载页面最终仍能完成上报激活
@@ -164,7 +159,6 @@ export function resolveAnalyticsConfig(
 
   return {
     enable,
-    partytownLib: DEFAULT_PARTYTOWN_LIB_PATH,
     clarity: clarityId
       ? {
           enable: true,
@@ -182,7 +176,7 @@ export function resolveAnalyticsConfig(
             src: umamiSrc,
             apiEndpoint: deriveUmamiApiEndpoint(umamiSrc),
             websiteId: umamiWebsiteId,
-            strategy: "worker",
+            strategy: "idle",
             performance: true,
           }
         : null,
@@ -194,7 +188,6 @@ export function resolveAnalyticsConfig(
  */
 export function toAnalyticsRuntimePayload(config: ResolvedAnalyticsConfig): AnalyticsRuntimePayload {
   return {
-    partytownLib: config.partytownLib,
     ...(config.clarity
       ? {
           clarity: {
@@ -208,6 +201,7 @@ export function toAnalyticsRuntimePayload(config: ResolvedAnalyticsConfig): Anal
     ...(config.umami
       ? {
           umami: {
+            src: config.umami.src,
             websiteId: config.umami.websiteId,
             apiEndpoint: config.umami.apiEndpoint,
             performance: config.umami.performance,

@@ -18,7 +18,6 @@ import {
   computeInpFromInteractions,
   normalizeSameOriginReferrer,
 } from "@modules/analytics/web-vitals-bridge";
-import { PARTYTOWN_LIB_PATH } from "@plugins/astro-partytown";
 import { describe, expect, it } from "vitest";
 
 describe("双站点统计配置解析与安全校验", () => {
@@ -32,13 +31,12 @@ describe("双站点统计配置解析与安全校验", () => {
     };
     const mockProdCfg = resolveAnalyticsConfig({ PROD: true }, mockDefaults);
     expect(mockProdCfg.enable).toBe(true);
-    expect(mockProdCfg.partytownLib).toBe(PARTYTOWN_LIB_PATH);
     expect(mockProdCfg.clarity?.projectId).toBe(mockDefaults.clarityId);
     expect(mockProdCfg.clarity?.strategy).toBe("idle");
     expect(mockProdCfg.umami?.src).toBe(mockDefaults.umami.src);
     expect(mockProdCfg.umami?.websiteId).toBe(mockDefaults.umami.websiteId);
     expect(mockProdCfg.umami?.apiEndpoint).toBe("https://stats.example.test/api/send");
-    expect(mockProdCfg.umami?.strategy).toBe("worker");
+    expect(mockProdCfg.umami?.strategy).toBe("idle");
 
     const devCfg = resolveAnalyticsConfig({ PROD: false }, mockDefaults);
     expect(devCfg.enable).toBe(false);
@@ -46,11 +44,10 @@ describe("双站点统计配置解析与安全校验", () => {
     // 源码 siteConfig.analytics 默认不内置生产统计 ID，未传环境变量时应保持零统计挂载
     const repoProdCfg = resolveAnalyticsConfig({ PROD: true });
     expect(repoProdCfg.enable).toBe(true);
-    expect(repoProdCfg.partytownLib).toBe(PARTYTOWN_LIB_PATH);
     expect(siteConfig.analytics).toBeUndefined();
     expect(repoProdCfg.clarity).toBeNull();
     expect(repoProdCfg.umami).toBeNull();
-    expect(toAnalyticsRuntimePayload(repoProdCfg)).toEqual({ partytownLib: PARTYTOWN_LIB_PATH });
+    expect(toAnalyticsRuntimePayload(repoProdCfg)).toEqual({});
   });
 
   it("应支持通过 PUBLIC_* 环境变量覆盖、裁剪空白及单项禁用", () => {

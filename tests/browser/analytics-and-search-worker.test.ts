@@ -9,19 +9,22 @@ import {
   resetClarityLoaderForTest,
   scheduleClarityLoader,
 } from "@modules/analytics/clarity-loader";
+import { ensureUmamiQueue, resetUmamiLoaderForTest, scheduleUmamiLoader } from "@modules/analytics/umami-loader";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 registerSiteSearch();
 
 beforeEach(() => {
   document.body.innerHTML = "";
-  document.head.querySelectorAll("script[data-clarity-tag]").forEach((el) => {
+  document.head.querySelectorAll('script[data-clarity-tag], script[data-analytics-provider="umami"]').forEach((el) => {
     el.remove();
   });
   document.documentElement.classList.remove("vt-cover-active");
   resetClarityLoaderForTest();
+  resetUmamiLoaderForTest();
   resetPagefindEngineForTest();
   delete window.clarity;
+  delete (window as unknown as { umami?: unknown }).umami;
   delete window.pagefind;
 });
 
@@ -93,6 +96,37 @@ describe("Clarity 空闲延迟调度与视图过渡避让", () => {
       },
       { timeout: 1000 },
     );
+  });
+
+  it("Umami 应缓冲早期 track 调用，并在空闲期异步幂等注入脚本且零 Partytown 依赖", async () => {
+    const queueApi = ensureUmamiQueue();
+    queueApi.track("early-event", { from: "test" });
+
+    scheduleUmamiLoader({
+      src: "https://example.invalid/umami-script.js",
+      websiteId: "11111111-2222-4333-8444-555555555555",
+      idleTimeoutMs: 50,
+    });
+
+    await vi.waitFor(
+      () => {
+        expect(document.head.querySelectorAll('script[data-analytics-provider="umami"]')).toHaveLength(1);
+      },
+      { timeout: 1500 },
+    );
+
+    const injected = document.head.querySelector<HTMLScriptElement>('script[data-analytics-provider="umami"]')!;
+    expect(injected.src).toBe("https://example.invalid/umami-script.js");
+    expect(injected.dataset.websiteId).toBe("11111111-2222-4333-8444-555555555555");
+    expect(injected.async).toBe(true);
+
+    const trackSpy = vi.fn();
+    (window as unknown as { umami?: { track: typeof trackSpy; identify: () => void } }).umami = {
+      track: trackSpy,
+      identify: vi.fn(),
+    };
+    injected.dispatchEvent(new Event("load"));
+    expect(trackSpy).toHaveBeenCalledWith("early-event", { from: "test" });
   });
 });
 

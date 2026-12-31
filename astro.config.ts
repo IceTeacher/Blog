@@ -16,7 +16,6 @@ import remarkMath from "remark-math";
 import remarkSectionize from "remark-sectionize";
 import Icons from "unplugin-icons/vite";
 import { expressiveCodeConfig } from "./src/config/site";
-import { createPartytownIntegration } from "./src/plugins/astro-partytown";
 import { pluginCustomCopyButton } from "./src/plugins/expressive-code/custom-copy-button";
 import { pluginLanguageBadge } from "./src/plugins/expressive-code/language-badge";
 import { AdmonitionComponent } from "./src/plugins/rehype-component-admonition";
@@ -82,13 +81,15 @@ export default defineConfig({
           insHue: "180",
           markHue: "250",
         },
+        lineNumbers: {
+          foreground: "#8b949e",
+        },
       },
       frames: {
         showCopyToClipboardButton: false,
       },
     }),
     sitemap(),
-    createPartytownIntegration(),
   ],
   markdown: {
     processor: unified({

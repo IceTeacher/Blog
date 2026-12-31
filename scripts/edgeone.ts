@@ -50,7 +50,6 @@ export const REQUIRED_DIST_FILES = [
   "sitemap-index.xml",
   "pagefind/pagefind-entry.json",
   "fonts/ChenYuluoyan.woff2",
-  "~partytown/partytown.js",
 ] as const;
 
 export const IMMUTABLE_HEADER_SOURCES = [
@@ -65,7 +64,6 @@ export const NON_IMMUTABLE_HEADER_SOURCES = [
   "/pagefind/pagefind-worker.js",
   "/pagefind/wasm.unknown.pagefind",
   "/fonts/*",
-  "/~partytown/*",
 ] as const;
 
 export interface EdgeoneHeaderEntry {

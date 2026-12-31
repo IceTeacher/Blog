@@ -23,7 +23,6 @@ function createMockFetcher(overrides: Record<string, MockRoute> = {}) {
     "/sitemap-index.xml": { status: 200, body: '<?xml version="1.0"?><sitemapindex></sitemapindex>' },
     "/pagefind/pagefind-entry.json": { status: 200, body: JSON.stringify({ version: "1.6.0", languages: { zh: {} } }) },
     "/fonts/ChenYuluoyan.woff2": { status: 200, body: "wOF2-mock-font" },
-    "/~partytown/partytown.js": { status: 200, body: "/* partytown */" },
     "/__edgeone-smoke-404__/": { status: 404, body: "<h1>404</h1>" },
     "/_astro/client.abc123.js": { status: 200, body: "console.log('ok')" },
     ...overrides,
@@ -103,12 +102,12 @@ describe("EdgeOne 线上部署冒烟脚本 checkDeploy", () => {
       requireAnalytics: true,
     });
     expect(missingErrors.some((item) => item.includes("analytics-runtime-config"))).toBe(true);
-    expect(missingErrors.some((item) => item.includes('data-analytics-provider="umami"'))).toBe(true);
+    expect(missingErrors.some((item) => item.includes('data-analytics-umami="true"'))).toBe(true);
 
     const present = createMockFetcher({
       "/": {
         status: 200,
-        body: '<!doctype html><title>雨后初晴社</title><script data-analytics-provider="umami"></script><script id="analytics-runtime-config">{}</script><script type="module" src="/_astro/client.abc123.js"></script>',
+        body: '<!doctype html><title>雨后初晴社</title><script id="analytics-runtime-config" data-analytics-umami="true">{}</script><script type="module" src="/_astro/client.abc123.js"></script>',
       },
     });
     const okErrors = await checkDeploy("https://www.rainafter.cn/", {

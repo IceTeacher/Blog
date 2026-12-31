@@ -75,11 +75,6 @@ const PROBES: readonly ProbeRule[] = [
     status: 200,
     validateBody: (body) => (body.length > 0 ? null : "ChenYuluoyan.woff2 响应体为空"),
   },
-  {
-    path: "/~partytown/partytown.js",
-    status: 200,
-    validateBody: (body) => (body.length > 0 ? null : "partytown.js 响应体为空"),
-  },
   { path: "/__edgeone-smoke-404__/", status: 404 },
 ];
 
@@ -119,8 +114,8 @@ async function probeOnce(
             if (!body.includes('id="analytics-runtime-config"')) {
               errors.push("首页 HTML 缺少 #analytics-runtime-config（生产统计变量可能未注入）");
             }
-            if (!body.includes('data-analytics-provider="umami"')) {
-              errors.push('首页 HTML 缺少 data-analytics-provider="umami" 脚本');
+            if (!body.includes('data-analytics-umami="true"')) {
+              errors.push('首页 HTML 缺少 data-analytics-umami="true" 统计挂载标记');
             }
           }
         }

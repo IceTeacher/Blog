@@ -40,14 +40,14 @@ export interface ClarityProviderConfig {
 }
 
 /**
- * Umami 运行配置（运行在 Partytown Web Worker 中，Web Vitals 由主线程被动采集补齐）
+ * Umami 运行配置（Post-Load 空闲异步注入 + 主线程被动 Web Vitals 桥接）
  */
 export interface UmamiProviderConfig {
   readonly enable: boolean;
   readonly src: string;
   readonly apiEndpoint: string;
   readonly websiteId: string;
-  readonly strategy: "worker";
+  readonly strategy: "idle";
   readonly performance: boolean;
 }
 
@@ -56,7 +56,6 @@ export interface UmamiProviderConfig {
  */
 export interface ResolvedAnalyticsConfig {
   readonly enable: boolean;
-  readonly partytownLib: string;
   readonly clarity: ClarityProviderConfig | null;
   readonly umami: UmamiProviderConfig | null;
 }
@@ -65,7 +64,6 @@ export interface ResolvedAnalyticsConfig {
  * 序列化写入 `<head>` 配置载体供客户端模块读取的最小载荷
  */
 export interface AnalyticsRuntimePayload {
-  readonly partytownLib: string;
   readonly clarity?: {
     readonly projectId: string;
     readonly tagUrl: string;
@@ -73,6 +71,7 @@ export interface AnalyticsRuntimePayload {
     readonly idleTimeoutMs: number;
   };
   readonly umami?: {
+    readonly src: string;
     readonly websiteId: string;
     readonly apiEndpoint: string;
     readonly performance: boolean;

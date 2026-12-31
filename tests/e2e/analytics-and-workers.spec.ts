@@ -76,8 +76,8 @@ function pickSearchQueryFromPublishedPosts(): string {
   return cjkChars.slice(0, 2) || firstTitle.slice(0, 2);
 }
 
-test.describe("双站点统计模块化、Partytown Worker 与站内搜索 Worker 自证测试", () => {
-  test("Umami 在 Partytown Worker 正常运行、换页沙箱存活、Clarity 空闲激活且搜索零主线程引擎加载", async ({
+test.describe("双站点统计轻量化空闲激活与站内搜索 Worker 自证测试", () => {
+  test("Umami 空闲异步注入（零 Partytown 代理开销）、Clarity 空闲激活且搜索零主线程引擎加载", async ({
     context,
     page,
   }) => {
@@ -194,9 +194,9 @@ test.describe("双站点统计模块化、Partytown Worker 与站内搜索 Worke
 
     await page.goto("/");
 
-    // 1. 实证 Umami 被 Partytown 接管执行且首页 PV 成功送达；未配置统计变量时绝不注入脚本
+    // 1. 实证 Umami 空闲异步注入并送达首页 PV，且零 Partytown 代理与沙箱 iframe
     if (umamiCfg) {
-      await expect(page.locator('script[data-analytics-provider="umami"]')).toHaveAttribute("type", "text/partytown-x");
+      await expect(page.locator('script[data-analytics-provider="umami"]')).toHaveCount(1, { timeout: 8000 });
       await expect
         .poll(
           () => umamiEvents.some((ev) => ev.type === "event" && !ev.payload?.name && ev.payload?.url?.endsWith("/")),
@@ -204,7 +204,7 @@ test.describe("双站点统计模块化、Partytown Worker 与站内搜索 Worke
         )
         .toBe(true);
 
-      // 验证主线程 window.umami.track 经由 Partytown forward 成功在 Worker 执行上报
+      // 验证主线程 window.umami.track 成功上报自定义事件
       await page.evaluate(() => {
         window.umami?.track("custom-ping");
       });
@@ -264,13 +264,13 @@ test.describe("双站点统计模块化、Partytown Worker 与站内搜索 Worke
         })
         .toBe(true);
 
-      expect(await page.evaluate(() => document.body.querySelectorAll('iframe[src*="/~partytown/"]').length)).toBe(1);
+      expect(await page.evaluate(() => document.body.querySelectorAll('iframe[src*="/~partytown/"]').length)).toBe(0);
       expect(
         await page.evaluate(() => document.head.querySelectorAll('script[data-analytics-provider="umami"]').length),
       ).toBe(1);
     }
 
-    // 4. 实证跨壳层换页（/about/ -> /404/ -> /）时沙箱 iframe 仍恒为 1（零丢失）
+    // 4. 实证跨壳层换页（/about/ -> /404/ -> /）后脚本唯一存在且无 Partytown 残留
     await page.evaluate(() => {
       const link = document.createElement("a");
       link.href = "/404/";
@@ -282,18 +282,18 @@ test.describe("双站点统计模块化、Partytown Worker 与站内搜索 Worke
     await page.locator("#e2e-to-404").click();
     await expect(page.locator("h1")).toHaveText("404");
     if (umamiCfg) {
-      expect(await page.evaluate(() => document.body.querySelectorAll('iframe[src*="/~partytown/"]').length)).toBe(1);
+      expect(await page.evaluate(() => document.body.querySelectorAll('iframe[src*="/~partytown/"]').length)).toBe(0);
     }
 
     await page.locator('a[href="/"]').first().click();
     await expect(page).toHaveURL(/\/$/);
     if (umamiCfg) {
-      expect(await page.evaluate(() => document.body.querySelectorAll('iframe[src*="/~partytown/"]').length)).toBe(1);
+      expect(await page.evaluate(() => document.body.querySelectorAll('iframe[src*="/~partytown/"]').length)).toBe(0);
     }
 
-    // 5. 实证无废弃 API 警告且无 Clarity 1,600+ 次同步 XHR 风暴
+    // 5. 实证无废弃 API 警告且彻底零 Partytown proxytown 同步代理请求
     expect(consoleWarnings).toEqual([]);
-    expect(proxytownRequests.length).toBeLessThan(80);
+    expect(proxytownRequests).toEqual([]);
 
     // 6. 实证站内搜索 100% 直连 pagefind-worker.js（零主线程 pagefind.js 下载、零 HEAD 请求）
     const searchQuery = pickSearchQueryFromPublishedPosts();
@@ -313,7 +313,7 @@ test.describe("双站点统计模块化、Partytown Worker 与站内搜索 Worke
     expect(headRequests).toEqual([]);
   });
 
-  test("本地回环默认不启动 Partytown 与 Clarity，避免本地预览与 E2E 污染线上统计", async ({ context, page }) => {
+  test("本地回环默认不启动 Umami 与 Clarity，避免本地预览与 E2E 污染线上统计", async ({ context, page }) => {
     const blockedRequests: string[] = [];
     const watchedOrigins = [
       defaultProdAnalytics.umami ? new URL(defaultProdAnalytics.umami.src).origin : null,
@@ -330,9 +330,7 @@ test.describe("双站点统计模块化、Partytown Worker 与站内搜索 Worke
     await page.goto("/");
     await page.waitForTimeout(500);
 
-    if (defaultProdAnalytics.umami) {
-      await expect(page.locator('script[data-analytics-provider="umami"]')).toHaveAttribute("type", "text/partytown");
-    }
+    await expect(page.locator('script[data-analytics-provider="umami"]')).toHaveCount(0);
     expect(blockedRequests).toEqual([]);
   });
 });
