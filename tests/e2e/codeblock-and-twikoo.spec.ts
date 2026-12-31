@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { abortExternalRequests } from "../helpers/e2e-navigation";
 
 const CODE_POST_PATH = encodeURI("/posts/为你的fuwari博客添加自定义渲染节点/");
 
@@ -139,6 +140,7 @@ const REALISTIC_TWIKOO_20_SCRIPT = `
 
 test.describe("评论区与代码块样式及代码复制自证回归", () => {
   test("Twikoo 2.0 按钮不右溢、无 #409eff 泄漏且管理操作与标签遵循动态色相", async ({ page }) => {
+    await abortExternalRequests(page);
     await page.route("**/twikoo.min.js", async (route) => {
       await route.fulfill({
         status: 200,
@@ -147,7 +149,7 @@ test.describe("评论区与代码块样式及代码复制自证回归", () => {
       });
     });
 
-    await page.goto("/friends/", { waitUntil: "networkidle" });
+    await page.goto("/friends/", { waitUntil: "load" });
     await page.evaluate(() => {
       document.documentElement.classList.add("dark");
       document.querySelector("twikoo-comments")?.scrollIntoView({ behavior: "instant" });
@@ -282,6 +284,7 @@ test.describe("评论区与代码块样式及代码复制自证回归", () => {
   test("Twikoo 亮色模式下按钮阶梯、工具图标降噪、代码块标签与管理面板输入值清晰可读", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop-chromium", "桌面端亮色模式 Twikoo 配色与管理面板回归");
 
+    await abortExternalRequests(page);
     await page.route("**/twikoo.min.js", async (route) => {
       await route.fulfill({
         status: 200,
@@ -290,7 +293,7 @@ test.describe("评论区与代码块样式及代码复制自证回归", () => {
       });
     });
 
-    await page.goto("/friends/", { waitUntil: "networkidle" });
+    await page.goto("/friends/", { waitUntil: "load" });
     await page.evaluate(() => {
       document.documentElement.classList.remove("dark");
       document.querySelector("twikoo-comments")?.scrollIntoView({ behavior: "instant" });
@@ -360,6 +363,7 @@ test.describe("评论区与代码块样式及代码复制自证回归", () => {
     context,
   }, testInfo) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await abortExternalRequests(page);
 
     // 从归档页通过真实站内链接经 ClientRouter 切入含多种代码块（普通 + has-title）的真实文章
     await page.goto("/archive/", { waitUntil: "networkidle" });

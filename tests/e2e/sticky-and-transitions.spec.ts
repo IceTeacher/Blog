@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { resolvePostHrefFromArchive } from "../helpers/e2e-navigation";
+import { abortExternalRequests, resolvePostHrefFromArchive } from "../helpers/e2e-navigation";
 import { getExpectedPageCount, getPublishedPosts } from "../helpers/site-data";
 
 test.describe("左侧固钉与站内平滑过渡回归验证", () => {
   test("桌面端首页与内页左侧固钉精准锁定 16px，窗口缩放无滞后", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop-chromium", "固钉偏移补偿仅在桌面端生效");
+    await abortExternalRequests(page);
 
     // 1. 1920x1080（复现用户截图分辨率）
     await page.setViewportSize({ width: 1920, height: 1080 });
@@ -65,6 +66,7 @@ test.describe("左侧固钉与站内平滑过渡回归验证", () => {
 
   test("桌面端站内切页 Header 零虚化零跳变、壳层原地保留且 Banner 平滑伸缩", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop-chromium", "桌面端全壳层过渡验证");
+    await abortExternalRequests(page);
 
     const pageErrors: string[] = [];
     page.on("pageerror", (err) => pageErrors.push(err.message));
@@ -213,6 +215,7 @@ test.describe("左侧固钉与站内平滑过渡回归验证", () => {
 
   test("prefers-reduced-motion: reduce 下禁用过渡位移动画", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop-chromium", "桌面端无障碍动效校验");
+    await abortExternalRequests(page);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/", { waitUntil: "networkidle" });
     await page.click('nav a[href="/archive/"]');

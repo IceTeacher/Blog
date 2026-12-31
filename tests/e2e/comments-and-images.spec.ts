@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import sharp from "sharp";
-import { clickPostFromArchive, resolvePostHrefFromArchive } from "../helpers/e2e-navigation";
+import { abortExternalRequests, clickPostFromArchive, resolvePostHrefFromArchive } from "../helpers/e2e-navigation";
 import { countExternalImagesInBody, findPublishedPostByBody, getPublishedPosts } from "../helpers/site-data";
 
 /**
@@ -99,6 +99,7 @@ test.describe("评论区跨页样式自愈与全站图片懒加载/防 CLS 回�
   test("ClientRouter 多次跨页切换后 Twikoo 样式自愈、主题层叠生效且无评论页不残留样式", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop-chromium", "桌面端评论跨页样式回归");
 
+    await abortExternalRequests(page);
     await page.route("**/twikoo.min.js", async (route) => {
       await route.fulfill({
         status: 200,

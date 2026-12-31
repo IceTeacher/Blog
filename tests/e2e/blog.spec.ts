@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { clickPostFromArchive } from "../helpers/e2e-navigation";
+import { abortExternalRequests, clickPostFromArchive } from "../helpers/e2e-navigation";
 import {
   SITE_ORIGIN,
   escapeRegExp,
@@ -16,6 +16,7 @@ import {
 
 test.describe("博客全链路 E2E 回归测试", () => {
   test("首页核心结构、SEO 元数据、分页与主题持久化正常", async ({ page }) => {
+    await abortExternalRequests(page);
     await page.goto("/");
 
     await expect(page).toHaveTitle(new RegExp(escapeRegExp(siteConfig.title)));
@@ -61,6 +62,7 @@ test.describe("博客全链路 E2E 回归测试", () => {
   });
 
   test("文章详情页排版、诗词卡片、JSON-LD、评论路径与代码复制正常", async ({ page }) => {
+    await abortExternalRequests(page);
     const poemPost = findPublishedPostByBody(/:::poem/) ?? getPublishedPosts()[0];
     expect(poemPost).toBeDefined();
 
@@ -86,6 +88,7 @@ test.describe("博客全链路 E2E 回归测试", () => {
   });
 
   test("关于页与精简友链页完整渲染且无 JS 报错", async ({ page }) => {
+    await abortExternalRequests(page);
     const errors: string[] = [];
     page.on("pageerror", (err) => errors.push(err.message));
 
