@@ -198,14 +198,16 @@ test.describe("博客全链路 E2E 回归测试", () => {
     expect(failState!.fallbackOpacity).toBe("1");
     expect(failState!.imgOpacity).toBe("0");
 
-    // 悬浮高亮：采用主题色背景切换且保持无边框
+    // 悬浮高亮：采用主题色背景切换、保持无边框且卡片本体不上浮位移
     await okCard.hover();
     await page.waitForTimeout(250);
     const hovered = await okCard.locator("article").evaluate((el) => ({
       bg: getComputedStyle(el).backgroundColor,
       borderWidth: getComputedStyle(el).borderTopWidth,
+      transform: getComputedStyle(el).transform,
     }));
     expect(hovered.borderWidth).toBe("0px");
+    expect(hovered.transform).toBe("none");
     expect(hovered.bg).not.toBe(okState!.articleBg);
   });
 

@@ -1,7 +1,7 @@
 ---
 import type { FriendLinkItem } from "@config/friends";
 import { extractDisplayHost } from "@utils/url-utils";
-import IconArrowOutward from "~icons/material-symbols/arrow-outward-rounded";
+import IconExternal from "~icons/fa6-solid/arrow-up-right-from-square";
 
 interface Props {
   friend: FriendLinkItem;
@@ -19,7 +19,7 @@ const initialChar = friend.title.slice(0, 1).toUpperCase();
   aria-label={`访问友链：${friend.title}`}
   class="group block h-full rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--primary)"
 >
-  <article class="flex h-full flex-col gap-3 rounded-2xl bg-(--page-bg) p-4 transition-[background-color,transform] duration-200 group-hover:-translate-y-0.5 group-hover:bg-(--btn-plain-bg-hover) group-active:translate-y-0 group-active:scale-[0.99] group-active:bg-(--btn-regular-bg-hover) motion-reduce:transition-none motion-reduce:group-hover:translate-y-0">
+  <article class="flex h-full flex-col gap-3 rounded-2xl bg-(--page-bg) p-4 transition-[background-color,transform] duration-200 group-hover:bg-(--btn-plain-bg-hover) group-active:scale-[0.99] group-active:bg-(--btn-regular-bg-hover) motion-reduce:transition-none">
     <div class="flex items-center gap-3.5">
       <!-- Why: 头像容器不声明 bg-* 原子类，避免 @layer utilities 覆盖 image-shimmer.css 中 loaded 态的透明底色 -->
       <div
@@ -48,9 +48,9 @@ const initialChar = friend.title.slice(0, 1).toUpperCase();
         <p class="text-50 group-hover:text-75 mt-0.5 truncate text-xs transition-colors">{host}</p>
       </div>
 
-      <IconArrowOutward
+      <IconExternal
         aria-hidden="true"
-        class="text-30 shrink-0 self-start text-lg transition-[color,transform] duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-(--primary) motion-reduce:transition-none motion-reduce:group-hover:translate-x-0 motion-reduce:group-hover:translate-y-0"
+        class="text-30 mt-0.5 shrink-0 self-start text-xs transition-colors duration-200 group-hover:text-(--primary)"
       />
     </div>
 
