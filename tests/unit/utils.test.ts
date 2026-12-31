@@ -83,9 +83,13 @@ describe("友链与 Twikoo 独立升级配置契约", () => {
       expect(item.desc.trim().length).toBeGreaterThan(0);
 
       const parsedSiteUrl = new URL(item.siteurl);
-      const parsedImgUrl = new URL(item.imgurl);
       expect(["http:", "https:"]).toContain(parsedSiteUrl.protocol);
-      expect(["http:", "https:"]).toContain(parsedImgUrl.protocol);
+      if (/^\/(?!\/)/.test(item.imgurl)) {
+        expect(item.imgurl.length).toBeGreaterThan(1);
+      } else {
+        const parsedImgUrl = new URL(item.imgurl);
+        expect(["http:", "https:"]).toContain(parsedImgUrl.protocol);
+      }
 
       const normalizedSiteKey = `${parsedSiteUrl.hostname.replace(/^www\./, "").toLowerCase()}${parsedSiteUrl.pathname.replace(/\/+$/, "")}`;
       expect(seenSiteKeys.has(normalizedSiteKey), `检测到重复友链地址：${item.siteurl}`).toBe(false);

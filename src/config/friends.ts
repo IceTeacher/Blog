@@ -74,7 +74,7 @@ export const friendLinks: FriendLinkItem[] = [
   },
   {
     title: "且听书吟",
-    imgurl: "https://yufan.me/logo.svg",
+    imgurl: "/images/friends/yufan-logo.svg",
     desc: "诗与梦想的远方",
     siteurl: "https://yufan.me",
   },
