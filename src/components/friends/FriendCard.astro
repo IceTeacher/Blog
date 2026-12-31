@@ -16,7 +16,7 @@ const initialChar = friend.title.slice(0, 1).toUpperCase();
   href={friend.siteurl}
   target="_blank"
   rel="noopener noreferrer"
-  aria-label={`访问友链：${friend.title}`}
+  data-friend-card={friend.title}
   class="group block h-full rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--primary)"
 >
   <article class="flex h-full flex-col gap-3 rounded-2xl bg-(--page-bg) p-4 transition-[background-color,transform] duration-200 group-hover:bg-(--btn-plain-bg-hover) group-active:scale-[0.99] group-active:bg-(--btn-regular-bg-hover) motion-reduce:transition-none">

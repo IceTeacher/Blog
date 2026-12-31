@@ -9,7 +9,7 @@ import { siteExchangeProfile } from "@config/friends";
     </h2>
     <p class="text-50 mt-1 text-sm">
       欢迎在下方评论区留言或发送
-      <a href={`mailto:${siteExchangeProfile.email}`} class="link-underline font-medium text-(--primary)">
+      <a href={`mailto:${siteExchangeProfile.email}`} class="link-underline font-medium text-(--primary-text)">
         电子邮件
       </a>
       交换友链
@@ -19,13 +19,13 @@ import { siteExchangeProfile } from "@config/friends";
   <div class="grid grid-cols-1 gap-3 rounded-xl bg-(--page-bg) p-4 text-sm sm:grid-cols-2">
     <div>
       <span class="text-50 block text-xs">站点名称</span>
-      <span class="text-90 font-semibold">{siteExchangeProfile.title}</span>
+      <a href={siteExchangeProfile.siteurl} class="font-semibold text-(--primary-text) hover:underline">
+        {siteExchangeProfile.title}
+      </a>
     </div>
     <div>
       <span class="text-50 block text-xs">站点地址</span>
-      <a href={siteExchangeProfile.siteurl} class="font-semibold break-all text-(--primary)">
-        {siteExchangeProfile.siteurl}
-      </a>
+      <code class="font-semibold break-all text-(--primary-text) select-all">{siteExchangeProfile.siteurl}</code>
     </div>
     <div class="sm:col-span-2">
       <span class="text-50 block text-xs">站点简介</span>

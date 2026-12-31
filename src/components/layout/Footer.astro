@@ -4,10 +4,10 @@ import { url } from "@utils/url-utils";
 
 const currentYear = new Date().getFullYear();
 
-// Why: Footer 链接需紧邻 `/`、`&` 与前导文本排布，显式使用无负外边距的内联按钮原语替代全局 `.link`（含 `-m-1`），
-// 避免悬停高亮背景框向左覆盖分隔符或与上下行发生 4px 纵向重叠。
+// Why: Footer 链接需紧邻 `/`、`&` 与前导文本排布，使用无负外边距内联原语避免悬浮覆盖或行间重叠，
+// 同时显式保证 >= 24px 最小触控热区（满足 WCAG 2.2 AA target-size，兼容移动端 14px 根字号）与 --primary-text 高对比度。
 const footerLinkClass =
-  "expand-animation inline-flex items-center rounded-md px-1 py-0.5 leading-4 font-medium text-(--primary) transition";
+  "expand-animation inline-flex min-h-7 min-w-7 items-center justify-center rounded-md px-1.5 py-0.5 leading-5 font-medium text-(--primary-text) transition-colors";
 ---
 
 <div class="mx-32 my-10 border-t border-dashed border-black/10 transition dark:border-white/15"></div>

@@ -12,7 +12,38 @@
 
 @layer components {
   .card-base {
-    @apply overflow-hidden rounded-(--radius-large) bg-(--card-bg) transition;
+    @apply overflow-hidden rounded-(--radius-large) bg-(--card-bg) transition-colors;
+  }
+
+  /*
+   * Why: 拖动主题色相滑块或切换亮暗主题时瞬时关闭过渡，避免全页数百节点同时重启动画轨引发 200ms+ 掉帧与连续 LongTask。
+   */
+  html.hue-dragging *,
+  html.hue-dragging *::before,
+  html.hue-dragging *::after,
+  html.theme-switching *,
+  html.theme-switching *::before,
+  html.theme-switching *::after {
+    transition: none !important;
+  }
+
+  /*
+   * Why: 折叠以下离屏卡片与评论容器启用 content-visibility: auto 跳过首屏与交互期重算/重排，
+   * 同时在共享元素视图过渡快照期间临时释放为 visible，避免跨页封面飞行被裁剪。
+   */
+  twikoo-comments {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 220px;
+  }
+
+  #main-content article[data-vt-post]:nth-of-type(n + 5) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 260px;
+  }
+
+  html.vt-post-capturing #main-content article[data-vt-post],
+  html.vt-cover-active #main-content article[data-vt-post] {
+    content-visibility: visible;
   }
 
   h1,
@@ -23,18 +54,8 @@
   h6,
   p,
   a,
-  span,
-  li,
-  ul,
-  ol,
-  blockquote,
-  code,
-  pre,
-  table,
-  th,
-  td,
-  strong {
-    /* Why: 收窄为 transition-colors，保留亮暗主题与 --hue 滑块色彩平滑过渡，避免对 20+ 无关属性建动画轨 */
+  blockquote {
+    /* Why: 仅对顶级文本块与链接保留 transition-colors，移除对海量代码高亮 <span>/<code>/<td> 的全局过渡，将色相/暗黑切换重算压低一个数量级 */
     @apply transition-colors;
   }
 
@@ -43,11 +64,11 @@
   }
 
   .link-lg {
-    @apply expand-animation -m-1.5 rounded-md p-1.5 transition;
+    @apply expand-animation -m-1.5 rounded-md p-1.5 transition-colors;
   }
 
   .float-panel {
-    @apply top-21 overflow-hidden rounded-(--radius-large) bg-(--float-panel-bg) shadow-xl transition dark:shadow-none;
+    @apply top-21 overflow-hidden rounded-(--radius-large) bg-(--float-panel-bg) shadow-xl transition-[opacity,transform,background-color] dark:shadow-none;
   }
 
   .float-panel-closed {
@@ -67,7 +88,7 @@
   }
 
   .btn-card {
-    @apply flex items-center justify-center bg-(--card-bg) transition hover:bg-(--btn-card-bg-hover) active:bg-(--btn-card-bg-active);
+    @apply flex items-center justify-center bg-(--card-bg) transition-colors hover:bg-(--btn-card-bg-hover) active:bg-(--btn-card-bg-active);
   }
 
   .btn-card.disabled {
@@ -75,7 +96,7 @@
   }
 
   .btn-plain {
-    @apply relative flex cursor-pointer items-center justify-center bg-none text-black/75 transition hover:text-(--primary) dark:text-white/75 dark:hover:text-(--primary);
+    @apply relative flex cursor-pointer items-center justify-center bg-none text-black/75 transition-colors hover:text-(--primary) dark:text-white/75 dark:hover:text-(--primary);
   }
 
   .btn-plain:not(.scale-animation) {
@@ -91,11 +112,11 @@
   }
 
   .btn-regular {
-    @apply flex cursor-pointer items-center justify-center bg-(--btn-regular-bg) text-(--btn-content) transition hover:bg-(--btn-regular-bg-hover) active:bg-(--btn-regular-bg-active) dark:text-white/75;
+    @apply flex cursor-pointer items-center justify-center bg-(--btn-regular-bg) text-(--btn-content) transition-colors hover:bg-(--btn-regular-bg-hover) active:bg-(--btn-regular-bg-active) dark:text-white/75;
   }
 
   .link-underline {
-    @apply underline decoration-(--link-underline) decoration-dashed decoration-2 underline-offset-4 transition hover:decoration-(--link-hover) active:decoration-(--link-active);
+    @apply underline decoration-(--link-underline) decoration-dashed decoration-2 underline-offset-4 transition-colors hover:decoration-(--link-hover) active:decoration-(--link-active);
   }
 
   .toc-hide,
@@ -125,7 +146,8 @@
   }
 
   .text-50 {
-    @apply text-black/50 dark:text-white/50;
+    /* Why: 亮色下 black/65 在白底与浅蓝灰底上均满足 WCAG AA >= 4.5:1（原 black/50 仅 3.94:1），暗色维持视觉柔和 */
+    @apply text-black/65 dark:text-white/60;
   }
 
   .text-30 {
@@ -137,11 +159,11 @@
   }
 
   .meta-icon {
-    @apply mr-2 flex h-8 w-8 items-center justify-center rounded-md bg-(--btn-regular-bg) text-(--btn-content) transition;
+    @apply mr-2 flex h-8 w-8 items-center justify-center rounded-md bg-(--btn-regular-bg) text-(--btn-content) transition-colors;
   }
 
   .with-divider {
-    @apply before:mr-1.5 before:ml-1.5 before:text-sm before:font-medium before:text-(--meta-divider) before:transition before:content-['/'] before:first-of-type:hidden;
+    @apply before:mr-1.5 before:ml-1.5 before:text-sm before:font-medium before:text-(--meta-divider) before:transition-colors before:content-['/'] before:first-of-type:hidden;
   }
 
   /*

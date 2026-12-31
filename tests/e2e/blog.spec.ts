@@ -114,17 +114,14 @@ test.describe("博客全链路 E2E 回归测试", () => {
 
     // 渲染的友链卡片数量与 src/config/friends.ts 严格同源一致，并抽样核对首尾条目
     expect(friendLinks.length).toBeGreaterThan(0);
-    await expect(page.locator('a[aria-label^="访问友链："]')).toHaveCount(friendLinks.length);
+    await expect(page.locator("a[data-friend-card]")).toHaveCount(friendLinks.length);
     const firstFriend = friendLinks[0]!;
     const lastFriend = friendLinks[friendLinks.length - 1]!;
-    await expect(page.locator(`a[aria-label="访问友链：${firstFriend.title}"]`)).toHaveAttribute(
+    await expect(page.locator(`a[data-friend-card="${firstFriend.title}"]`)).toHaveAttribute(
       "href",
       firstFriend.siteurl,
     );
-    await expect(page.locator(`a[aria-label="访问友链：${lastFriend.title}"]`)).toHaveAttribute(
-      "href",
-      lastFriend.siteurl,
-    );
+    await expect(page.locator(`a[data-friend-card="${lastFriend.title}"]`)).toHaveAttribute("href", lastFriend.siteurl);
 
     // 友链页 Twikoo 评论路径严格保持 /friends
     await expect(page.locator("twikoo-comments")).toHaveAttribute("data-path", "/friends");
@@ -159,8 +156,8 @@ test.describe("博客全链路 E2E 回归测试", () => {
 
     await page.goto("/friends/", { waitUntil: "domcontentloaded" });
 
-    const okCard = page.locator(`a[aria-label="访问友链：${okFriend.title}"]`);
-    const failCard = page.locator(`a[aria-label="访问友链：${failFriend.title}"]`);
+    const okCard = page.locator(`a[data-friend-card="${okFriend.title}"]`);
+    const failCard = page.locator(`a[data-friend-card="${failFriend.title}"]`);
     const okAvatar = okCard.locator('[data-img-fallback="hide-on-error"]');
     const failAvatar = failCard.locator('[data-img-fallback="hide-on-error"]');
 
@@ -172,7 +169,7 @@ test.describe("博客全链路 E2E 回归测试", () => {
     const [okState, failState] = await page.evaluate(
       (titles) =>
         titles.map((title) => {
-          const card = document.querySelector(`a[aria-label="访问友链：${title}"]`)!;
+          const card = document.querySelector(`a[data-friend-card="${title}"]`)!;
           const article = card.querySelector("article")!;
           const wrap = card.querySelector<HTMLElement>('[data-img-fallback="hide-on-error"]')!;
           const fallback = wrap.querySelector<HTMLElement>("[data-img-fallback-text]")!;

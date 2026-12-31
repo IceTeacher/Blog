@@ -19,11 +19,13 @@ import IconSearch from "~icons/material-symbols/search";
   >
     <IconSearch class="pointer-events-none absolute my-auto ml-3 text-[1.25rem] text-black/30 transition dark:text-white/30" />
     <input
+      id="search-input-desktop"
+      name="search"
       type="search"
       data-search-desktop
       placeholder={i18n(I18nKey.search)}
       aria-label={i18n(I18nKey.search)}
-      class="h-full w-40 bg-transparent pr-9 pl-10 text-sm text-black/50 outline-0 transition-all focus:w-60 active:w-60 dark:text-white/50"
+      class="h-full w-40 bg-transparent pr-9 pl-10 text-sm text-black/65 outline-0 transition-[width,color] focus:w-60 active:w-60 dark:text-white/60"
     />
     <button
       type="button"
@@ -57,11 +59,13 @@ import IconSearch from "~icons/material-symbols/search";
     >
       <IconSearch class="pointer-events-none absolute my-auto ml-3 text-[1.25rem] text-black/30 transition dark:text-white/30" />
       <input
+        id="search-input-mobile"
+        name="search-mobile"
         type="search"
         data-search-mobile
         placeholder={i18n(I18nKey.search)}
         aria-label={i18n(I18nKey.search)}
-        class="absolute inset-0 bg-transparent pr-10 pl-10 text-sm text-black/50 outline-0 dark:text-white/50"
+        class="absolute inset-0 bg-transparent pr-10 pl-10 text-sm text-black/65 outline-0 dark:text-white/60"
       />
       <button
         type="button"

@@ -37,7 +37,6 @@ function formatTagList(tags: string[]): string {
       {group.posts.map((post) => (
         <a
           href={getPostUrlBySlug(post.slug)}
-          aria-label={post.title}
           data-archive-post
           data-tags={post.tags.join("\u001f")}
           data-category={post.category ?? ""}
@@ -60,7 +59,7 @@ function formatTagList(tags: string[]): string {
             </div>
 
             <!-- 标签列表 -->
-            <div class="text-30 hidden overflow-hidden text-left text-sm text-ellipsis whitespace-nowrap transition md:block md:w-[15%]">
+            <div class="text-50 hidden overflow-hidden text-left text-sm text-ellipsis whitespace-nowrap transition-colors md:block md:w-[15%]">
               {formatTagList(post.tags)}
             </div>
           </div>
