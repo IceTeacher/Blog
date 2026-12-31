@@ -17,7 +17,7 @@ import {
   buildUmamiPerformanceBody,
   computeInpFromInteractions,
   normalizeSameOriginReferrer,
-} from "@modules/analytics/web-vitals-bridge";
+} from "@modules/analytics/providers/umami-web-vitals";
 import { describe, expect, it } from "vitest";
 
 describe("双站点统计配置解析与安全校验", () => {

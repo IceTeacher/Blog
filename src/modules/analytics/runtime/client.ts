@@ -1,11 +1,12 @@
-import { scheduleClarityLoader } from "./clarity-loader";
-import { shouldRunAnalyticsOnHost } from "./config";
-import type { AnalyticsRuntimePayload } from "./types";
-import { scheduleUmamiLoader } from "./umami-loader";
-import { initUmamiWebVitalsBridge } from "./web-vitals-bridge";
+import { shouldRunAnalyticsOnHost } from "../config";
+import { scheduleClarityLoader } from "../providers/clarity";
+import { scheduleUmamiLoader } from "../providers/umami";
+import { initUmamiWebVitalsBridge } from "../providers/umami-web-vitals";
+import type { AnalyticsRuntimePayload } from "../types";
+import { ensureRuntimeHeadPersistence } from "./script-lifecycle";
 
 /**
- * 统计子系统客户端协调入口（Umami 空闲异步注入 + Clarity 空闲激活 + Umami Web Vitals 桥接）
+ * 统计子系统客户端总协调入口（Umami 空闲异步注入 + Clarity 空闲激活 + Umami Web Vitals 桥接）
  */
 
 const CLIENT_KEY = "__rainafterAnalyticsClientInitialized";
@@ -36,6 +37,8 @@ export function initAnalyticsClient(): void {
     Boolean(window.rainafterEnableLocalAnalytics),
   );
   if (!allowAnalyticsOnHost) return;
+
+  ensureRuntimeHeadPersistence(document);
 
   if (payload.umami) {
     scheduleUmamiLoader({

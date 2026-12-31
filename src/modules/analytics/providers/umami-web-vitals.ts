@@ -1,13 +1,10 @@
 /**
- * 主线程被动式 Web Vitals 采集桥接器（为 Partytown Worker 中的 Umami 补齐真实性能指标）
+ * Umami 专属主线程被动式 Web Vitals 采集桥接器
  *
- * Why: Partytown Web Worker 内的 `WorkerGlobalScope.PerformanceObserver` 不支持
- * `navigation` / `paint` / `largest-contentful-paint` / `layout-shift` / `event` 等 Window 渲染条目，
- * 导致 Umami 原生 `data-performance="true"` 在 Worker 内静默丢失 `lcp` / `cls` / `inp`，
- * 并触发 Chromium `Deprecated API for given entry type.` 警告。
- * 同时 Umami 原生监听 `history.pushState` 结算旧页性能时，`document.title` 往往已被新页覆盖。
+ * Why: Umami 原生 `data-performance="true"` 在监听 `history.pushState` 结算旧页性能时，
+ * Astro `<ClientRouter />` 往往已将 `document.title` 覆盖为新页标题，导致性能归因串页；
  * 本模块仅使用纯被动 `PerformanceObserver({ buffered: true })`（零 DOM 读写、零强制同步布局），
- * 在 `astro:before-swap` 标题改写前锁定旧页真实 `{ url, title, referrer }` 并低优先级上报。
+ * 在 `astro:before-swap` 标题改写前锁定旧页真实 `{ url, title, referrer }` 及完整 `ttfb/fcp/lcp/cls/inp` 并低优先级上报。
  */
 
 export interface PageVitalSnapshot {

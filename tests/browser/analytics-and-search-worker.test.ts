@@ -8,8 +8,9 @@ import {
   ensureClarityQueue,
   resetClarityLoaderForTest,
   scheduleClarityLoader,
-} from "@modules/analytics/clarity-loader";
-import { ensureUmamiQueue, resetUmamiLoaderForTest, scheduleUmamiLoader } from "@modules/analytics/umami-loader";
+} from "@modules/analytics/providers/clarity";
+import { ensureUmamiQueue, resetUmamiLoaderForTest, scheduleUmamiLoader } from "@modules/analytics/providers/umami";
+import { resetRuntimeHeadPersistenceForTest } from "@modules/analytics/runtime/script-lifecycle";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 registerSiteSearch();
@@ -22,6 +23,7 @@ beforeEach(() => {
   document.documentElement.classList.remove("vt-cover-active");
   resetClarityLoaderForTest();
   resetUmamiLoaderForTest();
+  resetRuntimeHeadPersistenceForTest();
   resetPagefindEngineForTest();
   delete window.clarity;
   delete (window as unknown as { umami?: unknown }).umami;
@@ -127,6 +129,63 @@ describe("Clarity 空闲延迟调度与视图过渡避让", () => {
     };
     injected.dispatchEvent(new Event("load"));
     expect(trackSpy).toHaveBeenCalledWith("early-event", { from: "test" });
+  });
+
+  it("ClientRouter swapHeadElements 切页后动态注入的 Umami 与 Clarity 脚本应存活、防重执行且无占位残留", async () => {
+    scheduleClarityLoader({
+      projectId: "demo123456",
+      tagUrl: "https://example.invalid/clarity-persist.js",
+      postLoadDelayMs: 0,
+      idleTimeoutMs: 50,
+    });
+    scheduleUmamiLoader({
+      src: "https://example.invalid/umami-persist.js",
+      websiteId: "11111111-2222-4333-8444-555555555555",
+      idleTimeoutMs: 50,
+    });
+
+    await vi.waitFor(
+      () => {
+        expect(document.head.querySelectorAll("script[data-clarity-tag]")).toHaveLength(1);
+        expect(document.head.querySelectorAll('script[data-analytics-provider="umami"]')).toHaveLength(1);
+      },
+      { timeout: 1500 },
+    );
+
+    const umamiBefore = document.head.querySelector<HTMLScriptElement>('script[data-analytics-provider="umami"]')!;
+    const clarityBefore = document.head.querySelector<HTMLScriptElement>("script[data-clarity-tag]")!;
+
+    // 模拟 Astro ClientRouter 解析目标页（如 /about/ 或 /404/）静态 HTML 后的 astro:before-swap + swapHeadElements
+    const newDoc = new DOMParser().parseFromString(
+      "<!doctype html><html><head><title>关于</title></head><body></body></html>",
+      "text/html",
+    );
+    const beforeSwapEvent = Object.assign(new Event("astro:before-swap"), { newDocument: newDoc });
+    document.dispatchEvent(beforeSwapEvent);
+
+    // 复刻 @astrojs/runtime swapHeadElements：仅当 newDoc.head 存在同 ID 的 data-astro-transition-persist 节点时才保留原节点
+    for (const el of Array.from(document.head.children)) {
+      const persistId = el.getAttribute("data-astro-transition-persist");
+      const matched = persistId ? newDoc.head.querySelector(`[data-astro-transition-persist="${persistId}"]`) : null;
+      if (matched) {
+        matched.remove();
+      } else if (el.matches('script[data-analytics-provider="umami"], script[data-clarity-tag]')) {
+        el.remove();
+      }
+    }
+    document.head.append(...Array.from(newDoc.head.children));
+
+    const umamiAfter = document.head.querySelectorAll<HTMLScriptElement>('script[data-analytics-provider="umami"]');
+    const clarityAfter = document.head.querySelectorAll<HTMLScriptElement>("script[data-clarity-tag]");
+    expect(umamiAfter).toHaveLength(1);
+    expect(clarityAfter).toHaveLength(1);
+    expect(umamiAfter[0]).toBe(umamiBefore);
+    expect(clarityAfter[0]).toBe(clarityBefore);
+    // 必须标记 data-astro-exec="" 防止 ClientRouter runScripts() 在切页后重复克隆执行
+    expect(umamiAfter[0]?.dataset.astroExec).toBe("");
+    expect(clarityAfter[0]?.dataset.astroExec).toBe("");
+    // 占位节点不得残留到当前文档 <head>
+    expect(document.head.querySelectorAll("meta[data-astro-transition-persist]")).toHaveLength(0);
   });
 });
 

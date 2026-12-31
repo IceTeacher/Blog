@@ -2,7 +2,7 @@
  * 双站点统计子系统（Microsoft Clarity + Umami）对外契约
  *
  * Why: 与 `src/modules/comments/` 保持对称分层，将统计配置、环境变量校验、
- * Worker 调度策略与 Web Vitals 采集收敛于独立模块，避免第三方脚本侵入布局层。
+ * 空闲脚本调度策略与 Web Vitals 采集收敛于独立模块，避免第三方脚本侵入布局层。
  */
 
 /**
@@ -28,7 +28,7 @@ export interface AnalyticsDefaults {
 }
 
 /**
- * Microsoft Clarity 运行配置（采用 Post-Load 空闲分片策略，规避 Partytown 同步 XHR 风暴）
+ * Microsoft Clarity 运行配置（采用 Post-Load LCP 缓冲 + 空闲分片策略）
  */
 export interface ClarityProviderConfig {
   readonly enable: boolean;

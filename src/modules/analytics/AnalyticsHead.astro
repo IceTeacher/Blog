@@ -5,10 +5,9 @@ import { analyticsConfig, toAnalyticsRuntimePayload } from "./config";
  * 双站点统计统一挂载组件（BaseLayout `<head>` 唯一入口）
  *
  * Why:
- * 1. Umami（~2.85 KB）与 Clarity 均由 `client.ts` 在 `window.load` 后的空闲期异步激活，
- *    彻底移除此前重型 Partytown SW（50.5 KB）+ sandbox iframe（49.2 KB）+ 21 次同步 `proxytown` POST；
- * 2. 依然保留主线程被动式 `web-vitals-bridge.ts`，在 `astro:before-swap` 标题改写前精确结算旧页指标；
- * 3. 配置载体标记 `data-astro-transition-persist` 防止 ClientRouter 切页重复注入或移除。
+ * 1. Umami（~2.85 KB）与 Clarity 均由 `runtime/client.ts` 经共享 `runtime/script-lifecycle.ts` 在 `window.load` 后空闲异步激活；
+ * 2. 保留主线程被动式 `providers/umami-web-vitals.ts`，在 `astro:before-swap` 标题改写前精确结算旧页指标；
+ * 3. 配置载体与动态脚本均受 ClientRouter 跨切页持久化保护，防止同壳层与跨壳层换页时丢失或重复执行。
  */
 const enableUmami = Boolean(analyticsConfig.enable && analyticsConfig.umami?.enable);
 const enableClarity = Boolean(analyticsConfig.enable && analyticsConfig.clarity?.enable);
@@ -29,7 +28,7 @@ const runtimePayloadJson = shouldMount ? JSON.stringify(toAnalyticsRuntimePayloa
       set:html={runtimePayloadJson}
     />
     <script>
-      import "@modules/analytics/client";
+      import "@modules/analytics/runtime/client";
     </script>
   </>
 )}
