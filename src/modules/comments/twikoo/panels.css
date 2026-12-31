@@ -54,20 +54,29 @@
 
 .twikoo-theme-scope .twikoo div.code-toolbar > .toolbar {
   top: 0.5rem;
-  right: 0.625rem;
+  right: 0.75rem;
 }
 
-.twikoo-theme-scope .twikoo div.code-toolbar > .toolbar > .toolbar-item > :is(span, a, button) {
-  color: rgba(255, 255, 255, 0.72);
-  background-color: rgba(255, 255, 255, 0.08);
-  border: 1px solid transparent;
-  border-radius: 0.375rem;
-  padding: 0.125rem 0.45rem;
+.twikoo-theme-scope .twikoo div.code-toolbar > .toolbar > .toolbar-item > span {
+  color: rgba(255, 255, 255, 0.55);
+  background-color: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
   font-size: 0.75rem;
   line-height: 1.4;
-  transition:
-    color 0.15s ease,
-    background-color 0.15s ease;
+  user-select: none;
+}
+
+.twikoo-theme-scope .twikoo div.code-toolbar > .toolbar > .toolbar-item > :is(a, button) {
+  color: rgba(255, 255, 255, 0.65);
+  background-color: transparent;
+  border: none;
+  border-radius: 0.375rem;
+  padding: 0.125rem 0.375rem;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  transition: color 0.15s ease;
 }
 
 .twikoo-theme-scope
@@ -77,7 +86,6 @@
   > .toolbar-item
   > :is(a, button):is(:hover, :focus, :focus-visible) {
   color: #ffffff;
-  background-color: rgba(255, 255, 255, 0.16);
 }
 
 /* Twikoo 管理面板（评论管理 / 配置管理 / 导入导出 / 登录）固定深色覆层令牌隔离 */

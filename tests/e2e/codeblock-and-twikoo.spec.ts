@@ -317,6 +317,9 @@ test.describe("评论区与代码块样式及代码复制自证回归", () => {
       send.classList.remove("is-disabled");
       const enabledSendBg = getComputedStyle(send).backgroundColor;
 
+      const yamlEl = document.querySelector<HTMLElement>(".twikoo div.code-toolbar > .toolbar > .toolbar-item > span")!;
+      const yamlCS = getComputedStyle(yamlEl);
+
       return {
         previewBg: getComputedStyle(preview).backgroundColor,
         disabledSendBg,
@@ -324,6 +327,8 @@ test.describe("评论区与代码块样式及代码复制自证回归", () => {
         toolIconColor: getComputedStyle(toolIcon).color,
         sortActiveColor: getComputedStyle(sortActive).color,
         yamlRgb: yamlRgb!,
+        yamlBg: yamlCS.backgroundColor,
+        yamlBorderWidth: yamlCS.borderTopWidth,
         adminInputRgb: adminInputRgb!,
         adminTextareaRgb: adminTextareaRgb!,
       };
@@ -336,7 +341,9 @@ test.describe("评论区与代码块样式及代码复制自证回归", () => {
     // 工具栏图标静止态保持中性色，不与排序高亮项争抢焦点
     expect(lightMetrics.toolIconColor).not.toBe(lightMetrics.sortActiveColor);
 
-    // 亮色博客下：代码块 YAML 标签与管理面板深色覆层输入框值均保持高对比浅色
+    // 亮色博客下：代码块 YAML 标签纯文字无底色无边框，管理面板深色覆层输入框值保持高对比浅色
+    expect(lightMetrics.yamlBg).toBe("rgba(0, 0, 0, 0)");
+    expect(lightMetrics.yamlBorderWidth).toBe("0px");
     for (const channel of lightMetrics.yamlRgb) {
       expect(channel).toBeGreaterThanOrEqual(180);
     }
