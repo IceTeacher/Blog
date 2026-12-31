@@ -325,19 +325,21 @@ test.describe("博客全链路 E2E 回归测试", () => {
 
     expect(footerMetrics.length).toBeGreaterThanOrEqual(2);
 
-    // 同一视觉行内相邻节点横向严格零重叠且保留正向间距（避免 `/`、`&`、`by` 被覆盖）
+    // 同一视觉行内相邻节点横向零重叠且间距紧凑（1~5px，避免覆盖符号也避免过度松散）
     for (const row of footerMetrics) {
       for (let i = 1; i < row.items.length; i++) {
         const prev = row.items[i - 1]!;
         const curr = row.items[i]!;
         const sameVisualLine = Math.abs(curr.top - prev.top) < 8;
         if (sameVisualLine) {
-          expect(curr.left).toBeGreaterThanOrEqual(prev.right + 1);
+          const gap = curr.left - prev.right;
+          expect(gap).toBeGreaterThanOrEqual(1);
+          expect(gap).toBeLessThanOrEqual(5);
         }
       }
     }
 
-    // 所有 Footer 链接不使用负外边距，且跨行之间垂直零重叠
+    // 所有 Footer 链接不使用负外边距，且跨行之间垂直零重叠且紧凑（0~5px）
     for (const row of footerMetrics) {
       for (const item of row.items) {
         if (item.tag === "a") {
@@ -348,7 +350,9 @@ test.describe("博客全链路 E2E 回归测试", () => {
     for (let i = 1; i < footerMetrics.length; i++) {
       const prevRowBottom = Math.max(...footerMetrics[i - 1]!.items.map((x) => x.bottom));
       const currRowTop = Math.min(...footerMetrics[i]!.items.map((x) => x.top));
-      expect(currRowTop).toBeGreaterThanOrEqual(prevRowBottom - 0.5);
+      const rowGap = currRowTop - prevRowBottom;
+      expect(rowGap).toBeGreaterThanOrEqual(-0.5);
+      expect(rowGap).toBeLessThanOrEqual(5);
     }
   });
 
