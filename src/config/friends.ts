@@ -26,7 +26,7 @@ export const friendLinks: FriendLinkItem[] = [
   },
   {
     title: "祈杰のblog",
-    imgurl: "https://oss.qijieya.cn/1/aili3.jpg",
+    imgurl: "https://oss.qijieya.cn/1/hutao_hai.gif",
     desc: "英桀们的谢幕 必须盛大而壮丽",
     siteurl: "https://qijieya.cn",
   },
@@ -71,6 +71,12 @@ export const friendLinks: FriendLinkItem[] = [
     imgurl: "https://happyladysauce.cn/api/v1/files/12a08c06-785f-47b3-adea-9d637ae2bbbb/bytes",
     desc: "欢迎来到 KnowledgeCore，这是我写代码、做实验和整理学习笔记的地方。",
     siteurl: "https://happyladysauce.cn",
+  },
+  {
+    title: "且听书吟",
+    imgurl: "https://yufan.me/logo.svg",
+    desc: "诗与梦想的远方",
+    siteurl: "https://yufan.me",
   },
 ];
 
