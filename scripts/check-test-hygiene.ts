@@ -17,7 +17,6 @@ export interface TestHygieneViolation {
 }
 
 export interface SiteConfigLiterals {
-  clarityId?: string;
   umamiWebsiteId?: string;
 }
 
@@ -57,15 +56,6 @@ export function scanTestHygiene(source: string, relPath: string, literals: SiteC
       });
     }
 
-    if (literals.clarityId && line.includes(literals.clarityId)) {
-      violations.push({
-        file: relPath,
-        line: lineNo,
-        rule: "hardcoded-analytics-id",
-        message: "禁止硬编码生产 clarityId 字面量（请使用虚构测试样本或从环境变量同源派生）",
-      });
-    }
-
     if (literals.umamiWebsiteId && line.includes(literals.umamiWebsiteId)) {
       violations.push({
         file: relPath,
@@ -91,9 +81,8 @@ export function scanTestHygiene(source: string, relPath: string, literals: SiteC
 async function extractSiteConfigLiterals(root: string): Promise<SiteConfigLiterals> {
   try {
     const siteSource = await fs.readFile(path.join(root, "src/config/site.ts"), "utf8");
-    const clarityId = siteSource.match(/\bclarityId\s*:\s*["']([^"']+)["']/)?.[1];
     const umamiWebsiteId = siteSource.match(/\bwebsiteId\s*:\s*["']([^"']+)["']/)?.[1];
-    return { clarityId, umamiWebsiteId };
+    return { umamiWebsiteId };
   } catch {
     return {};
   }

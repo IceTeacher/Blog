@@ -1,23 +1,9 @@
 import { siteConfig } from "@config/site";
-import {
-  DEFAULT_CLARITY_IDLE_TIMEOUT_MS,
-  DEFAULT_CLARITY_POST_LOAD_DELAY_MS,
-  DEFAULT_CLARITY_TAG_BASE_URL,
-  buildClarityTagUrl,
-} from "./runtime/clarity-constants";
 import { isLoopbackHostname, shouldRunAnalyticsOnHost } from "./runtime/host";
 import type { AnalyticsDefaults, AnalyticsEnvInput, AnalyticsRuntimePayload, ResolvedAnalyticsConfig } from "./types";
 
-export {
-  DEFAULT_CLARITY_IDLE_TIMEOUT_MS,
-  DEFAULT_CLARITY_POST_LOAD_DELAY_MS,
-  DEFAULT_CLARITY_TAG_BASE_URL,
-  buildClarityTagUrl,
-  isLoopbackHostname,
-  shouldRunAnalyticsOnHost,
-};
+export { isLoopbackHostname, shouldRunAnalyticsOnHost };
 
-const VALID_CLARITY_ID_PATTERN = /^[0-9A-Za-z_-]{4,32}$/;
 const VALID_SCRIPT_URL_PATTERN = /^(?:https?:\/\/|\/)[^\s"'<>]+$/;
 const VALID_UUID_PATTERN = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 const DISABLED_TOKENS = new Set(["false", "off", "0"]);
@@ -30,9 +16,6 @@ function readRuntimeAnalyticsEnv(): AnalyticsEnvInput {
     PUBLIC_ANALYTICS_ENABLE:
       (typeof metaEnv?.PUBLIC_ANALYTICS_ENABLE === "string" ? metaEnv.PUBLIC_ANALYTICS_ENABLE : undefined) ??
       procEnv?.PUBLIC_ANALYTICS_ENABLE,
-    PUBLIC_CLARITY_ID:
-      (typeof metaEnv?.PUBLIC_CLARITY_ID === "string" ? metaEnv.PUBLIC_CLARITY_ID : undefined) ??
-      procEnv?.PUBLIC_CLARITY_ID,
     PUBLIC_UMAMI_SCRIPT_URL:
       (typeof metaEnv?.PUBLIC_UMAMI_SCRIPT_URL === "string" ? metaEnv.PUBLIC_UMAMI_SCRIPT_URL : undefined) ??
       procEnv?.PUBLIC_UMAMI_SCRIPT_URL,
@@ -53,22 +36,6 @@ export function resolveAnalyticsEnable(rawEnable: string | undefined, isProd: bo
   if (DISABLED_TOKENS.has(trimmed)) return false;
 
   throw new Error(`无效的 PUBLIC_ANALYTICS_ENABLE "${rawEnable}"：仅允许 true/false、on/off 或 1/0。`);
-}
-
-/**
- * 解析并校验 Microsoft Clarity 项目 ID；传 false/off/0 可单独关闭 Clarity
- */
-export function resolveClarityId(rawId?: string | undefined, fallback?: string | undefined): string | null {
-  const trimmed = rawId?.trim() ?? "";
-  if (DISABLED_TOKENS.has(trimmed.toLowerCase())) return null;
-
-  const candidate = trimmed || fallback?.trim() || "";
-  if (!candidate) return null;
-
-  if (!VALID_CLARITY_ID_PATTERN.test(candidate)) {
-    throw new Error(`无效的 PUBLIC_CLARITY_ID "${candidate}"：仅允许 4–32 位字母、数字、下划线或连字符。`);
-  }
-  return candidate;
 }
 
 /**
@@ -113,7 +80,7 @@ export function deriveUmamiApiEndpoint(scriptUrl: string): string {
 }
 
 /**
- * 生成完整双站点统计解析配置
+ * 生成完整站点统计解析配置
  *
  * Why: 默认通过 `PUBLIC_*` 构建环境变量注入统计实例（源码不内置生产统计 ID），
  * 同时保留 `defaults` 参数以便单测或自定义站点显式传入回退配置。
@@ -124,22 +91,11 @@ export function resolveAnalyticsConfig(
 ): ResolvedAnalyticsConfig {
   const isProd = Boolean(env.PROD);
   const enable = resolveAnalyticsEnable(env.PUBLIC_ANALYTICS_ENABLE, isProd);
-  const clarityId = resolveClarityId(env.PUBLIC_CLARITY_ID, defaults?.clarityId);
   const umamiSrc = resolveUmamiScriptUrl(env.PUBLIC_UMAMI_SCRIPT_URL, defaults?.umami?.src);
   const umamiWebsiteId = resolveUmamiWebsiteId(env.PUBLIC_UMAMI_WEBSITE_ID, defaults?.umami?.websiteId);
 
   return {
     enable,
-    clarity: clarityId
-      ? {
-          enable: true,
-          projectId: clarityId,
-          tagBaseUrl: DEFAULT_CLARITY_TAG_BASE_URL,
-          strategy: "idle",
-          postLoadDelayMs: DEFAULT_CLARITY_POST_LOAD_DELAY_MS,
-          idleTimeoutMs: DEFAULT_CLARITY_IDLE_TIMEOUT_MS,
-        }
-      : null,
     umami:
       umamiSrc && umamiWebsiteId
         ? {
@@ -158,27 +114,14 @@ export function resolveAnalyticsConfig(
  * 将已解析配置转换为可序列化写入页面供客户端群岛读取的精简载荷
  */
 export function toAnalyticsRuntimePayload(config: ResolvedAnalyticsConfig): AnalyticsRuntimePayload {
+  if (!config.umami) return {};
   return {
-    ...(config.clarity
-      ? {
-          clarity: {
-            projectId: config.clarity.projectId,
-            tagUrl: buildClarityTagUrl(config.clarity.projectId, config.clarity.tagBaseUrl),
-            postLoadDelayMs: config.clarity.postLoadDelayMs,
-            idleTimeoutMs: config.clarity.idleTimeoutMs,
-          },
-        }
-      : {}),
-    ...(config.umami
-      ? {
-          umami: {
-            src: config.umami.src,
-            websiteId: config.umami.websiteId,
-            apiEndpoint: config.umami.apiEndpoint,
-            performance: config.umami.performance,
-          },
-        }
-      : {}),
+    umami: {
+      src: config.umami.src,
+      websiteId: config.umami.websiteId,
+      apiEndpoint: config.umami.apiEndpoint,
+      performance: config.umami.performance,
+    },
   };
 }
 

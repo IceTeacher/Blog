@@ -24,8 +24,8 @@ export const defaultFavicons: Favicon[] = [
 /**
  * 站点基础配置（集中维护标题、主题色、横幅与备案参数）
  *
- * Why: 双站点统计实例（Clarity / Umami）不再硬编码于公开源码，统一通过构建环境变量
- * `PUBLIC_CLARITY_ID`、`PUBLIC_UMAMI_SCRIPT_URL` 与 `PUBLIC_UMAMI_WEBSITE_ID`
+ * Why: 站点统计实例（Umami）不再硬编码于公开源码，统一通过构建环境变量
+ * `PUBLIC_UMAMI_SCRIPT_URL` 与 `PUBLIC_UMAMI_WEBSITE_ID`
  * （GitHub Actions `production` Environment Variables）按需注入。
  */
 export const siteConfig: SiteConfig = {

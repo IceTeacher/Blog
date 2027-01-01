@@ -14,7 +14,7 @@
   - `::github{repo="owner/repo"}` 仓库信息卡片（进入视口按需拉取并缓存）；
   - Expressive Code 代码高亮、折叠区块、行号与一键复制；
   - 离线外链图片尺寸清单（`src/assets/image-dimensions.json`），构建期零远程请求锁定真实宽高比，彻底消除首屏布局偏移（CLS）。
-- **解耦的评论与统计子系统**：Twikoo 评论独立封装于 `src/modules/comments/twikoo/`（支持 `PUBLIC_TWIKOO_VERSION` 无提交升级，样式按需加载）；Microsoft Clarity 与 Umami 双统计独立封装于 `src/modules/analytics/`，通过共享 `runtime/script-lifecycle.ts` 实现 `window.load` 空闲异步激活、视图过渡避让与 ClientRouter 跨切页持久化，并配主线程被动 Web Vitals 桥接器。
+- **解耦的评论与统计子系统**：Twikoo 评论独立封装于 `src/modules/comments/twikoo/`（支持 `PUBLIC_TWIKOO_VERSION` 无提交升级，样式按需加载）；Umami 统计独立封装于 `src/modules/analytics/`，通过共享 `runtime/script-lifecycle.ts` 实现 `window.load` 空闲异步激活、视图过渡避让与 ClientRouter 跨切页持久化，并配主线程被动 Web Vitals 桥接器。
 - **站内搜索纯 Worker 直连**：`<site-search>` 直连 `/pagefind/pagefind-worker.js` JSON RPC 协议，消除主线程 47.2 KB `pagefind.js` 重复下载与解析开销。
 
 ## 技术栈
@@ -55,7 +55,7 @@
 │   ├── islands/                 # 原生 Web Components 客户端交互群岛与路由过渡协调器
 │   ├── layouts/                 # 页面骨架（BaseLayout / MainGridLayout）
 │   ├── modules/
-│   │   ├── analytics/           # 独立解耦的双站点统计子系统（runtime/ 共享生命周期 + providers/ Clarity & Umami）
+│   │   ├── analytics/           # 独立解耦的站点统计子系统（runtime/ 共享生命周期 + providers/ Umami 与 Web Vitals）
 │   │   └── comments/            # 独立解耦的评论子系统（通用契约 + twikoo/ 配置/runtime/styles 适配器）
 │   ├── pages/                   # Astro 文件路由与 RSS 订阅源
 │   ├── plugins/                 # Remark / Rehype / Expressive Code / 诗词字体子集化插件
@@ -117,8 +117,7 @@ pnpm run sync:image-dims
 | :------------------------- | :------------------------- | :----------------------------------------------------------------------------------------------------------------- |
 | `PUBLIC_TWIKOO_VERSION`    | `2.0.20`                   | Twikoo 评论系统前端版本号。升级 Twikoo 前端时只需在 GitHub Variables 修改该变量并手动触发一次 `CI & Deploy` 即可。 |
 | `PUBLIC_TWIKOO_SCRIPT_URL` | 留空（使用 npmmirror CDN） | 可选自定义 Twikoo 前端脚本完整 URL；配置后优先于 `PUBLIC_TWIKOO_VERSION` 默认 CDN 地址。                           |
-| `PUBLIC_ANALYTICS_ENABLE`  | 跟随构建模式（生产开）     | 双统计总开关，支持 `true`/`false`/`on`/`off`/`1`/`0`。                                                             |
-| `PUBLIC_CLARITY_ID`        | 留空（不启用）             | Microsoft Clarity 项目 ID（在 GitHub `production` Variables 中配置；设为 `false`/`off`/`0` 可关闭）。              |
+| `PUBLIC_ANALYTICS_ENABLE`  | 跟随构建模式（生产开）     | 统计总开关，支持 `true`/`false`/`on`/`off`/`1`/`0`。                                                               |
 | `PUBLIC_UMAMI_SCRIPT_URL`  | 留空（不启用）             | Umami 脚本完整 URL（在 GitHub `production` Variables 中配置，白名单校验 `http(s)://` 或根路径 `/`）。              |
 | `PUBLIC_UMAMI_WEBSITE_ID`  | 留空（不启用）             | Umami 站点 UUID（在 GitHub `production` Variables 中配置；设为 `false`/`off`/`0` 可关闭）。                        |
 

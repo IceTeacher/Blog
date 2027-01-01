@@ -2,12 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { siteConfig } from "@config/site";
 import {
-  buildClarityTagUrl,
   deriveUmamiApiEndpoint,
   isLoopbackHostname,
   resolveAnalyticsConfig,
   resolveAnalyticsEnable,
-  resolveClarityId,
   resolveUmamiScriptUrl,
   resolveUmamiWebsiteId,
   shouldRunAnalyticsOnHost,
@@ -20,10 +18,9 @@ import {
 } from "@modules/analytics/providers/umami-web-vitals";
 import { describe, expect, it } from "vitest";
 
-describe("双站点统计配置解析与安全校验", () => {
+describe("站点统计配置解析与安全校验", () => {
   it("未传环境变量时应遵循 PROD 开关、支持显式默认值且源码默认零统计挂载", () => {
     const mockDefaults = {
-      clarityId: "demo_clarity1",
       umami: {
         src: "https://stats.example.test/script.js",
         websiteId: "11111111-2222-4333-8444-555555555555",
@@ -31,8 +28,6 @@ describe("双站点统计配置解析与安全校验", () => {
     };
     const mockProdCfg = resolveAnalyticsConfig({ PROD: true }, mockDefaults);
     expect(mockProdCfg.enable).toBe(true);
-    expect(mockProdCfg.clarity?.projectId).toBe(mockDefaults.clarityId);
-    expect(mockProdCfg.clarity?.strategy).toBe("idle");
     expect(mockProdCfg.umami?.src).toBe(mockDefaults.umami.src);
     expect(mockProdCfg.umami?.websiteId).toBe(mockDefaults.umami.websiteId);
     expect(mockProdCfg.umami?.apiEndpoint).toBe("https://stats.example.test/api/send");
@@ -45,7 +40,6 @@ describe("双站点统计配置解析与安全校验", () => {
     const repoProdCfg = resolveAnalyticsConfig({ PROD: true });
     expect(repoProdCfg.enable).toBe(true);
     expect(siteConfig.analytics).toBeUndefined();
-    expect(repoProdCfg.clarity).toBeNull();
     expect(repoProdCfg.umami).toBeNull();
     expect(toAnalyticsRuntimePayload(repoProdCfg)).toEqual({});
   });
@@ -55,24 +49,20 @@ describe("双站点统计配置解析与安全校验", () => {
     const overridden = resolveAnalyticsConfig({
       PROD: false,
       PUBLIC_ANALYTICS_ENABLE: " true ",
-      PUBLIC_CLARITY_ID: "  custom_id-12  ",
       PUBLIC_UMAMI_SCRIPT_URL: "  https://stats.example.com/sub/script.js  ",
       PUBLIC_UMAMI_WEBSITE_ID: `  ${customUuid}  `,
     });
 
     expect(overridden.enable).toBe(true);
-    expect(overridden.clarity?.projectId).toBe("custom_id-12");
     expect(overridden.umami?.src).toBe("https://stats.example.com/sub/script.js");
     expect(overridden.umami?.apiEndpoint).toBe("https://stats.example.com/sub/api/send");
     expect(overridden.umami?.websiteId).toBe(customUuid);
 
     const disabledItems = resolveAnalyticsConfig({
       PROD: true,
-      PUBLIC_CLARITY_ID: "off",
       PUBLIC_UMAMI_WEBSITE_ID: "false",
     });
     expect(disabledItems.enable).toBe(true);
-    expect(disabledItems.clarity).toBeNull();
     expect(disabledItems.umami).toBeNull();
 
     const forceOff = resolveAnalyticsConfig({ PROD: true, PUBLIC_ANALYTICS_ENABLE: "0" });
@@ -81,19 +71,16 @@ describe("双站点统计配置解析与安全校验", () => {
 
   it("应拒绝伪协议、注入字符、非法 UUID 与非法布尔开关", () => {
     expect(() => resolveAnalyticsEnable("maybe", true)).toThrow(/PUBLIC_ANALYTICS_ENABLE/);
-    expect(() => resolveClarityId("abc/../../evil")).toThrow(/PUBLIC_CLARITY_ID/);
-    expect(() => resolveClarityId("x")).toThrow(/PUBLIC_CLARITY_ID/);
     expect(() => resolveUmamiScriptUrl("javascript:alert(1)")).toThrow(/PUBLIC_UMAMI_SCRIPT_URL/);
     expect(() => resolveUmamiScriptUrl('https://a.com/s.js"><script>')).toThrow(/PUBLIC_UMAMI_SCRIPT_URL/);
     expect(() => resolveUmamiWebsiteId("not-a-valid-uuid")).toThrow(/PUBLIC_UMAMI_WEBSITE_ID/);
   });
 
-  it("应正确推导 Umami /api/send 端点、Clarity 标签地址与本地回环主机门控", () => {
+  it("应正确推导 Umami /api/send 端点与本地回环主机门控", () => {
     expect(deriveUmamiApiEndpoint("https://umami.example.com/script.js?v=2")).toBe(
       "https://umami.example.com/api/send",
     );
     expect(deriveUmamiApiEndpoint("/analytics/script.js")).toBe("/analytics/api/send");
-    expect(buildClarityTagUrl("demo123456")).toBe("https://www.clarity.ms/tag/demo123456");
 
     expect(isLoopbackHostname("localhost")).toBe(true);
     expect(isLoopbackHostname("127.0.0.1")).toBe(true);
@@ -174,25 +161,19 @@ describe("Web Vitals 桥接器纯函数与布局解耦契约", () => {
     });
   });
 
-  it("BaseLayout.astro 不得再硬编码 Clarity 或 Umami，必须通过 AnalyticsHead 统一挂载", () => {
+  it("BaseLayout.astro 不得再硬编码统计脚本，必须通过 AnalyticsHead 统一挂载", () => {
     const layoutPath = path.resolve(process.cwd(), "src/layouts/BaseLayout.astro");
     const content = fs.readFileSync(layoutPath, "utf-8");
 
-    expect(content).not.toContain("clarity.ms");
     expect(content).not.toContain("data-website-id");
     expect(content).toContain("<AnalyticsHead");
   });
 
   it("统计客户端运行时入口不得依赖服务端 config.ts 或 @config/site，防止构建期配置泄漏至首屏 JS", () => {
     const clientPath = path.resolve(process.cwd(), "src/modules/analytics/runtime/client.ts");
-    const clarityPath = path.resolve(process.cwd(), "src/modules/analytics/providers/clarity.ts");
     const clientContent = fs.readFileSync(clientPath, "utf-8");
-    const clarityContent = fs.readFileSync(clarityPath, "utf-8");
 
     expect(clientContent).not.toContain("../config");
     expect(clientContent).not.toContain("@config/site");
-    expect(clientContent).not.toMatch(/import\s*\{[^}]*\}\s*from\s*["']\.\.\/providers\/clarity["']/);
-    expect(clarityContent).not.toContain("../config");
-    expect(clarityContent).not.toContain("@config/site");
   });
 });

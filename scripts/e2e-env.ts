@@ -12,7 +12,6 @@ import path from "node:path";
 
 export interface E2eAnalyticsEnv {
   readonly PUBLIC_ANALYTICS_ENABLE: string;
-  readonly PUBLIC_CLARITY_ID: string;
   readonly PUBLIC_UMAMI_SCRIPT_URL: string;
   readonly PUBLIC_UMAMI_WEBSITE_ID: string;
 }
@@ -22,7 +21,6 @@ export interface E2eAnalyticsEnv {
  */
 export const E2E_ANALYTICS_ENV: E2eAnalyticsEnv = {
   PUBLIC_ANALYTICS_ENABLE: "true",
-  PUBLIC_CLARITY_ID: "e2e_clarity_test",
   PUBLIC_UMAMI_SCRIPT_URL: "https://umami.e2e.invalid/script.js",
   PUBLIC_UMAMI_WEBSITE_ID: "11111111-2222-4333-8444-555555555555",
 };
@@ -34,7 +32,6 @@ export function buildE2eChildEnv(parentEnv: NodeJS.ProcessEnv = process.env): No
   return {
     ...parentEnv,
     PUBLIC_ANALYTICS_ENABLE: parentEnv.PUBLIC_ANALYTICS_ENABLE?.trim() || E2E_ANALYTICS_ENV.PUBLIC_ANALYTICS_ENABLE,
-    PUBLIC_CLARITY_ID: parentEnv.PUBLIC_CLARITY_ID?.trim() || E2E_ANALYTICS_ENV.PUBLIC_CLARITY_ID,
     PUBLIC_UMAMI_SCRIPT_URL: parentEnv.PUBLIC_UMAMI_SCRIPT_URL?.trim() || E2E_ANALYTICS_ENV.PUBLIC_UMAMI_SCRIPT_URL,
     PUBLIC_UMAMI_WEBSITE_ID: parentEnv.PUBLIC_UMAMI_WEBSITE_ID?.trim() || E2E_ANALYTICS_ENV.PUBLIC_UMAMI_WEBSITE_ID,
   };
@@ -65,12 +62,6 @@ export function assertDistMatchesE2eAnalytics(distDir: string, expectedEnv: E2eA
   }
   if (!html.includes('data-analytics-umami="true"')) {
     missingMarkers.push('data-analytics-umami="true"');
-  }
-  if (!html.includes('data-analytics-clarity="true"')) {
-    missingMarkers.push('data-analytics-clarity="true"');
-  }
-  if (!html.includes(expectedEnv.PUBLIC_CLARITY_ID)) {
-    missingMarkers.push(`PUBLIC_CLARITY_ID=${expectedEnv.PUBLIC_CLARITY_ID}`);
   }
   if (!html.includes(expectedEnv.PUBLIC_UMAMI_WEBSITE_ID)) {
     missingMarkers.push(`PUBLIC_UMAMI_WEBSITE_ID=${expectedEnv.PUBLIC_UMAMI_WEBSITE_ID}`);

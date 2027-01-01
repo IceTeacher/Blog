@@ -1,4 +1,3 @@
-import { buildClarityTagUrl } from "@modules/analytics/config";
 import { expect, test } from "../helpers/e2e-fixture";
 import { defaultProdAnalytics, getPublishedPosts, siteConfig } from "../helpers/site-data";
 
@@ -76,15 +75,11 @@ function pickSearchQueryFromPublishedPosts(): string {
   return cjkChars.slice(0, 2) || firstTitle.slice(0, 2);
 }
 
-test.describe("双站点统计轻量化空闲激活与站内搜索 Worker 自证测试", () => {
-  test("Umami 空闲异步注入（零 Partytown 代理开销）、Clarity 空闲激活且搜索零主线程引擎加载", async ({
-    context,
-    page,
-  }) => {
+test.describe("站点统计轻量化空闲激活与站内搜索 Worker 自证测试", () => {
+  test("Umami 空闲异步注入（零 Partytown 代理开销）且搜索零主线程引擎加载", async ({ context, page }) => {
     const umamiEvents: CapturedUmamiEvent[] = [];
     const umamiScriptRequests: string[] = [];
     const proxytownRequests: string[] = [];
-    const clarityRequests: string[] = [];
     const pagefindMainRequests: string[] = [];
     const pagefindWorkerRequests: string[] = [];
     const pagefindWasmRequests: string[] = [];
@@ -98,18 +93,14 @@ test.describe("双站点统计轻量化空闲激活与站内搜索 Worker 自证
     });
 
     const umamiCfg = defaultProdAnalytics.umami;
-    const clarityCfg = defaultProdAnalytics.clarity;
     // Why: 本地与 CI 均通过 `scripts/run-e2e.ts` 注入同一套确定性虚构统计变量，
     // 强制全链路执行统计断言，彻底杜绝本地静默跳过造成“本地绿、CI 红”。
     expect(
       umamiCfg,
       "E2E 必须注入 PUBLIC_UMAMI_SCRIPT_URL 与 PUBLIC_UMAMI_WEBSITE_ID（请用 build:e2e / test:e2e）",
     ).not.toBeNull();
-    expect(clarityCfg, "E2E 必须注入 PUBLIC_CLARITY_ID（请用 build:e2e / test:e2e）").not.toBeNull();
     const resolvedUmami = umamiCfg!;
-    const resolvedClarity = clarityCfg!;
     const umamiOrigin = new URL(resolvedUmami.src).origin;
-    const clarityOrigin = new URL(resolvedClarity.tagBaseUrl).origin;
 
     const umamiProbeScript = buildUmamiProbeScript(resolvedUmami.apiEndpoint);
     await context.route(`${umamiOrigin}/**`, async (route) => {
@@ -159,18 +150,6 @@ test.describe("双站点统计轻量化空闲激活与站内搜索 Worker 自证
       await route.fulfill({ status: 204, headers: corsHeaders });
     });
 
-    await context.route(`${clarityOrigin}/**`, async (route) => {
-      clarityRequests.push(route.request().url());
-      await route.fulfill({
-        status: 200,
-        headers: {
-          "Access-Control-Allow-Origin": "*",
-          "Content-Type": "application/javascript; charset=utf-8",
-        },
-        body: "window.clarity && (window.clarity.v = 'e2e-mock');",
-      });
-    });
-
     context.on("request", (req) => {
       const reqUrl = req.url();
       if (reqUrl.includes("/~partytown/proxytown")) {
@@ -218,11 +197,7 @@ test.describe("双站点统计轻量化空闲激活与站内搜索 Worker 自证
     // 等待浏览器记录首页 LCP/FCP，确保后续切页结算的性能包包含真实指标
     await page.waitForTimeout(300);
 
-    // 2. 实证 Clarity 在空闲期于主线程精确激活 1 次（非 Partytown Worker）
-    await expect.poll(() => clarityRequests.length, { timeout: 8000 }).toBe(1);
-    expect(clarityRequests[0]).toContain(buildClarityTagUrl(resolvedClarity.projectId, resolvedClarity.tagBaseUrl));
-
-    // 3. 实证原地壳层换页（/ -> /about/）时脚本存活、旧页性能信标标题不串页
+    // 2. 实证原地壳层换页（/ -> /about/）时脚本存活、旧页性能信标标题不串页
     const viewportWidth = page.viewportSize()?.width ?? 1440;
     if (viewportWidth >= 768) {
       await page.locator('nav[aria-label="主导航"] a[aria-label="关于"]').click();
@@ -261,9 +236,8 @@ test.describe("双站点统计轻量化空闲激活与站内搜索 Worker 自证
     expect(
       await page.evaluate(() => document.head.querySelectorAll('script[data-analytics-provider="umami"]').length),
     ).toBe(1);
-    expect(await page.evaluate(() => document.head.querySelectorAll("script[data-clarity-tag]").length)).toBe(1);
 
-    // 4. 实证跨壳层换页（/about/ -> /404/ -> /）后脚本唯一存在、零重复下载执行且无 Partytown 残留
+    // 3. 实证跨壳层换页（/about/ -> /404/ -> /）后脚本唯一存在、零重复下载执行且无 Partytown 残留
     await page.evaluate(() => {
       const link = document.createElement("a");
       link.href = "/404/";
@@ -278,7 +252,6 @@ test.describe("双站点统计轻量化空闲激活与站内搜索 Worker 自证
     expect(
       await page.evaluate(() => document.head.querySelectorAll('script[data-analytics-provider="umami"]').length),
     ).toBe(1);
-    expect(await page.evaluate(() => document.head.querySelectorAll("script[data-clarity-tag]").length)).toBe(1);
 
     await page.locator('a[href="/"]').first().click();
     await expect(page).toHaveURL(/\/$/);
@@ -287,14 +260,12 @@ test.describe("双站点统计轻量化空闲激活与站内搜索 Worker 自证
       await page.evaluate(() => document.head.querySelectorAll('script[data-analytics-provider="umami"]').length),
     ).toBe(1);
     expect(umamiScriptRequests).toHaveLength(1);
-    expect(await page.evaluate(() => document.head.querySelectorAll("script[data-clarity-tag]").length)).toBe(1);
-    expect(clarityRequests).toHaveLength(1);
 
-    // 5. 实证无废弃 API 警告且彻底零 Partytown proxytown 同步代理请求
+    // 4. 实证无废弃 API 警告且彻底零 Partytown proxytown 同步代理请求
     expect(consoleWarnings).toEqual([]);
     expect(proxytownRequests).toEqual([]);
 
-    // 6. 实证站内搜索 100% 直连 pagefind-worker.js（零主线程 pagefind.js 下载、零 HEAD 请求）
+    // 5. 实证站内搜索 100% 直连 pagefind-worker.js（零主线程 pagefind.js 下载、零 HEAD 请求）
     const searchQuery = pickSearchQueryFromPublishedPosts();
     if (viewportWidth >= 1024) {
       const desktopInput = page.locator("[data-search-desktop]");
@@ -312,12 +283,11 @@ test.describe("双站点统计轻量化空闲激活与站内搜索 Worker 自证
     expect(headRequests).toEqual([]);
   });
 
-  test("本地回环默认不启动 Umami 与 Clarity，避免本地预览与 E2E 污染线上统计", async ({ context, page }) => {
+  test("本地回环默认不启动 Umami，避免本地预览与 E2E 污染线上统计", async ({ context, page }) => {
     const blockedRequests: string[] = [];
-    const watchedOrigins = [
-      defaultProdAnalytics.umami ? new URL(defaultProdAnalytics.umami.src).origin : null,
-      defaultProdAnalytics.clarity ? new URL(defaultProdAnalytics.clarity.tagBaseUrl).origin : null,
-    ].filter((origin): origin is string => Boolean(origin));
+    const watchedOrigins = [defaultProdAnalytics.umami ? new URL(defaultProdAnalytics.umami.src).origin : null].filter(
+      (origin): origin is string => Boolean(origin),
+    );
 
     for (const origin of watchedOrigins) {
       await context.route(`${origin}/**`, async (route) => {

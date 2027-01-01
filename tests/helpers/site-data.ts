@@ -56,7 +56,6 @@ export const SITE_ORIGIN = resolveSiteOrigin();
 export const defaultProdAnalytics = resolveAnalyticsConfig({
   PROD: true,
   PUBLIC_ANALYTICS_ENABLE: process.env.PUBLIC_ANALYTICS_ENABLE,
-  PUBLIC_CLARITY_ID: process.env.PUBLIC_CLARITY_ID,
   PUBLIC_UMAMI_SCRIPT_URL: process.env.PUBLIC_UMAMI_SCRIPT_URL,
   PUBLIC_UMAMI_WEBSITE_ID: process.env.PUBLIC_UMAMI_WEBSITE_ID,
 });

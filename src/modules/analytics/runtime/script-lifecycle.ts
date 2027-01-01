@@ -2,8 +2,8 @@
  * 统计子系统共享脚本生命周期与 ClientRouter `<head>` 跨切页持久化原语
  *
  * Why:
- * 1. Umami 与 Clarity 均需在 `window.load` 后的空闲时段异步注入，并避让 `vt-cover-active` 视图过渡帧；
- *    将调度原语集中于此，消除两个供应商加载器的重复状态机与清理样板；
+ * 1. 统计脚本需在 `window.load` 后的空闲时段异步注入，并避让 `vt-cover-active` 视图过渡帧；
+ *    将调度原语集中于此，保持加载器状态机与清理逻辑单一清晰；
  * 2. Astro `<ClientRouter />` 切页调用 `swapHeadElements(newDoc)` 时，仅当 `newDoc.head` 也存在相同
  *    `data-astro-transition-persist` 节点时才保留当前 `<head>` 节点，否则直接 `el.remove()`。
  *    运行时动态注入的 `<script>` 不在目标页静态 HTML 中，因此必须由单一 `astro:before-swap` 处理器按序执行：

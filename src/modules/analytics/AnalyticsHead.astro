@@ -2,16 +2,15 @@
 import { analyticsConfig, toAnalyticsRuntimePayload } from "./config";
 
 /**
- * 双站点统计统一挂载组件（BaseLayout `<head>` 唯一入口）
+ * 站点统计统一挂载组件（BaseLayout `<head>` 唯一入口）
  *
  * Why:
- * 1. Umami（~2.85 KB）与 Clarity 均由 `runtime/client.ts` 经共享 `runtime/script-lifecycle.ts` 在 `window.load` 后空闲异步激活；
+ * 1. Umami（~2.85 KB）由 `runtime/client.ts` 经共享 `runtime/script-lifecycle.ts` 在 `window.load` 后空闲异步激活；
  * 2. 保留主线程被动式 `providers/umami-web-vitals.ts`，在 `astro:before-swap` 标题改写前精确结算旧页指标；
  * 3. 配置载体与动态脚本均受 ClientRouter 跨切页持久化保护，防止同壳层与跨壳层换页时丢失或重复执行。
  */
 const enableUmami = Boolean(analyticsConfig.enable && analyticsConfig.umami?.enable);
-const enableClarity = Boolean(analyticsConfig.enable && analyticsConfig.clarity?.enable);
-const shouldMount = enableUmami || enableClarity;
+const shouldMount = enableUmami;
 
 const runtimePayloadJson = shouldMount ? JSON.stringify(toAnalyticsRuntimePayload(analyticsConfig)) : "";
 ---
@@ -22,8 +21,7 @@ const runtimePayloadJson = shouldMount ? JSON.stringify(toAnalyticsRuntimePayloa
       is:inline
       type="application/json"
       id="analytics-runtime-config"
-      data-analytics-umami={enableUmami ? "true" : undefined}
-      data-analytics-clarity={enableClarity ? "true" : undefined}
+      data-analytics-umami="true"
       data-astro-transition-persist="analytics-config"
       set:html={runtimePayloadJson}
     />

@@ -6,7 +6,6 @@ import { scanTestHygiene } from "../../scripts/check-test-hygiene.ts";
 import { assertDistMatchesE2eAnalytics, E2E_ANALYTICS_ENV } from "../../scripts/e2e-env.ts";
 
 const MOCK_SECRETS = {
-  clarityId: "example-clarity-id",
   umamiWebsiteId: "00000000-0000-0000-0000-000000000000",
 };
 
@@ -16,17 +15,15 @@ describe("check-test-hygiene 测试与易变配置解耦守卫", () => {
       "expect(friendLinks).toHaveLength(6);",
       "expect(friendLinks.length).toBe(5);",
       'await expect(page.locator("#main-content article")).toHaveCount(8);',
-      'expect(cfg.clarity?.projectId).toBe("example-clarity-id");',
       'expect(cfg.umami?.websiteId).toBe("00000000-0000-0000-0000-000000000000");',
     ].join("\n");
 
     const violations = scanTestHygiene(bad, "tests/unit/bad.test.ts", MOCK_SECRETS);
-    expect(violations).toHaveLength(5);
+    expect(violations).toHaveLength(4);
     expect(violations.map((v) => v.rule)).toEqual([
       "hardcoded-friend-count",
       "hardcoded-friend-count",
       "hardcoded-article-count",
-      "hardcoded-analytics-id",
       "hardcoded-analytics-id",
     ]);
   });
@@ -36,7 +33,7 @@ describe("check-test-hygiene 测试与易变配置解耦守卫", () => {
       "expect(friendLinks.length).toBeGreaterThan(0);",
       'await expect(page.locator("#main-content article")).toHaveCount(getExpectedPageCount(1));',
       'await expect(page.locator("#main-content article")).toHaveCount(0);',
-      "expect(cfg.clarity?.projectId).toBe(siteConfig.analytics?.clarityId);",
+      "expect(cfg.umami?.websiteId).toBe(siteConfig.analytics?.umami?.websiteId);",
       "expect(friendLinks).toHaveLength(3); // test-hygiene-ok: 独立构造的局部样本",
     ].join("\n");
 
@@ -64,7 +61,7 @@ describe("check-test-hygiene 测试与易变配置解耦守卫", () => {
 
       fs.writeFileSync(
         path.join(tmpDir, "index.html"),
-        `<html><head><script id="analytics-runtime-config" data-analytics-umami="true" data-analytics-clarity="true">{"clarity":{"projectId":"${E2E_ANALYTICS_ENV.PUBLIC_CLARITY_ID}"},"umami":{"websiteId":"${E2E_ANALYTICS_ENV.PUBLIC_UMAMI_WEBSITE_ID}"}}</script></head></html>`,
+        `<html><head><script id="analytics-runtime-config" data-analytics-umami="true">{"umami":{"websiteId":"${E2E_ANALYTICS_ENV.PUBLIC_UMAMI_WEBSITE_ID}"}}</script></head></html>`,
         "utf8",
       );
       expect(() => assertDistMatchesE2eAnalytics(tmpDir, E2E_ANALYTICS_ENV)).not.toThrow();

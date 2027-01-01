@@ -38,7 +38,6 @@ export interface SiteConfig {
     url: string;
   };
   analytics?: {
-    clarityId?: string;
     umami?: {
       src: string;
       websiteId: string;

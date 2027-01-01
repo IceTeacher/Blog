@@ -88,24 +88,24 @@ flowchart TD
 
 全站遵循 **“首屏零框架运行时 + 交互按需激活”** 原则：
 
-| 群岛 / 模块        | 实现载体                             | 加载时机                                                                    | 预估体积 (gzip)           |
-| :----------------- | :----------------------------------- | :-------------------------------------------------------------------------- | :------------------------ |
-| 主题防闪烁引导     | `<head>` 内联同步脚本                | 首次 HTML 绘制前                                                            | ~0.4 KB                   |
-| 路由与视图过渡协调 | `src/islands/router-bridge.ts`       | ClientRouter 生命周期                                                       | ~3.5 KB                   |
-| 亮暗模式切换       | `<theme-toggle>` Custom Element      | 随顶栏模块加载                                                              | ~0.7 KB                   |
-| 主题色相调节       | `<hue-picker>` Custom Element        | 随顶栏模块加载                                                              | ~0.6 KB                   |
-| 侧边栏折叠展开     | `<widget-collapse>` Custom Element   | 存在折叠项时激活                                                            | ~0.3 KB                   |
-| 归档筛选增强       | `<archive-filter>` Custom Element    | 仅 `/archive/` 页加载                                                       | ~0.8 KB                   |
-| 站内全文搜索       | `<site-search>` Custom Element       | 首次聚焦/点击时直连 `pagefind-worker.js`（Dedicated Web Worker）            | 首屏 0 KB（主线程零引擎） |
-| 双站点统计         | `src/modules/analytics/`             | Umami 与 Clarity 均在 `window.load` 后空闲异步激活 + 主线程 Web Vitals 桥接 | 首屏 0 ms 争抢            |
-| 文章目录高亮       | `<table-of-contents>` Custom Element | 仅文章详情页加载                                                            | ~1.2 KB                   |
-| 图片灯箱           | `src/islands/image-lightbox.ts`      | 含图文章页首次点击图片时动态 `import('photoswipe/lightbox')`                | 首屏 0 KB（按需加载）     |
-| GitHub 卡片        | `<github-repo-card>` Custom Element  | 含卡片文章页进入视口时请求并写入 `sessionStorage` 缓存                      | ~0.8 KB                   |
-| Twikoo 评论        | `<twikoo-comments>` Custom Element   | 含评论页距离视口 `300px` 时懒加载远程脚本                                   | 按需加载                  |
+| 群岛 / 模块        | 实现载体                             | 加载时机                                                         | 预估体积 (gzip)           |
+| :----------------- | :----------------------------------- | :--------------------------------------------------------------- | :------------------------ |
+| 主题防闪烁引导     | `<head>` 内联同步脚本                | 首次 HTML 绘制前                                                 | ~0.4 KB                   |
+| 路由与视图过渡协调 | `src/islands/router-bridge.ts`       | ClientRouter 生命周期                                            | ~3.5 KB                   |
+| 亮暗模式切换       | `<theme-toggle>` Custom Element      | 随顶栏模块加载                                                   | ~0.7 KB                   |
+| 主题色相调节       | `<hue-picker>` Custom Element        | 随顶栏模块加载                                                   | ~0.6 KB                   |
+| 侧边栏折叠展开     | `<widget-collapse>` Custom Element   | 存在折叠项时激活                                                 | ~0.3 KB                   |
+| 归档筛选增强       | `<archive-filter>` Custom Element    | 仅 `/archive/` 页加载                                            | ~0.8 KB                   |
+| 站内全文搜索       | `<site-search>` Custom Element       | 首次聚焦/点击时直连 `pagefind-worker.js`（Dedicated Web Worker） | 首屏 0 KB（主线程零引擎） |
+| 站点统计           | `src/modules/analytics/`             | Umami 在 `window.load` 后空闲异步激活 + 主线程 Web Vitals 桥接   | 首屏 0 ms 争抢            |
+| 文章目录高亮       | `<table-of-contents>` Custom Element | 仅文章详情页加载                                                 | ~1.2 KB                   |
+| 图片灯箱           | `src/islands/image-lightbox.ts`      | 含图文章页首次点击图片时动态 `import('photoswipe/lightbox')`     | 首屏 0 KB（按需加载）     |
+| GitHub 卡片        | `<github-repo-card>` Custom Element  | 含卡片文章页进入视口时请求并写入 `sessionStorage` 缓存           | ~0.8 KB                   |
+| Twikoo 评论        | `<twikoo-comments>` Custom Element   | 含评论页距离视口 `300px` 时懒加载远程脚本                        | 按需加载                  |
 
 ---
 
-## 6. 独立子系统：Twikoo 评论与双站点统计
+## 6. 独立子系统：Twikoo 评论与站点统计
 
 ### 6.1 Twikoo 评论子系统与环境变量化升级
 
@@ -130,7 +130,7 @@ src/modules/comments/
 
 `src/modules/comments/twikoo/config.ts` 在构建期读取 `PUBLIC_TWIKOO_VERSION`（未设置时回退内置稳定版本 `2.0.20`）及可选镜像变量 `PUBLIC_TWIKOO_SCRIPT_URL`，并执行严格的字符白名单校验。线上升级 Twikoo 前端时，只需在 GitHub `production` Variables 更新环境变量并手动触发一次 `CI & Deploy`，即可在不产生任何代码提交的前提下完成升级。
 
-### 6.2 双站点统计子系统与轻量化空闲调度
+### 6.2 站点统计子系统与轻量化空闲调度
 
 ```text
 src/modules/analytics/
@@ -138,16 +138,14 @@ src/modules/analytics/
 ├── config.ts                    # PUBLIC_* 环境变量白名单校验、可选默认值回退与本地回环主机门控
 ├── AnalyticsHead.astro          # BaseLayout <head> 唯一挂载入口（配置载体带 transition-persist）
 ├── runtime/
-│   ├── client.ts                # 客户端协调入口（读取配置载荷、本地回环门控、启动各供应商）
+│   ├── client.ts                # 客户端协调入口（读取配置载荷、本地回环门控、启动 Umami 与 Web Vitals）
 │   └── script-lifecycle.ts      # 共享原语：Post-Load/空闲/VT 避让调度 + 防重执行注入 + ClientRouter 跨切页持久化守护
 └── providers/
-    ├── clarity.ts               # Clarity 命令队列 + Post-Load LCP 缓冲空闲分片激活
     ├── umami.ts                 # Umami 早期 track/identify 命令队列回放 + 空闲异步注入（切页保底唤醒）
     └── umami-web-vitals.ts      # 主线程被动 PerformanceObserver 采集（astro:before-swap 精准结算旧页指标）
 ```
 
-- **轻量化 Umami 空闲注入 + 跨切页持久存活**：在 `window.load` 后空闲期经共享 `script-lifecycle.ts` 异步注入官方脚本（首屏 0 ms 阻塞、零代理请求），通过单一 `astro:before-swap` 守护处理器向 `newDocument.head` 同步持久化占位 `<meta>` 并标记 `data-astro-exec=""`，确保同壳层与跨壳层（`/404/`）切页时脚本恒为 1 份且零重复执行；同时由 `providers/umami-web-vitals.ts` 在标题改写前精确结算旧页 `{ url, title, referrer }` 及完整 `ttfb / fcp / lcp / cls / inp`；
-- **Clarity 空闲分片激活**：在 `window.load` 后留出 2500ms LCP 稳定缓冲（首次用户交互立即唤醒），经共享 `script-lifecycle.ts` 避让视图过渡帧激活，并享受同等跨切页持久化与防重执行保护。
+- **轻量化 Umami 空闲注入 + 跨切页持久存活**：在 `window.load` 后空闲期经共享 `script-lifecycle.ts` 异步注入官方脚本（首屏 0 ms 阻塞、零代理请求），通过单一 `astro:before-swap` 守护处理器向 `newDocument.head` 同步持久化占位 `<meta>` 并标记 `data-astro-exec=""`，确保同壳层与跨壳层（`/404/`）切页时脚本恒为 1 份且零重复执行；同时由 `providers/umami-web-vitals.ts` 在标题改写前精确结算旧页 `{ url, title, referrer }` 及完整 `ttfb / fcp / lcp / cls / inp`。
 
 ---
 
