@@ -160,4 +160,80 @@ test.describe("2XL 桌面宽屏文章目录高亮与视口联动回归", () => {
       })
       .toBeLessThanOrEqual(4);
   });
+
+  test("冷启动首次点击目录跳转远端嵌套子章节应精准落位", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name.startsWith("mobile-"), "文章右侧目录仅在 2XL 桌面宽屏（>=1536px）激活");
+
+    const nestedPost = findPublishedPostByBody(/^## /m, (post) => hasMultiChildH2InSecondHalf(post.body));
+    expect(nestedPost, "应至少存在一篇后半段包含多 H3 嵌套章节的已发布文章").toBeDefined();
+
+    await page.setViewportSize({ width: 1600, height: 900 });
+    const postHref = await resolvePostHrefFromArchive(page, nestedPost!.title);
+    await page.goto(postHref, { waitUntil: "load" });
+
+    // 仅滚入首个章节以激活 TOC，确保下方深层章节从未被滚动访问过
+    await page.evaluate(() => {
+      const firstEntry = document.querySelector<HTMLAnchorElement>("table-of-contents a[href^='#']");
+      const firstId = firstEntry ? decodeURIComponent(firstEntry.hash.substring(1)) : "";
+      document.getElementById(firstId)?.scrollIntoView({ behavior: "instant", block: "start" });
+    });
+
+    await expect
+      .poll(async () => {
+        return page.evaluate(() => {
+          const indicator = document.querySelector<HTMLElement>("table-of-contents #active-indicator");
+          return indicator ? Number.parseFloat(indicator.style.height || "0") : 0;
+        });
+      })
+      .toBeGreaterThan(0);
+
+    const target = await page.evaluate(() => {
+      const entries = Array.from(document.querySelectorAll<HTMLAnchorElement>("table-of-contents a[href^='#']"));
+      for (let i = entries.length - 2; i >= Math.floor(entries.length / 2); i--) {
+        const id = decodeURIComponent(entries[i]!.hash.substring(1));
+        const heading = document.getElementById(id);
+        const ownSection = heading?.parentElement;
+        if (heading?.tagName === "H3" && ownSection?.tagName === "SECTION") {
+          const parentSection = ownSection.parentElement;
+          const siblingSections = parentSection
+            ? Array.from(parentSection.children).filter((el) => el.tagName === "SECTION")
+            : [];
+          if (siblingSections.length >= 2 && siblingSections.indexOf(ownSection) >= 1) {
+            return { idx: i, id, href: entries[i]!.getAttribute("href")! };
+          }
+        }
+      }
+      return null;
+    });
+    expect(target, "文章应包含可用于验证首次点击跳转的深层 H3 子章节").not.toBeNull();
+
+    // Why: 真实用户点击目录链接时，若叶子章节启用 content-visibility: auto 且占位远小于实际高度，
+    // 浏览器会按占位高度滚动后再被上方章节展开顶出超过 2000px，因此必须断言首次 click 即精准落位。
+    await page.locator(`table-of-contents a[href="${target!.href}"]`).click();
+
+    await expect
+      .poll(async () => {
+        return page.evaluate((id) => {
+          const el = document.getElementById(id);
+          return el ? el.getBoundingClientRect().top : Number.POSITIVE_INFINITY;
+        }, target!.id);
+      })
+      .toBeLessThanOrEqual(120);
+
+    const landedTop = await page.evaluate((id) => {
+      const el = document.getElementById(id);
+      return el ? el.getBoundingClientRect().top : Number.POSITIVE_INFINITY;
+    }, target!.id);
+
+    expect(landedTop).toBeGreaterThanOrEqual(-40);
+    expect(landedTop).toBeLessThanOrEqual(120);
+    await expect
+      .poll(async () => {
+        return page.evaluate(() => {
+          const entries = Array.from(document.querySelectorAll<HTMLAnchorElement>("table-of-contents a[href^='#']"));
+          return entries.map((a, i) => (a.classList.contains("visible") ? i : -1)).filter((i) => i >= 0);
+        });
+      })
+      .toContain(target!.idx);
+  });
 });

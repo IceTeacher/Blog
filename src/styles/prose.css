@@ -13,24 +13,17 @@
 
 @layer prose {
   /*
-   * Why: remark-sectionize 会按 h1/h2/h3 生成多层嵌套 <section>（如长文《GazeKeep》含 29 个章节）；
-   * 若仅用 `.custom-md > section`，外层 h1 包裹整篇时内部子章节会失去跳过布局保护；
-   * 若无差别给所有嵌套 `<section>` 与 `.expressive-code` 叠加 `content-visibility: auto`，
-   * Safari/WebKit 下嵌套的 `content-visibility: auto` 会导致 `scrollIntoView()` 与锚点跳转失效（scrollY 锁死为 0）。
-   * 因此仅对叶子 `<section>`（`:not(:has(section))`）及未落在叶子 `<section>` 内的代码块启用单层 `content-visibility: auto`，
-   * 在三内核零嵌套冲突前提下保留长文切页 ~20ms 布局跳过收益。
+   * Why: remark-sectionize 会按 h1/h2/h3 生成多层嵌套 <section>（如长文《GazeKeep》含 29 个章节）。
+   * 禁止对叶子 `<section>` 启用 `content-visibility: auto; contain-intrinsic-size: auto 280px;`：
+   * 1) Safari/WebKit 下嵌套的 `content-visibility: auto` 会导致 `scrollIntoView()` 与锚点跳转失效；
+   * 2) Chromium 下代码密集章节（1240px–1372px）与 280px 占位相差 4.5×–5×，冷启动首次点击目录跳转时
+   *    先按占位高度滚动、随后上方章节异步展开（+2256px），将目标标题下推超过两屏。
    */
-  .custom-md section:not(:has(section)) {
-    content-visibility: auto;
-    contain-intrinsic-size: auto 280px;
-  }
 
   /*
-   * Why: `content-visibility: auto` 会隐式施加 `contain: layout`，使每个 remark-sectionize 生成的
-   * `<section>` 成为独立 BFC 并阻断相邻外边距折叠，同时 `<section>` 嵌套会打断 `@tailwindcss/typography`
-   * 的 `h2 + *` 与 `:first-child/:last-child` 规则，导致 `h1 -> h2`（75px）、`p/ul -> h2`（68px）、
-   * `h2 -> h3`（56px）出现双倍断层。此处在不回退 `content-visibility: auto` 的前提下，消除 `<section>`
-   * 边界冗余外边距并将 `h2` 顶距收敛至 `1.5em`（36px）。
+   * Why: remark-sectionize 的 `<section>` 嵌套会打断 `@tailwindcss/typography` 的 `h2 + *` 与
+   * `:first-child/:last-child` 规则，导致 `h1 -> h2`、`p/ul -> h2`、`h2 -> h3` 出现双倍断层。
+   * 此处消除 `<section>` 边界冗余外边距并将 `h2` 顶距收敛至 `1.5em`（36px）。
    */
   .custom-md h2 {
     margin-top: 1.5em;
