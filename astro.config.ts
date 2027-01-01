@@ -22,6 +22,7 @@ import { AdmonitionComponent } from "./src/plugins/rehype-component-admonition";
 import { GithubCardComponent } from "./src/plugins/rehype-component-github-card";
 import { PoemCardComponent } from "./src/plugins/rehype-component-poem-card";
 import { rehypeImageOptimize } from "./src/plugins/rehype-image-optimize";
+import { rehypeTableWrap } from "./src/plugins/rehype-table-wrap";
 import { parseDirectiveNode } from "./src/plugins/remark-directive-rehype";
 import { remarkExcerpt } from "./src/plugins/remark-excerpt";
 import { remarkReadingTime } from "./src/plugins/remark-reading-time";
@@ -96,6 +97,7 @@ export default defineConfig({
         rehypeKatex,
         rehypeSlug,
         rehypeImageOptimize,
+        rehypeTableWrap,
         [
           rehypeComponents,
           {

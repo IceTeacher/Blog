@@ -147,6 +147,19 @@
     overflow-y: hidden;
     padding: 0.5rem 0;
   }
+
+  /* Why: 窄屏下宽表格在独立滚动容器内横向滑动，避免被 #main-content overflow-hidden 硬裁切 */
+  .custom-md .table-wrapper {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .custom-md .table-wrapper:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+    border-radius: 0.5rem;
+  }
 }
 
 .pswp__button {
