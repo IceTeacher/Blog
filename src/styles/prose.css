@@ -13,12 +13,14 @@
 
 @layer prose {
   /*
-   * Why: remark-sectionize 会按 h1/h2/h3 生成多层嵌套 <section>（如长文《GazeKeep》含 29 个嵌套章节）；
-   * 若仅用直系子代 `.custom-md > section`，所有嵌套章节都会失去跳过布局保护导致切页 300ms+ 同步 Layout 卡顿。
-   * 改为后代选择器 `.custom-md section` 使每个离屏子章节独立启用 `content-visibility: auto`，
-   * 将长文切页布局耗时从 317ms 压至 ~20ms 内，同时保持锚点跳转与 TOC 观测正常。
+   * Why: remark-sectionize 会按 h1/h2/h3 生成多层嵌套 <section>（如长文《GazeKeep》含 29 个章节）；
+   * 若仅用 `.custom-md > section`，外层 h1 包裹整篇时内部子章节会失去跳过布局保护；
+   * 若无差别给所有嵌套 `<section>` 与 `.expressive-code` 叠加 `content-visibility: auto`，
+   * Safari/WebKit 下嵌套的 `content-visibility: auto` 会导致 `scrollIntoView()` 与锚点跳转失效（scrollY 锁死为 0）。
+   * 因此仅对叶子 `<section>`（`:not(:has(section))`）及未落在叶子 `<section>` 内的代码块启用单层 `content-visibility: auto`，
+   * 在三内核零嵌套冲突前提下保留长文切页 ~20ms 布局跳过收益。
    */
-  .custom-md section {
+  .custom-md section:not(:has(section)) {
     content-visibility: auto;
     contain-intrinsic-size: auto 280px;
   }
@@ -94,6 +96,10 @@
 
   .custom-md .expressive-code {
     @apply my-4;
+  }
+
+  .custom-md > .expressive-code,
+  .custom-md section:has(section) > .expressive-code {
     content-visibility: auto;
     contain-intrinsic-size: auto 240px;
   }

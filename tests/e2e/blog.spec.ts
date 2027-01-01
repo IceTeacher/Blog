@@ -237,14 +237,30 @@ test.describe("博客全链路 E2E 回归测试", () => {
         );
       }
 
+      const leafSections = sections.filter((s) => !s.querySelector("section"));
+      const autoCvElements = Array.from(root.querySelectorAll<HTMLElement>("section, .expressive-code")).filter(
+        (el) => getComputedStyle(el).contentVisibility === "auto",
+      );
+      const hasNestedAutoCV = autoCvElements.some((el) => {
+        let parent = el.parentElement;
+        while (parent && parent !== root) {
+          if (getComputedStyle(parent).contentVisibility === "auto") return true;
+          parent = parent.parentElement;
+        }
+        return false;
+      });
+
       return {
-        allAutoCV: sections.length > 0 && sections.every((s) => getComputedStyle(s).contentVisibility === "auto"),
+        allLeafAutoCV:
+          leafSections.length > 0 && leafSections.every((s) => getComputedStyle(s).contentVisibility === "auto"),
+        hasNestedAutoCV,
         directH1ToH2Gaps,
         siblingSectionGaps,
       };
     });
 
-    expect(aboutMetrics.allAutoCV).toBe(true);
+    expect(aboutMetrics.allLeafAutoCV).toBe(true);
+    expect(aboutMetrics.hasNestedAutoCV).toBe(false);
     expect(aboutMetrics.siblingSectionGaps.length).toBeGreaterThan(0);
     for (const gap of aboutMetrics.directH1ToH2Gaps) {
       expect(gap).toBeGreaterThanOrEqual(20);
