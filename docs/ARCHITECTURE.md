@@ -35,7 +35,7 @@ flowchart TD
 
 - `posts`：`src/content/posts/**/*.md`
   - **稳定 Slug 生成**：基于 `github-slugger` 规则将文件名归一化为稳定 `entry.id`（小写化、保留中文字符、空格转连字符），确保所有文章路由 `/posts/<slug>/` 与线上评论索引路径 `/posts/<slug>` 长期稳定。
-  - **按需公式样式注入**：构建期通过 `src/utils/markdown-utils.ts` 的 `hasMathSyntax()` 检测正文是否包含 LaTeX 公式（`$...$` / `$$...$$`），仅在含公式的文章详情页注入 `katex.min.css`。
+  - **按需样式与节点注入**：构建期通过 `src/modules/markdown-nodes/detect.ts` 单趟扫描正文特征，经 `MarkdownNodeStyles.astro` 在 `<head>` 按需注入 `katex.min.css`、`code-fonts.css` 及各自定义节点私有样式，零无用渲染阻塞 CSS。
 - `spec`：`src/content/spec/about.md`（独立页面 Markdown 内容源）。
 
 ### 2.2 统一配置中心 (`src/config/`) 与媒体清单 (`src/assets/`)
@@ -61,8 +61,8 @@ flowchart TD
    - 在 `src/styles/global.css` 中通过 `@custom-variant dark (&:where(.dark, .dark *));` 与 `@theme` 注册显式深色变体与字体栈。
 2. **`src/styles/base.css`**：全局文本选区高亮、标准 CSS 细滚动条样式与无闪烁基础排版。
 3. **`src/styles/components.css`**：封装 `.card-base`、`.btn-plain`、`.btn-regular`、`.btn-card`、`.expand-animation`、`.float-panel`、`.dash-line`、`.text-90/75/50/30/25`、`.meta-icon` 等高频视觉原语。
-4. **`src/styles/prose.css` + `admonitions.css` + `github-card.css` + `poem-card.css`**：
-   - 仅在包含 Markdown 正文的页面（`Markdown.astro`）按需引入，使列表页与归档页免于加载正文富文本样式。
+4. **`src/styles/prose.css` + `src/modules/markdown-nodes/*/styles/index.css`**：
+   - `prose.css` 仅在含 Markdown 正文的页面引入，各自定义节点私有样式由 `MarkdownNodeStyles.astro` 按需注入。
 5. **`src/styles/image-shimmer.css` + `transitions.css`**：图片加载微光骨架屏、`<ClientRouter />` 共享元素视图过渡、`onload-animation` 错峰入场及 `prefers-reduced-motion` 无障碍降级。
 6. **规范类名门禁**：通过 `scripts/check-tailwind-canonical.ts` 直接调用 Tailwind v4 官方 `canonicalizeCandidates` API，确保全仓始终使用标准 v4 工具类写法，并配合 `oxfmt` 的 `sortTailwindcss` 自动保持类名顺序一致。
 
@@ -100,7 +100,8 @@ flowchart TD
 | 站点统计           | `src/modules/analytics/`             | Umami 在 `window.load` 后空闲异步激活 + 主线程 Web Vitals 桥接   | 首屏 0 ms 争抢            |
 | 文章目录高亮       | `<table-of-contents>` Custom Element | 仅文章详情页加载                                                 | ~1.2 KB                   |
 | 图片灯箱           | `src/islands/image-lightbox.ts`      | 含图文章页首次点击图片时动态 `import('photoswipe/lightbox')`     | 首屏 0 KB（按需加载）     |
-| GitHub 卡片        | `<github-repo-card>` Custom Element  | 含卡片文章页进入视口时请求并写入 `sessionStorage` 缓存           | ~0.8 KB                   |
+| GitHub 卡片        | `<github-repo-card>` Custom Element  | 含卡片文章页经共享单例 IO 进入视口时按需拉取并缓存               | ~0.8 KB                   |
+| 展示型视频         | `<media-video>` Custom Element       | 仅 `::video{preset="showcase"}` 按需激活视口播停控制             | ~0.5 KB                   |
 | Twikoo 评论        | `<twikoo-comments>` Custom Element   | 含评论页距离视口 `300px` 时懒加载远程脚本                        | 按需加载                  |
 
 ---

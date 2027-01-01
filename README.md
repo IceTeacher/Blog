@@ -11,7 +11,8 @@
 - **原地壳层换页与共享元素过渡**：基于 Astro `<ClientRouter />` 与自定义视图过渡编排器，在列表页与文章详情页之间实现封面、标题、元数据的平滑飞行过渡及顶栏 / 横幅零重挂载衔接。
 - **特色内容扩展**：
   - `:::poem` 古风诗词卡片，搭配构建期自动扫描字符并按需子集化的辰宇落雁体 WOFF2 字体；
-  - `::github{repo="owner/repo"}` 仓库信息卡片（进入视口按需拉取并缓存）；
+  - `::github{repo="owner/repo"}` 仓库信息卡片（固定两行简介高度防偏移，进入视口按需拉取并缓存）；
+  - `:::gallery` 与 `::video` 统一媒体指令（支持单图说明、多图/多视频响应式网格、`player`/`showcase` 视频模式与视口节能播控）；
   - Expressive Code 代码高亮、折叠区块、行号与一键复制；
   - 离线外链媒体尺寸清单（`src/assets/media-dimensions.json`），构建期零远程请求锁定图片与视频真实宽高比，彻底消除布局偏移（CLS）。
 - **解耦的评论与统计子系统**：Twikoo 评论独立封装于 `src/modules/comments/twikoo/`（支持 `PUBLIC_TWIKOO_VERSION` 无提交升级，样式按需加载）；Umami 统计独立封装于 `src/modules/analytics/`，通过共享 `runtime/script-lifecycle.ts` 实现 `window.load` 空闲异步激活、视图过渡避让与 ClientRouter 跨切页持久化，并配主线程被动 Web Vitals 桥接器。
@@ -56,7 +57,8 @@
 │   ├── layouts/                 # 页面骨架（BaseLayout / MainGridLayout）
 │   ├── modules/
 │   │   ├── analytics/           # 独立解耦的站点统计子系统（runtime/ 共享生命周期 + providers/ Umami 与 Web Vitals）
-│   │   └── comments/            # 独立解耦的评论子系统（通用契约 + twikoo/ 配置/runtime/styles 适配器）
+│   │   ├── comments/            # 独立解耦的评论子系统（通用契约 + twikoo/ 配置/runtime/styles 适配器）
+│   │   └── markdown-nodes/      # 独立自定义渲染节点模块（admonition / github-card / poem-card / media）
 │   ├── pages/                   # Astro 文件路由与 RSS 订阅源
 │   ├── plugins/                 # Remark / Rehype / Expressive Code / 诗词字体子集化插件
 │   ├── styles/                  # 原生 CSS 级联层（tokens / base / components / prose / transitions 等）

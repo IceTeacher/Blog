@@ -104,39 +104,26 @@ void main() {
 - **视口离开即停**：通过 `IntersectionObserver` 监听 Hero 区域。一旦滚出首屏范围，立即挂起 `requestAnimationFrame` 渲染循环，GPU 占用降至 0；
 - **明暗主题自适应**：Shader 的 Uniform 颜色参数与全站主题状态联动，能够在深邃暗夜蓝与澄澈浅灰之间平滑过渡。
 
-<div align="center" style="margin-top: 1.5rem; margin-bottom: 2rem;">
-  <video src="https://resource.rainafter.cn/img/20261106222536076.mp4" autoplay loop muted playsinline style="width: 100%; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.12); display: block;"></video>
-  <div style="font-size: 0.9em; color: gray; margin-top: 6px;">官网首屏动态 Shader 与目光聚光微澜动效（1080P 60FPS 实录）</div>
-</div>
+::video{src="https://resource.rainafter.cn/img/20261106222536076.mp4" caption="官网首屏动态 Shader 与目光聚光微澜动效（1080P 60FPS 实录）" preset="showcase"}
 
 ### 3.2 高保真真机视差模型：直观演示完整动作周期
 
 文字描述“息屏前 3 秒快速采样”依然较为抽象。在官网的特性介绍区域，我设计了一个由纯 CSS 与原生 JavaScript 驱动的高保真手机模型（Phone Mockup）：
 
-<div align="center" style="margin-top: 1.5rem; margin-bottom: 2rem;">
-  <img src="https://resource.rainafter.cn/img/20261106222536071.svg" style="width: 100%; display: block;"></img>
-  <div style="font-size: 0.9em; color: gray; margin-top: 6px;">实现方式</div>
-</div>
+:::gallery{cols="1"}
+![实现方式](https://resource.rainafter.cn/img/20261106222536071.svg "实现方式")
+:::
 
 真机模型利用 CSS 3D `transform: perspective(...) rotateX(...) rotateY(...)` 响应鼠标移动产生细腻的视差悬浮效果。访客不需要下载 APK，就能在网页上直观看到“正视屏幕保亮”与“移开视线放行熄屏”的整个完整交互周期。
 
-<div align="center" style="margin-top: 1.5rem; margin-bottom: 2rem;">
-  <video src="https://resource.rainafter.cn/img/20261106222536074.mp4" autoplay loop muted playsinline style="width: 100%; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.12); display: block;"></video>
-  <div style="font-size: 0.9em; color: gray; margin-top: 6px;">连续滚动时真机模型与特性卡片的联动演示（1080P 60FPS 实录）</div>
-</div>
+::video{src="https://resource.rainafter.cn/img/20261106222536074.mp4" caption="连续滚动时真机模型与特性卡片的联动演示（1080P 60FPS 实录）" preset="showcase"}
 
 在向下滚动的过程中，真机模型会无缝进入**应用白名单管理**与**设置项调优**两大核心特性的演示：
 
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 16px; align-items: start; margin-top: 1.5rem; margin-bottom: 2rem;">
-  <div align="center">
-    <video src="https://resource.rainafter.cn/img/20261106222536078.mp4" autoplay loop muted playsinline style="width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); display: block;"></video>
-    <div style="font-size: 0.9em; color: gray; margin-top: 6px;">应用列表与白名单定向生效演示（60FPS）</div>
-  </div>
-  <div align="center">
-    <video src="https://resource.rainafter.cn/img/20261106222536075.mp4" autoplay loop muted playsinline style="width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); display: block;"></video>
-    <div style="font-size: 0.9em; color: gray; margin-top: 6px;">设置项微调与表盘刻度联动演示（60FPS）</div>
-  </div>
-</div>
+:::gallery{cols="auto" min="320px" ratio="16/9"}
+::video{src="https://resource.rainafter.cn/img/20261106222536078.mp4" caption="应用列表与白名单定向生效演示（60FPS）" preset="showcase"}
+::video{src="https://resource.rainafter.cn/img/20261106222536075.mp4" caption="设置项微调与表盘刻度联动演示（60FPS）" preset="showcase"}
+:::
 
 ### 3.3 平滑的 View Transitions：无缝的多语言与主题切换
 
@@ -146,33 +133,18 @@ void main() {
 2. **中英双语文档原地过渡**：  
    为导航头、文字主容器与代码块配置独立的 `view-transition-name`，在 `/zh/` 与 `/en/` 之间切换语言时，排版不会出现白屏刷新，而是原地平滑淡入淡出，保持阅读节奏连贯。
 
-<div align="center" style="margin-top: 1.5rem; margin-bottom: 2rem;">
-  <video src="https://resource.rainafter.cn/img/20261106222536077.mp4 " autoplay loop muted playsinline style="width: 100%; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.12); display: block;"></video>
-  <div style="font-size: 0.9em; color: gray; margin-top: 6px;">深色 / 浅色模式切换时以点击点为中心扩散的水波纹过渡（1080P 60FPS 实录）</div>
-</div>
+::video{src="https://resource.rainafter.cn/img/20261106222536077.mp4" caption="深色 / 浅色模式切换时以点击点为中心扩散的水波纹过渡（1080P 60FPS 实录）" preset="showcase"}
 
 ## 四、应用界面与使用流程
 
 回到移动端本身。GazeKeep 客户端界面基于 Compose Multiplatform 结合 miuix 设计语言开发，追求克制、现代且符合系统设置层级的直觉体验：
 
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 16px; align-items: start; margin-top: 1.5rem; margin-bottom: 1.5rem;">
-  <div align="center">
-    <img src="https://raw.githubusercontent.com/IceTeacher/GazeKeep/main/docs/assets/screenshot-home.png" alt="主页运行状态与环境概览" style="max-height: 520px; aspect-ratio: 9/20; object-fit: contain; border-radius: 12px; margin-bottom: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.08);" />
-    <div style="font-size: 0.9em; color: gray;">主页状态与环境概览</div>
-  </div>
-  <div align="center">
-    <img src="https://raw.githubusercontent.com/IceTeacher/GazeKeep/main/docs/assets/screenshot-settings.png" alt="检测与保护参数设置" style="max-height: 520px; aspect-ratio: 9/20; object-fit: contain; border-radius: 12px; margin-bottom: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.08);" />
-    <div style="font-size: 0.9em; color: gray;">检测与保护参数设置</div>
-  </div>
-  <div align="center">
-    <img src="https://raw.githubusercontent.com/IceTeacher/GazeKeep/main/docs/assets/screenshot-backend.png" alt="三种工作后端与自动选择" style="max-height: 520px; aspect-ratio: 9/20; object-fit: contain; border-radius: 12px; margin-bottom: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.08);" />
-    <div style="font-size: 0.9em; color: gray;">三种工作后端与优选</div>
-  </div>
-  <div align="center">
-    <img src="https://raw.githubusercontent.com/IceTeacher/GazeKeep/main/docs/assets/screenshot-apps.png" alt="应用白名单管理" style="max-height: 520px; aspect-ratio: 9/20; object-fit: contain; border-radius: 12px; margin-bottom: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.08);" />
-    <div style="font-size: 0.9em; color: gray;">应用白名单定向生效</div>
-  </div>
-</div>
+:::gallery{cols="auto" min="240px" ratio="9/20" maxHeight="520px" fit="contain"}
+![主页运行状态与环境概览](https://raw.githubusercontent.com/IceTeacher/GazeKeep/main/docs/assets/screenshot-home.png "主页状态与环境概览")
+![检测与保护参数设置](https://raw.githubusercontent.com/IceTeacher/GazeKeep/main/docs/assets/screenshot-settings.png "检测与保护参数设置")
+![三种工作后端与自动选择](https://raw.githubusercontent.com/IceTeacher/GazeKeep/main/docs/assets/screenshot-backend.png "三种工作后端与优选")
+![应用白名单管理](https://raw.githubusercontent.com/IceTeacher/GazeKeep/main/docs/assets/screenshot-apps.png "应用白名单定向生效")
+:::
 
 ### 4.1 下载与架构选择
 
@@ -187,10 +159,9 @@ void main() {
 ### 4.2 首次启用四步走
 安装完毕后，按照以下四步即可完成配置并开始使用：
 
-<div align="center" style="margin-top: 1.5rem; margin-bottom: 2rem;">
-  <img src="https://resource.rainafter.cn/img/20261106222536072.svg" style="width: 100%; display: block;"></img>
-  <div style="font-size: 0.9em; color: gray; margin-top: 6px;">实现方式</div>
-</div>
+:::gallery{cols="1"}
+![实现方式](https://resource.rainafter.cn/img/20261106222536072.svg "实现方式")
+:::
 
 1. **授予权限**：  
    打开 GazeKeep，授予**前置相机权限**（仅在快熄屏前瞬时采样）。对于 Android 13+ 设备，建议同时授予**通知权限**，当后端掉线或后台发生异常时能够及时收到提醒。

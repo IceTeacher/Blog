@@ -12,6 +12,7 @@ description: 管理博客文章的草稿分支全生命周期：新建 `draft/<�
 ## 关键约定
 
 - **分支命名**：`draft/<标题>`（与 `src/content/posts/<标题>.md` 同名；Git 与 Astro 均直接支持中文名称）。
+- **媒体排版规范**：文中的单图配说明、多图响应式网格与视频嵌入统一使用 `:::gallery` 与 `::video` 指令（`preset="showcase"` 为静音循环演示，`preset="player"` 为默认带控制条播放器），禁止手写无尺寸约束的裸 HTML `<img>`/`<video>` 容器。
 - **暂存边界**：显式 `git add src/content/posts/<标题>.md src/assets/media-dimensions.json`（仅在尺寸清单有变动时包含后者）。工具、样式、skill 或配置改动另走 `main` 或独立 PR，不混入文章草稿分支。
 - **发布触发**：推送 `main` 会触发 `.github/workflows/ci.yml` 的 `deploy-production`。草稿期间只推 `draft/<标题>`，发布只经 PR Squash 合并。
 - **CI 校验**：PR 区间内**每一条**提交都会执行 `commitlint` 与 `git diff --check`，草稿中间提交同样须符合 `type(scope): emoji 中文描述`。

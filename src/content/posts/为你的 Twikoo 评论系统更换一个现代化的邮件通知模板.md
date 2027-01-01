@@ -36,30 +36,18 @@ Twikoo 自带的邮件通知功能已经足够好用，但如果想把邮件样�
 ### 2.1 Rainafter 主题
 Rainafter 主题以清新简约的设计风格为主，配色柔和。
 
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; align-items: start;">
-  <div align="center">
-    <img src="https://resource.rainafter.cn/img/20260512011828052.webp" alt="fuwari 普通评论回复通知" style="height: 430px; aspect-ratio: 734/1037; object-fit: cover; margin-bottom: 4px;" />
-    <div style="font-size: 0.9em; color: gray;">普通评论回复通知</div>
-  </div>
-  <div align="center">
-    <img src="https://resource.rainafter.cn/img/20260512011829502.webp" alt="fuwari 管理员新评论通知" style="height: 430px; aspect-ratio: 723/789; object-fit: cover; margin-bottom: 4px;" />
-    <div style="font-size: 0.9em; color: gray;">管理员新评论通知</div>
-  </div>
-</div>
+:::gallery{cols="auto" min="300px" height="430px" fit="cover"}
+![fuwari 普通评论回复通知](https://resource.rainafter.cn/img/20260512011828052.webp "普通评论回复通知")
+![fuwari 管理员新评论通知](https://resource.rainafter.cn/img/20260512011829502.webp "管理员新评论通知")
+:::
 
 ### 2.2 Fuwari 主题
 Fuwari 主题参考了知名 Astro 博客主题 [Fuwari](https://github.com/saicaca/fuwari) 的设计风格和配色方案。
 
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; align-items: start;">
-  <div align="center">  
-    <img src="https://resource.rainafter.cn/img/20260512011822983.webp" alt="rainafter 普通评论回复通知" style="height: 720px; aspect-ratio: 771/1517; object-fit: cover; margin-bottom: 8px;" />
-    <div style="font-size: 0.9em; color: gray;">普通评论回复通知</div>
-  </div>
-  <div align="center">
-    <img src="https://resource.rainafter.cn/img/20260512011825663.webp" alt="rainafter 管理员新评论通知" style="height: 720px; aspect-ratio: 753/1391; object-fit: cover; margin-bottom: 8px;" />
-    <div style="font-size: 0.9em; color: gray;">管理员新评论通知</div>
-  </div>
-</div>
+:::gallery{cols="auto" min="300px" height="720px" fit="cover"}
+![rainafter 普通评论回复通知](https://resource.rainafter.cn/img/20260512011822983.webp "普通评论回复通知")
+![rainafter 管理员新评论通知](https://resource.rainafter.cn/img/20260512011825663.webp "管理员新评论通知")
+:::
 
 项目主要解决这几件事：
 
@@ -81,15 +69,13 @@ Fuwari 主题参考了知名 Astro 博客主题 [Fuwari](https://github.com/saic
 2. 下载最新版本的 `out.zip`，解压后得到默认的 HTML 模板文件
 3. 接下来直接参考 [七、将邮件模板添加到 Twikoo 中](#七将邮件模板添加到-twikoo-中) 的步骤，把 HTML 模板右键使用记事本打开后，将内容复制到 Twikoo 后台的邮件通知配置里即可。
 
-<div align="center">  
-  <img src="https://resource.rainafter.cn/img/20260512084643378.webp" alt="打开本项目的 Releases 页面" style="margin-bottom: 8px;" />
-  <div style="font-size: 0.9em; color: gray;">打开本项目的 Releases 页面</div>
-</div>
+:::gallery{cols="1"}
+![打开本项目的 Releases 页面](https://resource.rainafter.cn/img/20260512084643378.webp "打开本项目的 Releases 页面")
+:::
 
-<div align="center">
-  <img src="https://resource.rainafter.cn/img/20260512084646168.webp" alt="下载out.zip并解压" style="margin-bottom: 8px;" />
-  <div style="font-size: 0.9em; color: gray;">下载out.zip并解压</div>
-</div>
+:::gallery{cols="1"}
+![下载out.zip并解压](https://resource.rainafter.cn/img/20260512084646168.webp "下载out.zip并解压")
+:::
 
 ### 3.2 计划修改邮件模板
 

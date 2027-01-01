@@ -311,17 +311,11 @@ sudo mdevctl undefine --uuid "$GVT_UUID"
 6. 创建 qcow2 磁盘。示例：60 GiB 或更大。
 7. 勾选“安装前自定义配置”。
 
-<div style="
-    display: grid; 
-    grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
-    gap: 15px; 
-    justify-content: center;
-">
-    <img src="https://resource.rainafter.cn/img/20260504190853073.webp" style="width: 100%; height: auto; display: block;" />
-    <img src="https://resource.rainafter.cn/img/20260504190853074.webp" style="width: 100%; height: auto; display: block;" />
-    <img src="https://resource.rainafter.cn/img/20260504190853075.webp" style="width: 100%; height: auto; display: block;" />
-</div>
-<div style="text-align: center; font-size: 0.9em; color: gray;">新建虚拟机</div>
+:::gallery{cols="auto" min="250px" caption="新建虚拟机"}
+![](https://resource.rainafter.cn/img/20260504190853073.webp)
+![](https://resource.rainafter.cn/img/20260504190853074.webp)
+![](https://resource.rainafter.cn/img/20260504190853075.webp)
+:::
 
 ### 6.2 配置基础硬件
 
@@ -335,18 +329,12 @@ sudo mdevctl undefine --uuid "$GVT_UUID"
 - 显示：初始安装阶段先保留 `SPICE` + `Video QXL` 或 `Virtio`，安装完系统和远程访问后再移除。
 - Windows 11：添加 `TPM`，型号选 `CRB`，版本 `2.0`。
 
-<div style="
-    display: grid; 
-    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
-    gap: 15px; 
-    justify-content: center;
-">
-    <img src="https://resource.rainafter.cn/img/20260504191142926.webp" style="width: 100%; height: auto; display: block;" />
-    <img src="https://resource.rainafter.cn/img/20260504191142927.webp" style="width: 100%; height: auto; display: block;" />
-    <img src="https://resource.rainafter.cn/img/20260504191142928.webp" style="width: 100%; height: auto; display: block;" />
-    <img src="https://resource.rainafter.cn/img/20260504191142929.webp" style="width: 100%; height: auto; display: block;" />
-</div>
-<div style="text-align: center; font-size: 0.9em; color: gray;">配置基础硬件</div>
+:::gallery{cols="auto" min="300px" caption="配置基础硬件"}
+![](https://resource.rainafter.cn/img/20260504191142926.webp)
+![](https://resource.rainafter.cn/img/20260504191142927.webp)
+![](https://resource.rainafter.cn/img/20260504191142928.webp)
+![](https://resource.rainafter.cn/img/20260504191142929.webp)
+:::
 
 启动虚拟机，完成系统安装。Windows 客户机里建议安装：
 
@@ -355,11 +343,13 @@ sudo mdevctl undefine --uuid "$GVT_UUID"
 
 在虚拟机下载 virtio-win.iso 后可以直接在资源管理器中双击打开，之后分别安装 `virtio-win-gt-x64.msi`（图形相关驱动）和 `virtio-win-guest-tools-x64.msi`（增强功能工具）。安装完成后重启虚拟机。
 
-![安装 virtio-win 驱动](https://resource.rainafter.cn/img/20260504203348236.webp)
-<div style="text-align: center; font-size: 0.9em; color: gray;">安装 virtio-win 驱动</div>
+:::gallery{cols="1"}
+![安装 virtio-win 驱动](https://resource.rainafter.cn/img/20260504203348236.webp "安装 virtio-win 驱动")
+:::
 
-![安装 Intel 核显驱动](https://resource.rainafter.cn/img/20260505114828478.webp)
-<div style="text-align: center; font-size: 0.9em; color: gray;">安装 Intel 核显驱动</div>
+:::gallery{cols="1"}
+![安装 Intel 核显驱动](https://resource.rainafter.cn/img/20260505114828478.webp "安装 Intel 核显驱动")
+:::
 
 安装 virtio-win 驱动后主机便可以与虚拟机共享剪贴板、传输文件、调整分辨率（但其驱动的 QXL 虚拟显卡性能远远不如接下来将要添加的 GVT-g vGPU）。
 
@@ -373,8 +363,9 @@ sudo mdevctl undefine --uuid "$GVT_UUID"
 4. 找到刚创建的 GVT-g vGPU mdev 设备，名称通常包含 UUID，或显示为 `mdev_...`。
 5. 添加到虚拟机。
 
-![添加 GVT-g mdev 设备](https://resource.rainafter.cn/img/20260504193405584.webp)
-<div style="text-align: center; font-size: 0.9em; color: gray;">添加 GVT-g mdev 设备</div>
+:::gallery{cols="1"}
+![添加 GVT-g mdev 设备](https://resource.rainafter.cn/img/20260504193405584.webp "添加 GVT-g mdev 设备")
+:::
 
 添加后启动虚拟机，如果一切顺利，客户机里应该能看到新的 Intel 显卡设备（或除了已经添加的QXL显卡外，额外显示一个 Microsoft 标准显示适配器），安装官方的 Intel 显卡驱动后就可以使用了。
 
@@ -409,8 +400,9 @@ sudo mdevctl undefine --uuid "$GVT_UUID"
 2. 将视频型号改为 `None`。这样 Windows 启动后主要显示设备就是 Intel GVT-g vGPU。
 3. 如想要保留Windows启动前的BIOS画面，把上述的视频型号改为 `Ramfb` 即可。
 
-![调整显示设备](https://resource.rainafter.cn/img/20260504221702647.webp)
-<div style="text-align: center; font-size: 0.9em; color: gray;">调整显示设备</div>
+:::gallery{cols="1"}
+![调整显示设备](https://resource.rainafter.cn/img/20260504221702647.webp "调整显示设备")
+:::
 
 ### 8.3 添加 Looking Glass 标准共享内存设备
 
@@ -423,8 +415,9 @@ sudo mdevctl undefine --uuid "$GVT_UUID"
 </shmem>
 ```
 
-![添加共享内存设备](https://resource.rainafter.cn/img/20260504222625023.webp)
-<div style="text-align: center; font-size: 0.9em; color: gray;">添加共享内存设备</div>
+:::gallery{cols="1"}
+![添加共享内存设备](https://resource.rainafter.cn/img/20260504222625023.webp "添加共享内存设备")
+:::
 
 其中 `32M` 适合 1920x1080 SDR。Looking Glass 官方给出的计算方式是：
 
@@ -488,8 +481,9 @@ yay -S looking-glass
 ```
 
 安装完成后在 virt-manager 启动 Windows 虚拟机，再打开桌面环境中的 Looking Glass Client 即可看到虚拟机画面，并且在安装 Intel 驱动后，直通的显卡也正常使用，其性能远超过普通的虚拟机自带显卡，完全可以作为在Arch Linux上必须使用Windows时的解决方案。
-![Looking Glass Client 显示虚拟机画面](https://resource.rainafter.cn/img/20260505114828476.webp)
-<div style="text-align: center; font-size: 0.9em; color: gray;">Looking Glass Client 显示虚拟机画面</div>
+:::gallery{cols="1"}
+![Looking Glass Client 显示虚拟机画面](https://resource.rainafter.cn/img/20260505114828476.webp "Looking Glass Client 显示虚拟机画面")
+:::
 
 ## 九、验证虚拟机的 GVT-g vGPU 是否正常工作
 
