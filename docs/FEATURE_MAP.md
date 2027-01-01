@@ -6,7 +6,7 @@
 
 - **全量静态 + 单元 + 浏览器组件门禁**：`pnpm run check:all`
 - **生产构建与全文索引**：`pnpm run build`
-- **端到端回归（Playwright 双视口）**：`pnpm run test:e2e`
+- **端到端回归（Playwright 跨内核）**：`pnpm run test:e2e`（本地 Chromium + Firefox）或 `pnpm run test:e2e:docker`（BrowserBox 容器内 Chromium + Firefox + WebKit 三内核 6 项目，支持 `--profile windows|macos|linux`）
 - **隔离预览启动**（避免占用默认 `4321` 端口）：`pnpm run build && pnpm exec astro preview --host 127.0.0.1 --port 4327`
 - **线上部署冒烟**：`pnpm run check:deploy -- --url https://www.rainafter.cn/`
 - **不可自动化边界**：真实生产环境 EdgeOne 边缘节点地域缓存命中与第三方评论数据库写入需上线后冒烟核验。

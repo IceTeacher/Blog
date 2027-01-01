@@ -69,38 +69,94 @@ jobs:
           pnpm exec commitlint --config commitlint.config.ts --from "$from" --to "$to"
           git diff --check "$from" "$to"
 
-  browser-test:
-    name: Browser component tests
+  resolve-runner:
+    name: Resolve BrowserBox image
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 5
+    outputs:
+      image: ${{ steps.resolve.outputs.image }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up workspace
-        uses: ./.github/actions/setup
+      # WHY：按 pnpm-lock.yaml 锁定的 Playwright 版本解析同名 BrowserBox 镜像；
+      # 仓库配置了只读 GHCR_READ_TOKEN 时使用含真实 Windows/macOS 专有字体的私有 full 镜像，
+      # 外部 Fork PR 无 Secret 时自动降级至公开开源全字体 base 镜像，做到本机与 CI 三内核同构且不阻断外部贡献。
+      - name: Resolve BrowserBox image tag
+        id: resolve
+        env:
+          HAS_GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN != '' }}
+        run: |
+          set -euo pipefail
+          pw_ver="$(node -e 'const s=require("fs").readFileSync("pnpm-lock.yaml","utf8"); const m=s.match(/^\s+playwright:\s*\n\s+specifier:.*\n\s+version:\s*([0-9.]+)/m); if(!m){process.exit(1)} console.log(m[1]);')"
+          if [ "${HAS_GHCR_READ_TOKEN}" = "true" ]; then
+            echo "image=ghcr.io/rainafter-labs/browserbox-full:v${pw_ver}-noble" >> "$GITHUB_OUTPUT"
+          else
+            echo "image=ghcr.io/rainafter-labs/browserbox:v${pw_ver}-noble" >> "$GITHUB_OUTPUT"
+          fi
+
+  browser-test:
+    name: Browser component tests
+    needs: [resolve-runner]
+    runs-on: ubuntu-24.04
+    container:
+      image: ${{ needs.resolve-runner.outputs.image }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GHCR_READ_TOKEN || github.token }}
+      options: --init --ipc=host
+    timeout-minutes: 15
+    env:
+      pnpm_config_store_dir: /tmp/pnpm-store
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          playwright: "true"
+          persist-credentials: false
+
+      - name: Cache pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/pnpm-store
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
 
       - name: Run Vitest browser tests
         run: pnpm run test:browser
 
   e2e:
-    name: Build & Playwright E2E
+    name: Build & Playwright E2E (Chromium / Firefox / WebKit)
+    needs: [resolve-runner]
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    container:
+      image: ${{ needs.resolve-runner.outputs.image }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GHCR_READ_TOKEN || github.token }}
+      options: --init --ipc=host
+    timeout-minutes: 25
+    env:
+      pnpm_config_store_dir: /tmp/pnpm-store
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up workspace
-        uses: ./.github/actions/setup
+      - name: Cache pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          playwright: "true"
+          path: /tmp/pnpm-store
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
 
       # WHY：本地与 CI 共用 `scripts/run-e2e.ts` 注入同一套确定性虚构测试统计变量，
       # 防止两端环境分叉导致统计断言在本地静默跳过、推到 CI 才暴露缺陷。
