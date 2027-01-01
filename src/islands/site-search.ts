@@ -214,6 +214,9 @@ export class SiteSearchElement extends HTMLElement {
       "focus",
       () => {
         void ensureEngine();
+        if (mobileInput.value.trim()) {
+          void executeSearch(mobileInput.value, false);
+        }
       },
       { signal },
     );
@@ -236,10 +239,45 @@ export class SiteSearchElement extends HTMLElement {
         void ensureEngine();
         if (panel && !panel.classList.contains("float-panel-closed")) {
           mobileInput?.focus();
+          if (mobileInput?.value.trim()) {
+            void executeSearch(mobileInput.value, false);
+          }
         }
       },
       { signal },
     );
+
+    const invalidatePendingSearch = () => {
+      if (this.debounceTimer !== null) {
+        window.clearTimeout(this.debounceTimer);
+        this.debounceTimer = null;
+      }
+      this.latestSeq++;
+    };
+
+    document.addEventListener("astro:before-swap", invalidatePendingSearch, { signal });
+    document.addEventListener(
+      "click",
+      (event) => {
+        const target = event.target;
+        if (target instanceof Node && !this.contains(target)) {
+          invalidatePendingSearch();
+        }
+      },
+      { signal },
+    );
+
+    // Why: <site-search> 按需懒加载升级前，仅当用户仍处于活跃搜索上下文（桌面输入框保持聚焦，
+    // 或移动端搜索面板仍为打开态）时才补跑检索与预热，防止已点击空白处关闭或切页后旧结果重新弹出面板。
+    const isDesktopActive = Boolean(desktopInput && document.activeElement === desktopInput);
+    const isMobilePanelOpen = Boolean(panel && !panel.classList.contains("float-panel-closed"));
+    if (isDesktopActive && desktopInput?.value.trim()) {
+      void executeSearch(desktopInput.value, true);
+    } else if (isMobilePanelOpen && mobileInput?.value.trim()) {
+      void executeSearch(mobileInput.value, false);
+    } else if (isDesktopActive || (mobileInput && document.activeElement === mobileInput)) {
+      void ensureEngine();
+    }
   }
 
   disconnectedCallback(): void {

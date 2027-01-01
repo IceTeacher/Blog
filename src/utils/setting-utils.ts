@@ -87,6 +87,7 @@ export function applyThemeToDocument(
 ): void {
   const isDark = shouldUseDarkClass(theme);
   targetDoc.documentElement.classList.toggle("dark", isDark);
+  targetDoc.documentElement.dataset.themeMode = theme;
   targetDoc.documentElement.setAttribute("data-theme", codeTheme);
 }
 

@@ -111,6 +111,13 @@
     @apply text-(--primary) before:scale-100 before:bg-(--btn-plain-bg-hover) before:opacity-100;
   }
 
+  /* Why: 首屏由 <head> 内联脚本同步写入 data-theme-mode，纯 CSS 零 JS 驱动主题图标显隐，消除首屏图标闪烁与强制挂载 */
+  html[data-theme-mode="light"] [data-theme-icon]:not([data-theme-icon="light"]),
+  html[data-theme-mode="dark"] [data-theme-icon]:not([data-theme-icon="dark"]),
+  html:not([data-theme-mode="light"]):not([data-theme-mode="dark"]) [data-theme-icon]:not([data-theme-icon="auto"]) {
+    opacity: 0;
+  }
+
   .btn-regular {
     @apply flex cursor-pointer items-center justify-center bg-(--btn-regular-bg) text-(--btn-content) transition-colors hover:bg-(--btn-regular-bg-hover) active:bg-(--btn-regular-bg-active) dark:text-white/75;
   }

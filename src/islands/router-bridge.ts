@@ -1,21 +1,20 @@
 import {
-  BANNER_HEIGHT,
-  BANNER_HEIGHT_EXTEND,
-  BANNER_HEIGHT_HOME,
   DESKTOP_BREAKPOINT_PX,
   MAIN_PANEL_OVERLAPS_BANNER_HEIGHT,
   NAVBAR_HEIGHT_PX,
+  getBannerBaseHeightPx,
+  getBannerExtendOffsetPx,
 } from "@constants/layout";
-import { registerClickOutsideCloser } from "@utils/dom-utils";
+import { registerClickOutsideCloser } from "@utils/click-outside";
 import { applyHueToDocument, applyThemeToDocument, getStoredHue, getStoredTheme } from "@utils/setting-utils";
-import { pathsEqual, url } from "@utils/url-utils";
+import { pathsEqual, url } from "@utils/path-utils";
 import {
   type TransitionBeforePreparationEvent,
   type TransitionBeforeSwapEvent,
   swapFunctions,
 } from "astro:transitions/client";
-import { activateIncomingCoverTransition, clearCoverTransition, prepareCoverTransition } from "./cover-transition";
 import { initImageLoader, syncImagesInRoot } from "./image-loader";
+import { initLazyControls } from "./lazy-controls";
 
 /**
  * 全局路由过渡与滚动状态协调器（基于 Astro 7 `<ClientRouter />` 官方生命周期）
@@ -32,9 +31,31 @@ import { initImageLoader, syncImagesInRoot } from "./image-loader";
 
 const BRIDGE_KEY = "__rainafterRouterBridgeInitialized";
 
+type CoverTransitionModule = typeof import("./cover-transition");
+
+let coverTransitionModule: CoverTransitionModule | null = null;
+let coverTransitionPromise: Promise<CoverTransitionModule | null> | null = null;
+let navigationSeq = 0;
+
+/**
+ * 按需加载文章共享元素视图过渡模块（首屏冷加载零打包负担，加载失败静默降级不阻断导航并清除失败缓存）
+ */
+function loadCoverTransition(): Promise<CoverTransitionModule | null> {
+  if (coverTransitionModule) return Promise.resolve(coverTransitionModule);
+  coverTransitionPromise ??= import("./cover-transition")
+    .then((mod) => {
+      coverTransitionModule = mod;
+      return mod;
+    })
+    .catch(() => {
+      coverTransitionPromise = null;
+      return null;
+    });
+  return coverTransitionPromise;
+}
+
 function updateBannerExtendOffset(targetDoc: Document = document): void {
-  let offset = Math.floor(window.innerHeight * (BANNER_HEIGHT_EXTEND / 100));
-  offset = offset - (offset % 4);
+  const offset = getBannerExtendOffsetPx(window.innerHeight);
   targetDoc.documentElement.style.setProperty("--banner-height-extend", `${offset}px`);
 }
 
@@ -102,20 +123,22 @@ function performInPlaceShellSwap(
   if (currentMain && incomingContent) {
     const adoptedContent = document.adoptNode(incomingContent);
     // 激活文章共享元素过渡（若有命中）并预置壳层同步类，避免 #main-grid 过渡滞后污染 NEW 快照
-    coverTransitionActive = activateIncomingCoverTransition(
-      adoptedContent,
-      goingHome,
-      isHomeChanging,
-      viewTransition,
-      () => reifyMediaElements(adoptedContent),
-    );
+    coverTransitionActive = coverTransitionModule
+      ? coverTransitionModule.activateIncomingCoverTransition(
+          adoptedContent,
+          goingHome,
+          isHomeChanging,
+          viewTransition,
+          () => reifyMediaElements(adoptedContent),
+        )
+      : false;
 
     // 原地切换 body 状态类：命中共享过渡或从已滚离 Banner 态切入内页时瞬时落位，防止 65vh 巨型 Banner 闪现
     const snapScrolledBanner =
       !coverTransitionActive &&
       isHomeChanging &&
       !goingHome &&
-      window.scrollY >= window.innerHeight * (BANNER_HEIGHT / 100);
+      window.scrollY >= getBannerBaseHeightPx(window.innerHeight);
     if (snapScrolledBanner) {
       document.documentElement.classList.add("vt-cover-shell-sync");
     }
@@ -191,7 +214,8 @@ function resetScrollStateCache(): void {
 function syncScrollDrivenUI(options: { instantSync?: boolean } = {}): void {
   const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
   const bannerEnabled = Boolean(document.getElementById("banner-wrapper"));
-  const bannerThreshold = window.innerHeight * (BANNER_HEIGHT / 100);
+  const bannerBasePx = getBannerBaseHeightPx(window.innerHeight);
+  const bannerThreshold = bannerBasePx;
   const instant = Boolean(options.instantSync);
 
   const backToTopBtn = document.getElementById("back-to-top-btn");
@@ -204,9 +228,9 @@ function syncScrollDrivenUI(options: { instantSync?: boolean } = {}): void {
   let shouldHideNavbar = false;
   if (navbar) {
     const isDesktopHome = document.body.classList.contains("is-home") && window.innerWidth >= DESKTOP_BREAKPOINT_PX;
-    const effectiveBannerVh = isDesktopHome ? BANNER_HEIGHT_HOME : BANNER_HEIGHT;
+    const effectiveBannerPx = isDesktopHome ? bannerBasePx + getBannerExtendOffsetPx(window.innerHeight) : bannerBasePx;
     const overlapPx = MAIN_PANEL_OVERLAPS_BANNER_HEIGHT * 16;
-    const hideThreshold = window.innerHeight * (effectiveBannerVh / 100) - NAVBAR_HEIGHT_PX - overlapPx - 16;
+    const hideThreshold = effectiveBannerPx - NAVBAR_HEIGHT_PX - overlapPx - 16;
     shouldHideNavbar = scrollTop >= hideThreshold;
   }
 
@@ -299,7 +323,26 @@ export function initRouterBridge(): void {
   );
 
   document.addEventListener("astro:before-preparation", (rawEvent) => {
-    prepareCoverTransition(rawEvent as TransitionBeforePreparationEvent);
+    const event = rawEvent as TransitionBeforePreparationEvent;
+    const seq = ++navigationSeq;
+
+    // Why: 统一冷热加载路径：过渡模块与目标 HTML 的 originalLoader() 并行执行，
+    // 过渡模块加载失败时返回 null 静默降级，绝不阻断站内正常导航；仅当当前导航未被更新导航取代时才执行 abort 清理。
+    const originalLoader = event.loader;
+    event.loader = async () => {
+      const [mod] = await Promise.all([loadCoverTransition(), originalLoader()]);
+      if (seq !== navigationSeq || event.defaultPrevented || event.signal.aborted) return;
+      await mod?.prepareCoverTransitionAfterLoad(event);
+    };
+    event.signal.addEventListener(
+      "abort",
+      () => {
+        if (seq === navigationSeq) {
+          coverTransitionModule?.clearCoverTransition();
+        }
+      },
+      { once: true },
+    );
   });
 
   // ClientRouter 交换文档前同步主题、色相与首页标记，并对同壳层路由启用原地无闪烁换页
@@ -324,7 +367,7 @@ export function initRouterBridge(): void {
         performInPlaceShellSwap(newDoc, goingHome, event.viewTransition);
       };
     } else {
-      clearCoverTransition();
+      coverTransitionModule?.clearCoverTransition();
     }
   });
 
@@ -340,24 +383,8 @@ export function initRouterBridge(): void {
     syncScrollDrivenUI();
   });
 
-  // 顶部工具按钮与返回顶部采用统一事件委托，兼容原地壳层保留与动态切页
-  document.addEventListener("click", (event) => {
-    const target = event.target;
-    if (!(target instanceof Element)) return;
-
-    if (target.closest("#display-settings-switch")) {
-      document.getElementById("display-setting")?.classList.toggle("float-panel-closed");
-      return;
-    }
-
-    if (target.closest("#nav-menu-switch")) {
-      document.getElementById("nav-menu-panel")?.classList.toggle("float-panel-closed");
-      return;
-    }
-
-    if (target.closest("#back-to-top-btn")) {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
+  initLazyControls(() => {
+    void loadCoverTransition();
   });
 }
 

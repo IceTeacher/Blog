@@ -13,17 +13,42 @@ const { class: className } = Astro.props;
 </div>
 
 <script>
-  import "@islands/github-repo-card";
-  import "@islands/image-lightbox";
-  import { copyTextToClipboard } from "@utils/dom-utils";
-
-  const COPY_KEY = "__rainafterCodeCopyBound";
+  // Why: GitHub 卡片、图片灯箱与剪贴板工具全部按需动态加载，避免普通文章首屏下载无关脚本。
+  const MARKDOWN_ENHANCE_KEY = "__rainafterMarkdownEnhanced";
   const store = window as unknown as Record<string, boolean>;
-  if (!store[COPY_KEY]) {
-    store[COPY_KEY] = true;
+
+  const hydrateGithubCardsIfPresent = () => {
+    if (document.querySelector("github-repo-card") && !customElements.get("github-repo-card")) {
+      void import("@islands/github-repo-card");
+    }
+  };
+
+  if (!store[MARKDOWN_ENHANCE_KEY]) {
+    store[MARKDOWN_ENHANCE_KEY] = true;
+    hydrateGithubCardsIfPresent();
+    document.addEventListener("astro:page-load", hydrateGithubCardsIfPresent);
+
     document.addEventListener("click", async (event) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
+
+      if (
+        target instanceof HTMLImageElement &&
+        target.matches(".custom-md img, #post-cover img") &&
+        !target.closest("a")
+      ) {
+        event.preventDefault();
+        try {
+          const { openImageInLightbox } = await import("@islands/image-lightbox");
+          if (target.isConnected && document.contains(target)) {
+            await openImageInLightbox(target);
+          }
+        } catch {
+          // 忽略弱网动态导入异常
+        }
+        return;
+      }
+
       const copyBtn = target.closest(".copy-btn");
       if (!copyBtn) return;
 
@@ -34,6 +59,7 @@ const { class: className } = Astro.props;
         .map((text) => (text === "\n" ? "" : text))
         .join("\n");
 
+      const { copyTextToClipboard } = await import("@utils/dom-utils");
       const copied = await copyTextToClipboard(code);
       if (!copied) return;
 

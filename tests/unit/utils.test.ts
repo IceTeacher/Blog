@@ -1,5 +1,14 @@
+import fs from "node:fs";
+import path from "node:path";
 import { friendLinks, siteExchangeProfile } from "@config/friends";
 import { profileConfig, siteConfig } from "@config/site";
+import {
+  BANNER_MAX_EXTEND_PX,
+  BANNER_MAX_HEIGHT_HOME_PX,
+  BANNER_MAX_HEIGHT_PX,
+  getBannerBaseHeightPx,
+  getBannerExtendOffsetPx,
+} from "@constants/layout";
 import {
   DEFAULT_TWIKOO_VERSION,
   resolveTwikooConfig,
@@ -68,6 +77,35 @@ describe("日期、色相与数学公式检测工具", () => {
     expect(hasMathSyntax("$$\n\\sum_{i=1}^n i\n$$")).toBe(true);
     expect(hasMathSyntax("```bash\necho $HOME\n```\n普通正文")).toBe(false);
     expect(hasMathSyntax("价格为 $100 和 $200 之间有空格不误判? 仅行内 `$var`")).toBe(false);
+  });
+
+  it("Banner 高度与延展偏移应保持 4px 对齐并在极端高视口下严格封顶防跳变", () => {
+    // 常规移动端与 900p 桌面保持原生 vh 比例
+    expect(getBannerBaseHeightPx(844)).toBeCloseTo(295.4, 1);
+    expect(getBannerExtendOffsetPx(844)).toBe(252);
+    expect(getBannerBaseHeightPx(900)).toBe(315);
+    expect(getBannerExtendOffsetPx(900)).toBe(268);
+
+    // 超过 1000px（如 1080p / 4K 竖屏 / Lighthouse 全页截图 3470px）必须严格封顶
+    expect(getBannerBaseHeightPx(1080)).toBe(BANNER_MAX_HEIGHT_PX);
+    expect(getBannerExtendOffsetPx(1080)).toBe(BANNER_MAX_EXTEND_PX);
+    expect(getBannerBaseHeightPx(3470)).toBe(BANNER_MAX_HEIGHT_PX);
+    expect(getBannerExtendOffsetPx(3470)).toBe(BANNER_MAX_EXTEND_PX);
+    expect(getBannerBaseHeightPx(3470) + getBannerExtendOffsetPx(3470)).toBe(BANNER_MAX_HEIGHT_HOME_PX);
+    expect(getBannerExtendOffsetPx(3470) % 4).toBe(0);
+
+    // 异常非正高度安全归零
+    expect(getBannerBaseHeightPx(-100)).toBe(0);
+    expect(getBannerExtendOffsetPx(-100)).toBe(0);
+  });
+
+  it("router-bridge 客户端入口不得依赖 @utils/url-utils 或 @i18n，防止整份多语言字典打入首屏 JS", () => {
+    const bridgePath = path.resolve(process.cwd(), "src/islands/router-bridge.ts");
+    const content = fs.readFileSync(bridgePath, "utf-8");
+
+    expect(content).not.toContain("@utils/url-utils");
+    expect(content).not.toContain("@i18n/");
+    expect(content).not.toMatch(/from\s+["']\.\/cover-transition["']/);
   });
 });
 

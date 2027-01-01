@@ -1,6 +1,6 @@
 import type { LightDarkMode } from "@config/types";
 import { AUTO_MODE, DARK_MODE, LIGHT_MODE } from "@constants/layout";
-import { applyThemeToDocument, getStoredTheme, setTheme } from "@utils/setting-utils";
+import { getStoredTheme, setTheme } from "@utils/setting-utils";
 
 const MODE_SEQUENCE: LightDarkMode[] = [LIGHT_MODE, DARK_MODE, AUTO_MODE];
 
@@ -9,7 +9,6 @@ const MODE_SEQUENCE: LightDarkMode[] = [LIGHT_MODE, DARK_MODE, AUTO_MODE];
  */
 export class ThemeToggleElement extends HTMLElement {
   private mode: LightDarkMode = AUTO_MODE;
-  private mediaQuery: MediaQueryList | null = null;
   private abortController: AbortController | null = null;
 
   connectedCallback(): void {
@@ -20,28 +19,10 @@ export class ThemeToggleElement extends HTMLElement {
     this.mode = getStoredTheme();
     this.syncUI();
 
-    this.mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-    this.mediaQuery.addEventListener(
-      "change",
-      () => {
-        if (this.mode === AUTO_MODE) {
-          applyThemeToDocument(this.mode);
-        }
-      },
-      { signal },
-    );
-
     const switchBtn = this.querySelector<HTMLButtonElement>("#scheme-switch");
     const panel = this.querySelector<HTMLElement>("#light-dark-panel");
 
-    switchBtn?.addEventListener(
-      "click",
-      () => {
-        const nextIdx = (MODE_SEQUENCE.indexOf(this.mode) + 1) % MODE_SEQUENCE.length;
-        this.applyMode(MODE_SEQUENCE[nextIdx] ?? AUTO_MODE);
-      },
-      { signal },
-    );
+    switchBtn?.addEventListener("click", () => this.cycleMode(), { signal });
 
     switchBtn?.addEventListener("mouseenter", () => panel?.classList.remove("float-panel-closed"), {
       signal,
@@ -56,7 +37,7 @@ export class ThemeToggleElement extends HTMLElement {
         "click",
         () => {
           const next = btn.dataset.themeOption as LightDarkMode | undefined;
-          if (next) this.applyMode(next);
+          if (next) this.selectMode(next);
         },
         { signal },
       );
@@ -66,6 +47,19 @@ export class ThemeToggleElement extends HTMLElement {
   disconnectedCallback(): void {
     this.abortController?.abort();
     this.abortController = null;
+  }
+
+  /** 顺序切换亮色 -> 暗色 -> 跟随系统（供按需懒加载委托直接调用，零合成事件冒泡副作用） */
+  public cycleMode(): void {
+    const nextIdx = (MODE_SEQUENCE.indexOf(this.mode) + 1) % MODE_SEQUENCE.length;
+    this.applyMode(MODE_SEQUENCE[nextIdx] ?? AUTO_MODE);
+  }
+
+  /** 显式选择指定主题模式（供按需懒加载委托直接调用） */
+  public selectMode(next: LightDarkMode): void {
+    if (MODE_SEQUENCE.includes(next)) {
+      this.applyMode(next);
+    }
   }
 
   private applyMode(next: LightDarkMode): void {

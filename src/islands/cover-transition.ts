@@ -1,4 +1,4 @@
-import { BANNER_HEIGHT } from "@constants/layout";
+import { getBannerBaseHeightPx } from "@constants/layout";
 import type { TransitionBeforePreparationEvent, TransitionBeforeSwapEvent } from "astro:transitions/client";
 import {
   cancelPostLiftAnimations,
@@ -190,6 +190,116 @@ export function clearCoverTransition(): void {
 }
 
 /**
+ * 在目标文档加载完成后、浏览器拍摄 OLD 快照前，配对共享元素并记录来源页 Banner 可见态与内层视差偏移。
+ */
+export async function prepareCoverTransitionAfterLoad(event: TransitionBeforePreparationEvent): Promise<void> {
+  // Why: 必须在 clearCoverTransition() 之前拦截已取消的旧导航，防止旧请求延迟返回时误清除新导航已写入的共享过渡类。
+  if (event.defaultPrevented || event.signal.aborted) return;
+  clearCoverTransition();
+
+  if (prefersReducedMotion()) return;
+  if (typeof document.startViewTransition !== "function") return;
+  if (!event.newDocument) return;
+
+  const matched = matchPostContainers(document, event.newDocument);
+  if (!matched) return;
+
+  const goingHome = matched.targetContainer.id !== "post-container";
+  const isMobileStacked = window.innerWidth < MOBILE_STACK_BREAKPOINT_PX;
+  const bannerThreshold = getBannerBaseHeightPx(window.innerHeight);
+  const sourceBannerVisible = window.scrollY < bannerThreshold;
+  const sourceCardTop = matched.sourceContainer.getBoundingClientRect().top;
+
+  const candidateRoles: PostVtRole[] = isMobileStacked ? ["cover"] : POST_VT_ROLES;
+  const hasCover = Boolean(
+    findRoleElement(matched.sourceContainer, "cover") && findRoleElement(matched.targetContainer, "cover"),
+  );
+
+  const matchedPairs: Array<{
+    role: PostVtRole;
+    sourceEl: HTMLElement;
+    targetEl: HTMLElement;
+  }> = [];
+
+  let sourceTitleLines: number | null = null;
+
+  for (const role of candidateRoles) {
+    const sourceEl = findRoleElement(matched.sourceContainer, role);
+    const targetEl = findRoleElement(matched.targetContainer, role);
+    if (!sourceEl || !targetEl) continue;
+    if (!isElementVisibleInViewport(sourceEl)) continue;
+
+    if (role === "title") {
+      if (!canMorphDesktopTitle(sourceEl, goingHome, hasCover)) continue;
+      sourceTitleLines = measureElementLineCount(sourceEl);
+    }
+
+    matchedPairs.push({ role, sourceEl, targetEl });
+  }
+
+  if (matchedPairs.length === 0) return;
+
+  let coverDecodedReady = false;
+  const coverPair = matchedPairs.find((pair) => pair.role === "cover");
+  if (coverPair) {
+    const sourceImg = coverPair.sourceEl.querySelector<HTMLImageElement>("img");
+    const targetImg = coverPair.targetEl.querySelector<HTMLImageElement>("img");
+    let sourceDecoded = Boolean(sourceImg && sourceImg.complete && sourceImg.naturalWidth > 0);
+
+    if (sourceImg && !sourceDecoded && typeof sourceImg.decode === "function") {
+      await Promise.race([
+        sourceImg
+          .decode()
+          .then(() => {
+            sourceDecoded = Boolean(sourceImg.naturalWidth > 0);
+          })
+          .catch(() => {}),
+        new Promise<void>((resolve) => {
+          window.setTimeout(resolve, 45);
+        }),
+      ]);
+      if (event.signal.aborted) return;
+    }
+
+    coverDecodedReady = sourceDecoded;
+    if (targetImg) {
+      targetImg.decoding = "sync";
+      targetImg.loading = "eager";
+    }
+    if (sourceDecoded && coverPair.targetEl.dataset.imgShimmer) {
+      coverPair.targetEl.dataset.imgShimmer = "loaded";
+      delete coverPair.targetEl.dataset.imgReveal;
+    }
+  }
+
+  const beforeBannerInnerDeltaY = measureBannerInnerDeltaY();
+
+  document.documentElement.dataset.vtDir = goingHome ? "exit" : "enter";
+  if (coverDecodedReady) {
+    document.documentElement.dataset.vtCoverReady = "true";
+  }
+  document.documentElement.classList.add("vt-post-capturing");
+  if (matchedPairs.some((pair) => pair.role === "title")) {
+    document.documentElement.classList.add("vt-title-capturing");
+  }
+
+  for (const pair of matchedPairs) {
+    pair.sourceEl.style.viewTransitionName = POST_VT_ROLE_NAMES[pair.role];
+  }
+
+  pendingTransition = {
+    slug: matched.slug,
+    roles: matchedPairs.map((pair) => pair.role),
+    goingHome,
+    coverDecodedReady,
+    sourceTitleLines,
+    sourceBannerVisible,
+    sourceCardTop,
+    beforeBannerInnerDeltaY,
+  };
+}
+
+/**
  * 在 `astro:before-preparation` 加载目标文档后、浏览器拍摄 OLD 快照前，
  * 配对 3 组共享元素（封面、标题、元数据行）并记录来源页 Banner 可见态与内层视差偏移。
  */
@@ -197,109 +307,7 @@ export function prepareCoverTransition(event: TransitionBeforePreparationEvent):
   const originalLoader = event.loader;
   event.loader = async () => {
     await originalLoader();
-    clearCoverTransition();
-
-    if (event.defaultPrevented || event.signal.aborted) return;
-    if (prefersReducedMotion()) return;
-    if (typeof document.startViewTransition !== "function") return;
-    if (!event.newDocument) return;
-
-    const matched = matchPostContainers(document, event.newDocument);
-    if (!matched) return;
-
-    const goingHome = matched.targetContainer.id !== "post-container";
-    const isMobileStacked = window.innerWidth < MOBILE_STACK_BREAKPOINT_PX;
-    const bannerThreshold = window.innerHeight * (BANNER_HEIGHT / 100);
-    const sourceBannerVisible = window.scrollY < bannerThreshold;
-    const sourceCardTop = matched.sourceContainer.getBoundingClientRect().top;
-
-    const candidateRoles: PostVtRole[] = isMobileStacked ? ["cover"] : POST_VT_ROLES;
-    const hasCover = Boolean(
-      findRoleElement(matched.sourceContainer, "cover") && findRoleElement(matched.targetContainer, "cover"),
-    );
-
-    const matchedPairs: Array<{
-      role: PostVtRole;
-      sourceEl: HTMLElement;
-      targetEl: HTMLElement;
-    }> = [];
-
-    let sourceTitleLines: number | null = null;
-
-    for (const role of candidateRoles) {
-      const sourceEl = findRoleElement(matched.sourceContainer, role);
-      const targetEl = findRoleElement(matched.targetContainer, role);
-      if (!sourceEl || !targetEl) continue;
-      if (!isElementVisibleInViewport(sourceEl)) continue;
-
-      if (role === "title") {
-        if (!canMorphDesktopTitle(sourceEl, goingHome, hasCover)) continue;
-        sourceTitleLines = measureElementLineCount(sourceEl);
-      }
-
-      matchedPairs.push({ role, sourceEl, targetEl });
-    }
-
-    if (matchedPairs.length === 0) return;
-
-    let coverDecodedReady = false;
-    const coverPair = matchedPairs.find((pair) => pair.role === "cover");
-    if (coverPair) {
-      const sourceImg = coverPair.sourceEl.querySelector<HTMLImageElement>("img");
-      const targetImg = coverPair.targetEl.querySelector<HTMLImageElement>("img");
-      let sourceDecoded = Boolean(sourceImg && sourceImg.complete && sourceImg.naturalWidth > 0);
-
-      if (sourceImg && !sourceDecoded && typeof sourceImg.decode === "function") {
-        await Promise.race([
-          sourceImg
-            .decode()
-            .then(() => {
-              sourceDecoded = Boolean(sourceImg.naturalWidth > 0);
-            })
-            .catch(() => {}),
-          new Promise<void>((resolve) => {
-            window.setTimeout(resolve, 45);
-          }),
-        ]);
-        if (event.signal.aborted) return;
-      }
-
-      coverDecodedReady = sourceDecoded;
-      if (targetImg) {
-        targetImg.decoding = "sync";
-        targetImg.loading = "eager";
-      }
-      if (sourceDecoded && coverPair.targetEl.dataset.imgShimmer) {
-        coverPair.targetEl.dataset.imgShimmer = "loaded";
-        delete coverPair.targetEl.dataset.imgReveal;
-      }
-    }
-
-    const beforeBannerInnerDeltaY = measureBannerInnerDeltaY();
-
-    document.documentElement.dataset.vtDir = goingHome ? "exit" : "enter";
-    if (coverDecodedReady) {
-      document.documentElement.dataset.vtCoverReady = "true";
-    }
-    document.documentElement.classList.add("vt-post-capturing");
-    if (matchedPairs.some((pair) => pair.role === "title")) {
-      document.documentElement.classList.add("vt-title-capturing");
-    }
-
-    for (const pair of matchedPairs) {
-      pair.sourceEl.style.viewTransitionName = POST_VT_ROLE_NAMES[pair.role];
-    }
-
-    pendingTransition = {
-      slug: matched.slug,
-      roles: matchedPairs.map((pair) => pair.role),
-      goingHome,
-      coverDecodedReady,
-      sourceTitleLines,
-      sourceBannerVisible,
-      sourceCardTop,
-      beforeBannerInnerDeltaY,
-    };
+    await prepareCoverTransitionAfterLoad(event);
   };
 
   event.signal.addEventListener("abort", () => clearCoverTransition(), { once: true });

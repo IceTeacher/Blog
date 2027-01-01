@@ -32,28 +32,4 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
   }
 }
 
-/**
- * 绑定「点击面板外部区域自动关闭」事件，返回清理函数以避免重复监听
- */
-export function registerClickOutsideCloser(
-  panelId: string,
-  ignoreIds: string[],
-  closedClass = "float-panel-closed",
-): () => void {
-  const handler = (event: MouseEvent) => {
-    const panel = document.getElementById(panelId);
-    const target = event.target;
-    if (!panel || !(target instanceof Node)) return;
-
-    for (const id of ignoreIds) {
-      const ignored = document.getElementById(id);
-      if (ignored === target || ignored?.contains(target)) {
-        return;
-      }
-    }
-    panel.classList.add(closedClass);
-  };
-
-  document.addEventListener("click", handler);
-  return () => document.removeEventListener("click", handler);
-}
+export { registerClickOutsideCloser } from "./click-outside";

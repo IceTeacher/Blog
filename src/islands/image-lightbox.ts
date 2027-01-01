@@ -8,22 +8,34 @@
 
 import photoswipeCssUrl from "photoswipe/style.css?url";
 
-const LIGHTBOX_KEY = "__rainafterLightboxBound";
+let activeOpenSeq = 0;
+let activeLightbox: { close: () => void } | null = null;
+let photoswipeCssPromise: Promise<void> | null = null;
 
 function ensurePhotoswipeStylesheet(): Promise<void> {
   if (typeof document === "undefined" || !document.head) return Promise.resolve();
   const existing = document.head.querySelector<HTMLLinkElement>('link[data-pswp-css="true"]');
+  if (existing && photoswipeCssPromise) return photoswipeCssPromise;
   if (existing) return Promise.resolve();
 
-  return new Promise((resolve) => {
+  photoswipeCssPromise = new Promise((resolve) => {
     const link = document.createElement("link");
     link.rel = "stylesheet";
     link.href = photoswipeCssUrl;
     link.dataset.pswpCss = "true";
     link.addEventListener("load", () => resolve(), { once: true });
-    link.addEventListener("error", () => resolve(), { once: true });
+    link.addEventListener(
+      "error",
+      () => {
+        photoswipeCssPromise = null;
+        link.remove();
+        resolve();
+      },
+      { once: true },
+    );
     document.head.appendChild(link);
   });
+  return photoswipeCssPromise;
 }
 
 const CLOSE_SVG =
@@ -60,10 +72,20 @@ function resolveLightboxDimensions(img: HTMLImageElement, thumbSrc: string, full
  * 既保留左右滑动/方向键切图体验，又严格保证每次仅请求当前展示的那 1 张原图。
  */
 export async function openImageInLightbox(clickedImg: HTMLImageElement): Promise<void> {
+  if (!clickedImg.isConnected || !document.contains(clickedImg)) return;
+
+  const seq = ++activeOpenSeq;
   const [{ default: PhotoSwipe }] = await Promise.all([import("photoswipe"), ensurePhotoswipeStylesheet()]);
 
+  // Why: 异步加载 PhotoSwipe 期间若发生连续双击或 ClientRouter 切页卸载，丢弃过时打开请求，
+  // 杜绝多实例叠加或在新文章中弹出旧灯箱。
+  if (seq !== activeOpenSeq || !clickedImg.isConnected || !document.contains(clickedImg)) return;
+
   const images = Array.from(document.querySelectorAll<HTMLImageElement>(".custom-md img, #post-cover img"));
-  const index = Math.max(0, images.indexOf(clickedImg));
+  const index = images.indexOf(clickedImg);
+  if (index < 0) return;
+
+  activeLightbox?.close();
 
   const dataSource = images.map((img) => {
     const thumbSrc = img.currentSrc || img.src;
@@ -94,6 +116,13 @@ export async function openImageInLightbox(clickedImg: HTMLImageElement): Promise
     doubleTapAction: "zoom",
   });
 
+  activeLightbox = pswp;
+  pswp.on("destroy", () => {
+    if (activeLightbox === pswp) {
+      activeLightbox = null;
+    }
+  });
+
   pswp.on("contentLoad", (event) => {
     if (event.content.index !== pswp.currIndex) {
       event.preventDefault();
@@ -110,22 +139,3 @@ export async function openImageInLightbox(clickedImg: HTMLImageElement): Promise
 
   pswp.init();
 }
-
-export function initLazyLightbox(): void {
-  if (typeof window === "undefined") return;
-  const globalStore = window as unknown as Record<string, boolean>;
-  if (globalStore[LIGHTBOX_KEY]) return;
-  globalStore[LIGHTBOX_KEY] = true;
-
-  document.addEventListener("click", (event) => {
-    const target = event.target;
-    if (!(target instanceof HTMLImageElement)) return;
-    if (!target.matches(".custom-md img, #post-cover img")) return;
-    if (target.closest("a")) return;
-
-    event.preventDefault();
-    void openImageInLightbox(target);
-  });
-}
-
-initLazyLightbox();

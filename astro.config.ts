@@ -41,10 +41,8 @@ export default defineConfig({
   site: "https://www.rainafter.cn/",
   base: "/",
   trailingSlash: "always",
-  prefetch: {
-    prefetchAll: true,
-    defaultStrategy: "hover",
-  },
+  // Why: `<ClientRouter />` 已默认调用 `init({ prefetchAll: true })`（默认 hover 策略）；
+  // 不再重复声明 `prefetch` 配置，避免 Astro 在全站每页额外注入 47B 的 `page.*.js` 多余 HTTP 请求。
   integrations: [
     expressiveCode({
       themes: [expressiveCodeConfig.theme, expressiveCodeConfig.theme],

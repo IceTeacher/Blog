@@ -15,10 +15,10 @@ import IconLight from "~icons/material-symbols/wb-sunny-outline-rounded";
     id="scheme-switch"
     class="btn-plain scale-animation relative h-11 w-11 rounded-lg active:scale-90"
   >
-    <span class="absolute opacity-0 transition-opacity" data-theme-icon={LIGHT_MODE}>
+    <span class="absolute transition-opacity" data-theme-icon={LIGHT_MODE}>
       <IconLight class="text-[1.25rem]" />
     </span>
-    <span class="absolute opacity-0 transition-opacity" data-theme-icon={DARK_MODE}>
+    <span class="absolute transition-opacity" data-theme-icon={DARK_MODE}>
       <IconDark class="text-[1.25rem]" />
     </span>
     <span class="absolute transition-opacity" data-theme-icon={AUTO_MODE}>
@@ -61,7 +61,3 @@ import IconLight from "~icons/material-symbols/wb-sunny-outline-rounded";
     </div>
   </div>
 </theme-toggle>
-
-<script>
-  import "@islands/theme-toggle";
-</script>

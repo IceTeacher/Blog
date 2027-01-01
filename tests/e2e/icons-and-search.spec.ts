@@ -25,15 +25,49 @@ test.describe("全站图标比例（1em）与搜索栏交互自证测试", () =>
       expect(scaleViolations, `${route} 不得存在未修正的 1.2em 图标`).toEqual([]);
     }
 
-    // 回到首页实测截图所涉全部可见图标的真实像素比例
-    await page.goto("/");
+    // 回到首页实测截图所涉全部可见图标的真实像素比例，并记录首屏无交互时的第一方 JS 请求列表
+    const homeInitialJs: string[] = [];
+    const onResponse = (res: { url: () => string }) => {
+      const resUrl = res.url();
+      if (resUrl.includes("/_astro/") && resUrl.endsWith(".js")) {
+        homeInitialJs.push(new URL(resUrl).pathname);
+      }
+    };
+    page.on("response", onResponse);
+    await page.goto("/", { waitUntil: "networkidle" });
+    page.off("response", onResponse);
+
+    // 验证首屏无交互时不加载非必需交互群岛、过渡模块或意外泄漏的服务端配置 chunk
+    for (const forbidden of [
+      /\/_astro\/site\./,
+      /\/_astro\/page\./,
+      /\/_astro\/dom-utils\./,
+      /\/_astro\/cover-transition\./,
+      /\/_astro\/site-search\./,
+      /\/_astro\/hue-picker\./,
+      /\/_astro\/theme-toggle\./,
+    ]) {
+      expect(
+        homeInitialJs.some((item) => forbidden.test(item)),
+        `首屏不应加载 ${forbidden}`,
+      ).toBe(false);
+    }
+
+    // 验证纯 CSS 零 JS 首屏主题图标状态：暗色冷启动下有且仅有 dark 图标计算透明度为 1
+    const visibleThemeIcons = await page.evaluate(() =>
+      Array.from(document.querySelectorAll<HTMLElement>("#scheme-switch [data-theme-icon]"))
+        .filter((el) => Number.parseFloat(getComputedStyle(el).opacity) > 0.5)
+        .map((el) => el.dataset.themeIcon),
+    );
+    expect(visibleThemeIcons).toEqual(["dark"]);
+
     const isDesktop = testInfo.project.name === "desktop-chromium";
     const selectors = isDesktop
       ? [
           { label: "导航栏 Home 图标", selector: '#navbar a[href="/"] svg' },
           { label: "搜索栏放大镜图标", selector: "#search-bar svg" },
           { label: "调色板图标", selector: "#display-settings-switch svg" },
-          { label: "主题切换图标", selector: "#scheme-switch span:not(.opacity-0) svg" },
+          { label: "主题切换图标", selector: '#scheme-switch [data-theme-icon="dark"] svg' },
           { label: "Banner 版权图标", selector: "#banner-credit svg:first-of-type" },
           { label: "PostMeta 日历/分类/标签图标", selector: "#main-content .meta-icon svg" },
         ]
@@ -41,7 +75,7 @@ test.describe("全站图标比例（1em）与搜索栏交互自证测试", () =>
           { label: "导航栏 Home 图标", selector: '#navbar a[href="/"] svg' },
           { label: "移动端搜索图标", selector: "#search-switch svg" },
           { label: "调色板图标", selector: "#display-settings-switch svg" },
-          { label: "主题切换图标", selector: "#scheme-switch span:not(.opacity-0) svg" },
+          { label: "主题切换图标", selector: '#scheme-switch [data-theme-icon="dark"] svg' },
           { label: "PostMeta 图标", selector: "#main-content .meta-icon svg" },
         ];
 

@@ -2,6 +2,7 @@ import { registerArchiveFilter } from "@islands/archive-filter";
 import { registerGithubRepoCard } from "@islands/github-repo-card";
 import { registerHuePicker } from "@islands/hue-picker";
 import { syncImagesInRoot } from "@islands/image-loader";
+import { handleWidgetCollapseClick } from "@islands/lazy-controls";
 import { registerSiteSearch } from "@islands/site-search";
 import { registerThemeToggle } from "@islands/theme-toggle";
 import { registerWidgetCollapse } from "@islands/widget-collapse";
@@ -121,7 +122,7 @@ describe("真实 Chromium 浏览器下的交互群岛测试", () => {
     expect(year2025.querySelector("[data-year-count]")?.textContent).toBe("1 篇文章");
   });
 
-  it("<widget-collapse> 点击更多按钮后应展开列表并隐藏按钮", () => {
+  it("<widget-collapse> 点击更多按钮后应展开列表并隐藏按钮（含生产委托路径）", () => {
     document.body.innerHTML = `
       <widget-collapse data-id="cats" data-is-collapsed="true">
         <div id="cats" class="collapsed">Items</div>
@@ -134,6 +135,18 @@ describe("真实 Chromium 浏览器下的交互群岛测试", () => {
 
     expect(document.querySelector("#cats")?.classList.contains("collapsed")).toBe(false);
     expect(btn.classList.contains("hidden")).toBe(true);
+
+    // 验证生产环境事件委托 helper 独立驱动同样生效
+    document.body.innerHTML = `
+      <widget-collapse data-id="tags" data-is-collapsed="true">
+        <div id="tags" class="collapsed">Tags</div>
+        <div class="expand-btn"><button type="button">更多</button></div>
+      </widget-collapse>
+    `;
+    const delegateBtn = document.querySelector<HTMLElement>(".expand-btn button")!;
+    expect(handleWidgetCollapseClick(delegateBtn)).toBe(true);
+    expect(document.querySelector("#tags")?.classList.contains("collapsed")).toBe(false);
+    expect(document.querySelector(".expand-btn")?.classList.contains("hidden")).toBe(true);
   });
 
   it("<twikoo-comments> 应以独立契约调用 window.twikoo.init 并正确切换就绪态", async () => {
@@ -397,6 +410,54 @@ describe("真实 Chromium 浏览器下的交互群岛测试", () => {
     expect(clearBtn.classList.contains("hidden")).toBe(true);
     expect(document.querySelectorAll("[data-search-results] a").length).toBe(0);
     expect(panel.classList.contains("float-panel-closed")).toBe(true);
+  });
+
+  it("<site-search> 移动端在防抖期被外部点击关闭后重新打开应补跑已有关键词检索", async () => {
+    const searchSpy = vi.fn().mockResolvedValue({
+      results: [
+        {
+          data: async () => ({
+            url: "/posts/mobile-reopen/",
+            meta: { title: "移动端重开测试" },
+            excerpt: "命中<mark>new</mark>关键词",
+          }),
+        },
+      ],
+    });
+    window.pagefind = { search: searchSpy } as unknown as Window["pagefind"];
+
+    document.body.innerHTML = `
+      <div id="outside-area">Outside</div>
+      <site-search data-pagefind-url="/pagefind/pagefind.js" data-is-dev="false">
+        <button type="button" id="search-switch">打开搜索</button>
+        <div id="search-panel" class="float-panel-closed">
+          <input type="search" data-search-mobile />
+          <div data-search-results></div>
+        </div>
+      </site-search>
+    `;
+
+    const toggleBtn = document.querySelector<HTMLButtonElement>("#search-switch")!;
+    const mobileInput = document.querySelector<HTMLInputElement>("[data-search-mobile]")!;
+    const panel = document.querySelector<HTMLElement>("#search-panel")!;
+    const outside = document.querySelector<HTMLElement>("#outside-area")!;
+
+    toggleBtn.click();
+    mobileInput.value = "new";
+    mobileInput.dispatchEvent(new Event("input", { bubbles: true }));
+
+    // 120ms 防抖期内点击外部取消搜索并关闭面板
+    outside.click();
+    panel.classList.add("float-panel-closed");
+    await new Promise((resolve) => window.setTimeout(resolve, 160));
+    expect(searchSpy).not.toHaveBeenCalled();
+
+    // 重新打开移动端搜索面板，应立即对输入框中保留的关键词补跑检索
+    toggleBtn.click();
+    await vi.waitFor(() => {
+      expect(searchSpy).toHaveBeenCalledWith("new");
+      expect(document.querySelector('[data-search-results] a[href="/posts/mobile-reopen/"]')).not.toBeNull();
+    });
   });
 
   it("syncImagesInRoot 应精确驱动容器与裸图的 loading -> loaded/error 状态切换", () => {
