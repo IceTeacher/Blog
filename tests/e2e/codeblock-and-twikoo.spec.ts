@@ -261,8 +261,11 @@ test.describe("评论区与代码块样式及代码复制自证回归", () => {
   test("代码块复制按钮定位精确、无假横向溢出，且经 ClientRouter 切页后可真实复制代码", async ({
     page,
     context,
+    browserName,
   }, testInfo) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    if (browserName === "chromium") {
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    }
 
     // 从归档页通过真实站内链接经 ClientRouter 切入含多种代码块（普通 + has-title）的真实文章
     await page.goto("/archive/", { waitUntil: "networkidle" });
@@ -274,7 +277,7 @@ test.describe("评论区与代码块样式及代码复制自证回归", () => {
       timeout: 10_000,
     });
 
-    const isMobile = testInfo.project.name === "mobile-chromium";
+    const isMobile = testInfo.project.name.startsWith("mobile-");
     const expectedBtnPx = isMobile ? "28px" : "32px";
 
     // 1. 逐一滚入视口并校验前 4 个代码块（含普通块与 has-title 文件名块）的几何与计算样式
@@ -359,9 +362,11 @@ test.describe("评论区与代码块样式及代码复制自证回归", () => {
     const bgAfterClick = await firstBtn.evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(bgAfterClick).not.toBe(bgBeforeClick);
 
-    const clipboardText = await page.evaluate(() => navigator.clipboard.readText());
-    expect(clipboardText).toBe(metrics[0].expectedCode);
-    expect(clipboardText.length).toBeGreaterThan(20);
+    if (browserName === "chromium") {
+      const clipboardText = await page.evaluate(() => navigator.clipboard.readText());
+      expect(clipboardText).toBe(metrics[0].expectedCode);
+      expect(clipboardText.length).toBeGreaterThan(20);
+    }
 
     // 1 秒后成功态应自动恢复
     await page.waitForTimeout(1150);

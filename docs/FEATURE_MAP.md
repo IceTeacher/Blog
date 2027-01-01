@@ -13,7 +13,9 @@
 
 ## 2. 通用驱动约定
 
-- **视口矩阵**：桌面 `1440×900` + 移动 `390×844`；
+- **内核与视口矩阵**：
+  - L1 自动门禁：桌面 `1440×900` + 移动 `390×844`（含 `360×800` 窄屏断言）；本地默认覆盖 Chromium + Firefox，Ubuntu CI 覆盖 Chromium + Firefox + WebKit 三内核；
+  - L2/L3 按需抽检：WebKit 离线复测可走 Playwright Ubuntu 容器；涉及 macOS Safari Metal/字体、Windows 微软雅黑/传统滚动条或 Headless 不支持的 `backdrop-filter` 实机核验时，再按需手动抽检本地虚拟机；
 - **主题矩阵**：亮色 + 暗色 + OKLCH 色相切换持久化；
 - **终态轮询**：等待 ClientRouter 换页完成、图片加载或搜索面板状态就绪后再截图/断言，禁用死等；
 - **零报错红线**：全程要求 `console.error == 0`、`pageerror == 0`。

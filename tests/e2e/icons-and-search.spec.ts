@@ -61,7 +61,7 @@ test.describe("全站图标比例（1em）与搜索栏交互自证测试", () =>
     );
     expect(visibleThemeIcons).toEqual(["dark"]);
 
-    const isDesktop = testInfo.project.name === "desktop-chromium";
+    const isDesktop = testInfo.project.name.startsWith("desktop-");
     const selectors = isDesktop
       ? [
           { label: "导航栏 Home 图标", selector: '#navbar a[href="/"] svg' },
@@ -102,6 +102,7 @@ test.describe("全站图标比例（1em）与搜索栏交互自证测试", () =>
 
   test("亮/暗模式应正确同步 color-scheme，搜索框隐藏原生蓝色清除按钮并呈现主题一致的清除图标与矢量结果箭头", async ({
     page,
+    browserName,
   }, testInfo) => {
     await page.addInitScript(() => {
       if (!localStorage.getItem("theme")) {
@@ -114,7 +115,7 @@ test.describe("全站图标比例（1em）与搜索栏交互自证测试", () =>
     const darkScheme = await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
     expect(darkScheme).toBe("dark");
 
-    const isDesktop = testInfo.project.name === "desktop-chromium";
+    const isDesktop = testInfo.project.name.startsWith("desktop-");
     const inputSelector = isDesktop ? "[data-search-desktop]" : "[data-search-mobile]";
     const clearSelector = isDesktop ? '[data-search-clear="desktop"]' : '[data-search-clear="mobile"]';
 
@@ -129,33 +130,35 @@ test.describe("全站图标比例（1em）与搜索栏交互自证测试", () =>
     await input.fill("兰");
     await expect(clearBtn).toBeVisible();
 
-    // 验证样式表已注入 ::-webkit-search-cancel-button 屏蔽规则，且搜索栏右侧区域实测无 Chromium 硬编码蓝色像素
-    const hasNativeCancelSuppressionRule = await page.evaluate(() => {
-      const scanRules = (rules: CSSRuleList): boolean => {
-        for (const rule of Array.from(rules)) {
-          if (
-            rule instanceof CSSStyleRule &&
-            rule.selectorText.includes("-webkit-search-cancel-button") &&
-            rule.style.display === "none" &&
-            (rule.style.appearance === "none" || rule.style.getPropertyValue("-webkit-appearance") === "none")
-          ) {
-            return true;
+    // Why: 仅 Blink/WebKit 解析 ::-webkit-search-cancel-button 伪元素，Firefox 会按规范忽略未知厂商伪元素规则
+    if (browserName === "chromium" || browserName === "webkit") {
+      const hasNativeCancelSuppressionRule = await page.evaluate(() => {
+        const scanRules = (rules: CSSRuleList): boolean => {
+          for (const rule of Array.from(rules)) {
+            if (
+              rule instanceof CSSStyleRule &&
+              rule.selectorText.includes("-webkit-search-cancel-button") &&
+              rule.style.display === "none" &&
+              (rule.style.appearance === "none" || rule.style.getPropertyValue("-webkit-appearance") === "none")
+            ) {
+              return true;
+            }
+            if ("cssRules" in rule && scanRules((rule as CSSGroupingRule).cssRules)) {
+              return true;
+            }
           }
-          if ("cssRules" in rule && scanRules((rule as CSSGroupingRule).cssRules)) {
-            return true;
-          }
-        }
-        return false;
-      };
-      return Array.from(document.styleSheets).some((sheet) => {
-        try {
-          return scanRules(sheet.cssRules);
-        } catch {
           return false;
-        }
+        };
+        return Array.from(document.styleSheets).some((sheet) => {
+          try {
+            return scanRules(sheet.cssRules);
+          } catch {
+            return false;
+          }
+        });
       });
-    });
-    expect(hasNativeCancelSuppressionRule).toBe(true);
+      expect(hasNativeCancelSuppressionRule).toBe(true);
+    }
 
     const searchBarSelector = isDesktop ? "#search-bar" : "#search-bar-inside";
     const searchBarPng = await page.locator(searchBarSelector).screenshot();
