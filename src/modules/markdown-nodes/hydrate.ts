@@ -11,4 +11,8 @@ export function hydrateMarkdownNodes(root: ParentNode = document): void {
   if (root.querySelector("github-repo-card") && !customElements.get("github-repo-card")) {
     void import("./github-card/runtime/element");
   }
+
+  if (root.querySelector("media-video") && !customElements.get("media-video")) {
+    void import("./media/runtime/video-element");
+  }
 }

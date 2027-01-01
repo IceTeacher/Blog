@@ -1,0 +1,97 @@
+@layer theme, base, components, utilities, prose, comments;
+
+/**
+ * 统一媒体展示块样式层（`:::gallery` 图集与 `::video` 视频按需加载）
+ *
+ * Why:
+ * 1. 将 `gallery` 与 `video` 的公共 `<figure>` / `<figcaption>` 样式收敛至单一文件，
+ *    文章同时使用多图与视频时仅需 1 次轻量 CSS 请求；
+ * 2. 遵循全站无边框设计与 OKLCH 主题视觉语言，说明文字采用满足亮/暗 WCAG AA 对比度的语义灰度，
+ *    消除原先各篇文章手写内联 `color: gray`、`gap: 15px/16px`、`margin-bottom: 4px/6px/8px` 的视觉割裂。
+ */
+
+@layer prose {
+  .custom-md .md-gallery,
+  .custom-md .md-media-figure {
+    margin: 1.5rem 0 2rem;
+  }
+
+  .custom-md .md-gallery-grid {
+    display: grid;
+    gap: 1rem;
+    align-items: start;
+  }
+
+  .custom-md .md-gallery-grid[data-cols="auto"] {
+    grid-template-columns: repeat(auto-fit, minmax(min(var(--md-gallery-min, 300px), 100%), 1fr));
+  }
+
+  .custom-md .md-gallery-grid[data-cols="1"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .custom-md .md-gallery-grid[data-cols="2"],
+  .custom-md .md-gallery-grid[data-cols="3"],
+  .custom-md .md-gallery-grid[data-cols="4"] {
+    grid-template-columns: repeat(var(--md-gallery-cols, 2), minmax(0, 1fr));
+  }
+
+  @media (max-width: 639px) {
+    .custom-md .md-gallery-grid[data-cols="3"],
+    .custom-md .md-gallery-grid[data-cols="4"] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .custom-md .md-gallery-item {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .custom-md .md-gallery-img {
+    display: block;
+    margin: 0;
+    max-width: 100%;
+    height: auto;
+    border-radius: 0.75rem;
+  }
+
+  .custom-md .md-video-frame {
+    width: 100%;
+    overflow: hidden;
+    border-radius: 0.75rem;
+    background-color: var(--img-shimmer-base);
+  }
+
+  .custom-md media-video {
+    display: block;
+    width: 100%;
+  }
+
+  .custom-md .md-video-el {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin: 0;
+    border-radius: 0.75rem;
+  }
+
+  .custom-md .md-media-caption {
+    margin-top: 0.5rem;
+    text-align: center;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: rgba(0, 0, 0, 0.6);
+  }
+
+  :root.dark .custom-md .md-media-caption {
+    color: rgba(255, 255, 255, 0.55);
+  }
+
+  .custom-md .md-gallery-caption {
+    margin-top: 0.625rem;
+  }
+}

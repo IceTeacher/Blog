@@ -95,6 +95,8 @@ function reifyMediaElements(root: Element): void {
       fresh.muted = true;
     }
     media.replaceWith(fresh);
+    const mediaHost = fresh.closest("media-video") as (HTMLElement & { syncVideo?: () => void }) | null;
+    mediaHost?.syncVideo?.();
   }
 }
 

@@ -4,6 +4,7 @@ import katexCssUrl from "katex/dist/katex.min.css?url";
 import admonitionsCssUrl from "./admonition/styles/index.css?url";
 import { detectMarkdownFeatures } from "./detect";
 import githubCardCssUrl from "./github-card/styles/index.css?url";
+import mediaCssUrl from "./media/styles/index.css?url";
 import poemCardCssUrl from "./poem-card/styles/index.css?url";
 
 /**
@@ -24,4 +25,5 @@ const features = detectMarkdownFeatures(markdown);
 {features.hasAdmonition && <link rel="stylesheet" href={admonitionsCssUrl} />}
 {features.hasGithub && <link rel="stylesheet" href={githubCardCssUrl} />}
 {features.hasPoem && <link rel="stylesheet" href={poemCardCssUrl} />}
+{features.hasMedia && <link rel="stylesheet" href={mediaCssUrl} />}
 {features.hasMath && <link rel="stylesheet" href={katexCssUrl} />}

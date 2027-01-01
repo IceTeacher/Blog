@@ -1,3 +1,4 @@
+import { ensureDefiniteImageStyle } from "@modules/markdown-nodes/media/render/sizing";
 import { buildResponsiveImageAttrs, PROSE_IMAGE_SIZES, PROSE_IMAGE_WIDTHS } from "@utils/image-cdn";
 import { getMediaDimensions, type MediaDimensions } from "@utils/media-dimensions";
 import type { Element, Root } from "hast";
@@ -71,24 +72,30 @@ export function optimizeRawHtmlImages(html: string, lookup: ImageDimensionLookup
       }
     }
 
-    if (dims) {
+    if (dims || ATTR_STYLE_RE.test(attrs)) {
       const widthMatch = attrs.match(ATTR_WIDTH_RE);
       const heightMatch = attrs.match(ATTR_HEIGHT_RE);
       const widthVal = (widthMatch?.[1] ?? widthMatch?.[2] ?? widthMatch?.[3] ?? "").trim();
       const styleMatch = attrs.match(ATTR_STYLE_RE);
       const styleVal = styleMatch?.[1] ?? styleMatch?.[2] ?? "";
 
-      if (!hasAspectRatioInStyle(styleVal)) {
+      const checked = ensureDefiniteImageStyle(styleVal, dims);
+      if (checked.style !== styleVal && styleMatch) {
+        const quote = styleMatch[1] !== undefined ? '"' : "'";
+        attrs = attrs.replace(ATTR_STYLE_RE, `style=${quote}${checked.style}${quote}`);
+      }
+
+      if (dims && checked.shouldInjectHtmlDims) {
         if (!widthMatch && !heightMatch) {
           additions.push(`width="${dims.width}"`);
           additions.push(`height="${dims.height}"`);
-        } else if (widthVal.endsWith("%") && !heightMatch) {
+        } else if (widthVal.endsWith("%") && !heightMatch && !hasAspectRatioInStyle(checked.style)) {
           // Why: 如 `width="50%"` 的并排插图不能覆写 width 属性，改为追加精确 `aspect-ratio`
           // 既保持原有百分比宽度排版，又在解码前锁定高度防止 CLS。
           const ratioDecl = `aspect-ratio: ${dims.width} / ${dims.height};`;
           if (styleMatch) {
             const quote = styleMatch[1] !== undefined ? '"' : "'";
-            const trimmed = styleVal.trim();
+            const trimmed = checked.style.trim();
             const sep = trimmed === "" || trimmed.endsWith(";") ? " " : "; ";
             attrs = attrs.replace(ATTR_STYLE_RE, `style=${quote}${trimmed}${sep}${ratioDecl}${quote}`);
           } else {
@@ -169,7 +176,11 @@ export function rehypeImageOptimize(options: RehypeImageOptimizeOptions = {}) {
           }
         }
 
-        if (dims && !props.width && !props.height && !hasAspectRatioInStyle(styleStr)) {
+        const checked = ensureDefiniteImageStyle(styleStr, dims);
+        if (checked.style !== styleStr) {
+          props.style = checked.style;
+        }
+        if (dims && checked.shouldInjectHtmlDims && !props.width && !props.height) {
           props.width = dims.width;
           props.height = dims.height;
         }
