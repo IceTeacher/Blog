@@ -18,9 +18,7 @@ import Icons from "unplugin-icons/vite";
 import { expressiveCodeConfig } from "./src/config/site";
 import { pluginCustomCopyButton } from "./src/plugins/expressive-code/custom-copy-button";
 import { pluginLanguageBadge } from "./src/plugins/expressive-code/language-badge";
-import { AdmonitionComponent } from "./src/plugins/rehype-component-admonition";
-import { GithubCardComponent } from "./src/plugins/rehype-component-github-card";
-import { PoemCardComponent } from "./src/plugins/rehype-component-poem-card";
+import { markdownNodeComponents } from "./src/modules/markdown-nodes/components";
 import { rehypeImageOptimize } from "./src/plugins/rehype-image-optimize";
 import { rehypeTableWrap } from "./src/plugins/rehype-table-wrap";
 import { parseDirectiveNode } from "./src/plugins/remark-directive-rehype";
@@ -101,18 +99,7 @@ export default defineConfig({
         [
           rehypeComponents,
           {
-            components: {
-              github: GithubCardComponent,
-              poem: PoemCardComponent,
-              note: (props: Record<string, unknown>, children: never[]) => AdmonitionComponent(props, children, "note"),
-              tip: (props: Record<string, unknown>, children: never[]) => AdmonitionComponent(props, children, "tip"),
-              important: (props: Record<string, unknown>, children: never[]) =>
-                AdmonitionComponent(props, children, "important"),
-              caution: (props: Record<string, unknown>, children: never[]) =>
-                AdmonitionComponent(props, children, "caution"),
-              warning: (props: Record<string, unknown>, children: never[]) =>
-                AdmonitionComponent(props, children, "warning"),
-            },
+            components: markdownNodeComponents,
           },
         ],
         [

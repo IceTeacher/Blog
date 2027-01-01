@@ -8,6 +8,25 @@ interface GitHubRepoPayload {
 }
 
 const CACHE_PREFIX = "gh-repo-card:";
+let sharedObserver: IntersectionObserver | null = null;
+
+function getSharedObserver(): IntersectionObserver | null {
+  if (typeof IntersectionObserver === "undefined") return null;
+  if (sharedObserver) return sharedObserver;
+
+  sharedObserver = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const target = entry.target as GithubRepoCardElement;
+        sharedObserver?.unobserve(target);
+        target.triggerHydrate();
+      }
+    },
+    { rootMargin: "200px" },
+  );
+  return sharedObserver;
+}
 
 function formatCompact(num: number | undefined): string {
   if (typeof num !== "number" || !Number.isFinite(num)) return "0";
@@ -22,39 +41,33 @@ function formatCompact(num: number | undefined): string {
 /**
  * GitHub 仓库卡片视口懒加载群岛（<github-repo-card>）
  *
- * Why: 替代原 Markdown 内联 `<script>`，仅当卡片接近视口时拉取 GitHub API，
- * 并将结果缓存至 sessionStorage，避免切页往返重复消耗 API 配额。
+ * Why: 替代原 Markdown 内联 `<script>`，经模块级共享单例 `IntersectionObserver` 仅在卡片接近视口时
+ * 拉取 GitHub API，并将结果缓存至 `sessionStorage`，避免切页往返重复消耗配额或多卡片创建冗余观察器。
  */
 export class GithubRepoCardElement extends HTMLElement {
-  private observer: IntersectionObserver | null = null;
   private loaded = false;
 
   connectedCallback(): void {
     if (this.loaded) return;
-    const repo = this.dataset.repo;
-    if (!repo) return;
+    if (!this.dataset.repo) return;
 
-    if (typeof IntersectionObserver === "undefined") {
-      void this.hydrate(repo);
+    const observer = getSharedObserver();
+    if (!observer) {
+      this.triggerHydrate();
       return;
     }
-
-    this.observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          this.observer?.disconnect();
-          this.observer = null;
-          void this.hydrate(repo);
-        }
-      },
-      { rootMargin: "200px" },
-    );
-    this.observer.observe(this);
+    observer.observe(this);
   }
 
   disconnectedCallback(): void {
-    this.observer?.disconnect();
-    this.observer = null;
+    sharedObserver?.unobserve(this);
+  }
+
+  /** @internal 供共享视口观察器唤醒拉取 */
+  triggerHydrate(): void {
+    const repo = this.dataset.repo;
+    if (!repo || this.loaded) return;
+    void this.hydrate(repo);
   }
 
   private renderData(data: GitHubRepoPayload): void {

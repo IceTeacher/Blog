@@ -17,7 +17,7 @@ import {
   twikooConfig,
 } from "@modules/comments/twikoo/config";
 import { formatDateToMMDD, formatDateToYYYYMMDD } from "@utils/date-utils";
-import { hasMathSyntax } from "@utils/markdown-utils";
+import { hasMathSyntax } from "@modules/markdown-nodes/detect";
 import { clampHue } from "@utils/setting-utils";
 import {
   extractDisplayHost,

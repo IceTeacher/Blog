@@ -2,10 +2,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createMarkdownProcessor } from "@astrojs/markdown-remark";
-import { collectPoemCharsFromDir, extractPoemCharsFromMarkdown } from "@plugins/poem-font-collector";
-import { AdmonitionComponent } from "@plugins/rehype-component-admonition";
-import { GithubCardComponent } from "@plugins/rehype-component-github-card";
-import { PoemCardComponent, splitPoemLines } from "@plugins/rehype-component-poem-card";
+import { AdmonitionComponent } from "@modules/markdown-nodes/admonition/render/component";
+import { GithubCardComponent } from "@modules/markdown-nodes/github-card/render/component";
+import { PoemCardComponent, splitPoemLines } from "@modules/markdown-nodes/poem-card/render/component";
+import {
+  collectPoemCharsFromDir,
+  extractPoemCharsFromMarkdown,
+} from "@modules/markdown-nodes/poem-card/render/font-collector";
 import { optimizeRawHtmlImages, rehypeImageOptimize } from "@plugins/rehype-image-optimize";
 import { buildResponsiveImageAttrs, supportsTencentCiResize } from "@utils/image-cdn";
 import { formatAspectRatio, getMediaDimensions } from "@utils/media-dimensions";

@@ -1,5 +1,5 @@
 @layer theme, base, components, utilities, prose, comments;
-@reference "./global.css";
+@reference "../../../../styles/global.css";
 
 /**
  * 古风诗词卡片样式（配合构建期按需子集化的辰宇落雁体 WOFF2 字体）
@@ -14,10 +14,10 @@
 @layer prose {
   .poem-card {
     @apply relative isolate my-6 rounded-xl bg-cover bg-top bg-no-repeat p-10;
-    background-image: url("../assets/images/poem-card/light.webp");
+    background-image: url("../../../../assets/images/poem-card/light.webp");
     background-image: image-set(
-      url("../assets/images/poem-card/light.avif") type("image/avif"),
-      url("../assets/images/poem-card/light.webp") type("image/webp")
+      url("../../../../assets/images/poem-card/light.avif") type("image/avif"),
+      url("../../../../assets/images/poem-card/light.webp") type("image/webp")
     );
     @apply dark:bg-center dark:before:bg-black/30;
     @apply before:absolute before:inset-0 before:rounded-xl before:backdrop-blur-md;
@@ -35,10 +35,10 @@
   }
 
   :root.dark .poem-card {
-    background-image: url("../assets/images/poem-card/dark.webp");
+    background-image: url("../../../../assets/images/poem-card/dark.webp");
     background-image: image-set(
-      url("../assets/images/poem-card/dark.avif") type("image/avif"),
-      url("../assets/images/poem-card/dark.webp") type("image/webp")
+      url("../../../../assets/images/poem-card/dark.avif") type("image/avif"),
+      url("../../../../assets/images/poem-card/dark.webp") type("image/webp")
     );
   }
 

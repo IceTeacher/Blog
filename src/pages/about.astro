@@ -4,11 +4,7 @@ import Markdown from "@components/post/Markdown.astro";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
-import admonitionsCssUrl from "@styles/admonitions.css?url";
-import codeFontsCssUrl from "@styles/code-fonts.css?url";
-import githubCardCssUrl from "@styles/github-card.css?url";
-import poemCardCssUrl from "@styles/poem-card.css?url";
-import { detectMarkdownFeatures } from "@utils/markdown-utils";
+import MarkdownNodeStyles from "@modules/markdown-nodes/MarkdownNodeStyles.astro";
 
 const aboutPost = await getEntry("spec", "about");
 
@@ -17,16 +13,10 @@ if (!aboutPost) {
 }
 
 const { Content } = await render(aboutPost);
-const mdFeatures = detectMarkdownFeatures(aboutPost.body);
 ---
 
 <MainGridLayout title={i18n(I18nKey.about)} description={i18n(I18nKey.about)}>
-  {mdFeatures.hasCode && (
-    <link slot="head" rel="stylesheet" href={codeFontsCssUrl} media="print" onload="this.media = 'all'" />
-  )}
-  {mdFeatures.hasAdmonition && <link slot="head" rel="stylesheet" href={admonitionsCssUrl} />}
-  {mdFeatures.hasGithub && <link slot="head" rel="stylesheet" href={githubCardCssUrl} />}
-  {mdFeatures.hasPoem && <link slot="head" rel="stylesheet" href={poemCardCssUrl} />}
+  <MarkdownNodeStyles slot="head" markdown={aboutPost.body} />
   <div class="onload-animation relative mb-4 flex min-h-32 w-full overflow-hidden rounded-(--radius-large)">
     <div class="card-base relative z-10 w-full px-9 py-6">
       <Markdown class="mt-2">

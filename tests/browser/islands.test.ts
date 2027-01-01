@@ -1,5 +1,5 @@
 import { registerArchiveFilter } from "@islands/archive-filter";
-import { registerGithubRepoCard } from "@islands/github-repo-card";
+import { registerGithubRepoCard } from "@modules/markdown-nodes/github-card/runtime/element";
 import { registerHuePicker } from "@islands/hue-picker";
 import { syncImagesInRoot } from "@islands/image-loader";
 import { handleWidgetCollapseClick } from "@islands/lazy-controls";
