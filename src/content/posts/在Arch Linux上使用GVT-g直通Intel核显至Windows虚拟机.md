@@ -315,7 +315,7 @@ sudo mdevctl undefine --uuid "$GVT_UUID"
 
 <div style="
     display: grid; 
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); 
+    grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
     gap: 15px; 
     justify-content: center;
 ">
@@ -339,7 +339,7 @@ sudo mdevctl undefine --uuid "$GVT_UUID"
 
 <div style="
     display: grid; 
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); 
+    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
     gap: 15px; 
     justify-content: center;
 ">

@@ -129,7 +129,7 @@ void main() {
 
 在向下滚动的过程中，真机模型会无缝进入**应用白名单管理**与**设置项调优**两大核心特性的演示：
 
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; margin-top: 1.5rem; margin-bottom: 2rem;">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 16px; align-items: start; margin-top: 1.5rem; margin-bottom: 2rem;">
   <div align="center">
     <video src="https://resource.rainafter.cn/img/20261106222536078.mp4" autoplay loop muted playsinline style="width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); display: block;"></video>
     <div style="font-size: 0.9em; color: gray; margin-top: 6px;">应用列表与白名单定向生效演示（60FPS）</div>
@@ -157,7 +157,7 @@ void main() {
 
 回到移动端本身。GazeKeep 客户端界面基于 Compose Multiplatform 结合 miuix 设计语言开发，追求克制、现代且符合系统设置层级的直觉体验：
 
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; align-items: start; margin-top: 1.5rem; margin-bottom: 1.5rem;">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 16px; align-items: start; margin-top: 1.5rem; margin-bottom: 1.5rem;">
   <div align="center">
     <img src="https://raw.githubusercontent.com/IceTeacher/GazeKeep/main/docs/assets/screenshot-home.png" alt="主页运行状态与环境概览" style="max-height: 520px; aspect-ratio: 9/20; object-fit: contain; border-radius: 12px; margin-bottom: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.08);" />
     <div style="font-size: 0.9em; color: gray;">主页状态与环境概览</div>

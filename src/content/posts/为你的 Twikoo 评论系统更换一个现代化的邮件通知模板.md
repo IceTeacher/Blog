@@ -38,7 +38,7 @@ Twikoo 自带的邮件通知功能已经足够好用，但如果想把邮件样�
 ### 2.1 Rainafter 主题
 Rainafter 主题以清新简约的设计风格为主，配色柔和。
 
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start;">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; align-items: start;">
   <div align="center">
     <img src="https://resource.rainafter.cn/img/20260512011828052.webp" alt="fuwari 普通评论回复通知" style="height: 430px; aspect-ratio: 734/1037; object-fit: cover; margin-bottom: 4px;" />
     <div style="font-size: 0.9em; color: gray;">普通评论回复通知</div>
@@ -52,7 +52,7 @@ Rainafter 主题以清新简约的设计风格为主，配色柔和。
 ### 2.2 Fuwari 主题
 Fuwari 主题参考了知名 Astro 博客主题 [Fuwari](https://github.com/saicaca/fuwari) 的设计风格和配色方案。
 
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start;">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; align-items: start;">
   <div align="center">  
     <img src="https://resource.rainafter.cn/img/20260512011822983.webp" alt="rainafter 普通评论回复通知" style="height: 720px; aspect-ratio: 771/1517; object-fit: cover; margin-bottom: 8px;" />
     <div style="font-size: 0.9em; color: gray;">普通评论回复通知</div>
