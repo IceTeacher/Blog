@@ -1,8 +1,7 @@
-import { shouldRunAnalyticsOnHost } from "../config";
-import { scheduleClarityLoader } from "../providers/clarity";
 import { scheduleUmamiLoader } from "../providers/umami";
 import { initUmamiWebVitalsBridge } from "../providers/umami-web-vitals";
 import type { AnalyticsRuntimePayload } from "../types";
+import { shouldRunAnalyticsOnHost } from "./host";
 import { ensureRuntimeHeadPersistence } from "./script-lifecycle";
 
 /**
@@ -54,12 +53,35 @@ export function initAnalyticsClient(): void {
   }
 
   if (payload.clarity) {
-    scheduleClarityLoader({
-      projectId: payload.clarity.projectId,
-      tagUrl: payload.clarity.tagUrl,
-      postLoadDelayMs: payload.clarity.postLoadDelayMs,
-      idleTimeoutMs: payload.clarity.idleTimeoutMs,
-    });
+    const clarityPayload = payload.clarity;
+    // Why: 在异步导入 Clarity 调度器期间先记录首次人类交互，模块就绪后立即消费该状态，避免首次交互丢失唤醒。
+    let interactedDuringLoad = false;
+    const earlyEvents = ["pointerdown", "keydown", "touchstart"] as const;
+    const markEarlyInteraction = () => {
+      interactedDuringLoad = true;
+    };
+    for (const eventName of earlyEvents) {
+      window.addEventListener(eventName, markEarlyInteraction, { once: true, passive: true });
+    }
+
+    // Why: 仅在明确配置了 Clarity 项目 ID 时动态导入其调度器，生产环境关闭 Clarity 时首屏零 Clarity 字节。
+    void import("../providers/clarity")
+      .then(({ scheduleClarityLoader }) => {
+        for (const eventName of earlyEvents) {
+          window.removeEventListener(eventName, markEarlyInteraction);
+        }
+        scheduleClarityLoader({
+          projectId: clarityPayload.projectId,
+          tagUrl: clarityPayload.tagUrl,
+          postLoadDelayMs: interactedDuringLoad ? 0 : clarityPayload.postLoadDelayMs,
+          idleTimeoutMs: clarityPayload.idleTimeoutMs,
+        });
+      })
+      .catch(() => {
+        for (const eventName of earlyEvents) {
+          window.removeEventListener(eventName, markEarlyInteraction);
+        }
+      });
   }
 }
 

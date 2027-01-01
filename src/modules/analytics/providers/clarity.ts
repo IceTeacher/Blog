@@ -6,7 +6,11 @@
  * 经 `requestIdleCallback` 且避让视图过渡帧后注入，并跨 ClientRouter 切页持久存活且仅执行 1 次。
  */
 
-import { DEFAULT_CLARITY_IDLE_TIMEOUT_MS, DEFAULT_CLARITY_POST_LOAD_DELAY_MS, buildClarityTagUrl } from "../config";
+import {
+  DEFAULT_CLARITY_IDLE_TIMEOUT_MS,
+  DEFAULT_CLARITY_POST_LOAD_DELAY_MS,
+  buildClarityTagUrl,
+} from "../runtime/clarity-constants";
 import {
   type ManagedScheduleController,
   createIdleScriptScheduler,

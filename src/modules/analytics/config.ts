@@ -1,24 +1,21 @@
 import { siteConfig } from "@config/site";
+import {
+  DEFAULT_CLARITY_IDLE_TIMEOUT_MS,
+  DEFAULT_CLARITY_POST_LOAD_DELAY_MS,
+  DEFAULT_CLARITY_TAG_BASE_URL,
+  buildClarityTagUrl,
+} from "./runtime/clarity-constants";
+import { isLoopbackHostname, shouldRunAnalyticsOnHost } from "./runtime/host";
 import type { AnalyticsDefaults, AnalyticsEnvInput, AnalyticsRuntimePayload, ResolvedAnalyticsConfig } from "./types";
 
-/**
- * Microsoft Clarity 官方标签脚本基准地址
- */
-export const DEFAULT_CLARITY_TAG_BASE_URL = "https://www.clarity.ms/tag/";
-
-/**
- * Clarity 在 `window.load` 后的首屏 LCP 稳定缓冲时间（ms）
- *
- * Why: 实机 4× CPU 移动端火焰图显示，若在 `window.load` 后首个空闲片立即注入 74.3 KB `clarity.js`，
- * 其评估长任务（~80ms）与第三方 Cookie 会干扰移动端首屏指标与 Best Practices；
- * 增加 2500ms 缓冲（首次用户交互可立即唤醒）可将 Clarity 彻底移出移动端首屏关键渲染窗口。
- */
-export const DEFAULT_CLARITY_POST_LOAD_DELAY_MS = 2500;
-
-/**
- * Clarity 空闲调度最大等待超时（ms），确保长期高负载页面最终仍能完成上报激活
- */
-export const DEFAULT_CLARITY_IDLE_TIMEOUT_MS = 3500;
+export {
+  DEFAULT_CLARITY_IDLE_TIMEOUT_MS,
+  DEFAULT_CLARITY_POST_LOAD_DELAY_MS,
+  DEFAULT_CLARITY_TAG_BASE_URL,
+  buildClarityTagUrl,
+  isLoopbackHostname,
+  shouldRunAnalyticsOnHost,
+};
 
 const VALID_CLARITY_ID_PATTERN = /^[0-9A-Za-z_-]{4,32}$/;
 const VALID_SCRIPT_URL_PATTERN = /^(?:https?:\/\/|\/)[^\s"'<>]+$/;
@@ -113,32 +110,6 @@ export function deriveUmamiApiEndpoint(scriptUrl: string): string {
   const withoutQuery = scriptUrl.split("?")[0]?.split("#")[0] ?? scriptUrl;
   const base = withoutQuery.split("/").slice(0, -1).join("/").replace(/\/$/, "");
   return `${base}/api/send`;
-}
-
-/**
- * 拼装 Clarity 官方标签脚本完整 URL
- */
-export function buildClarityTagUrl(projectId: string, tagBaseUrl: string = DEFAULT_CLARITY_TAG_BASE_URL): string {
-  const normalizedBase = tagBaseUrl.endsWith("/") ? tagBaseUrl : `${tagBaseUrl}/`;
-  return `${normalizedBase}${encodeURIComponent(projectId)}`;
-}
-
-const LOOPBACK_HOSTNAMES = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
-
-/**
- * 判断当前主机名是否为本地回环地址（用于隔离本地预览与 E2E 测试流量）
- */
-export function isLoopbackHostname(hostname: string): boolean {
-  const normalized = hostname.trim().toLowerCase();
-  return LOOPBACK_HOSTNAMES.has(normalized) || normalized.endsWith(".localhost");
-}
-
-/**
- * 判断当前主机环境下是否应启用统计上报（本地回环默认跳过，测试可通过标记显式开启）
- */
-export function shouldRunAnalyticsOnHost(hostname: string, forceLocal = false): boolean {
-  if (forceLocal) return true;
-  return !isLoopbackHostname(hostname);
 }
 
 /**
