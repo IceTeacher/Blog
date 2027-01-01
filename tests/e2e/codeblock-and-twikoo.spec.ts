@@ -345,9 +345,15 @@ test.describe("评论区与代码块样式及代码复制自证回归", () => {
     expect(metrics[0].preScrollW).toBeLessThanOrEqual(metrics[0].preClientW + 1);
 
     // 2. 真实点击复制并验证剪贴板内容、成功态高亮与 1 秒自动复位
+    // Why: 前文批量遍历前 4 个代码块后首块已滚出视口，受叶子 section `content-visibility: auto` 影响，
+    // 需居中滚动并在一帧后二次对齐，防止 WebKit 在上方章节展开时把首块顶出视口。
     const firstFrame = page.locator(".expressive-code .frame").first();
     const firstBtn = firstFrame.locator(".copy-btn");
-    await firstFrame.scrollIntoViewIfNeeded();
+    await firstFrame.evaluate(async (el) => {
+      el.scrollIntoView({ behavior: "instant", block: "center" });
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      el.scrollIntoView({ behavior: "instant", block: "center" });
+    });
     if (!isMobile) {
       await firstFrame.hover();
     }

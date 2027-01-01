@@ -78,11 +78,10 @@ test.describe("跨内核布局几何不变量回归（Chromium / Firefox / WebKi
       gridPostHrefs.push(await resolvePostHrefFromArchive(page, post.title));
     }
 
+    // 1. 验证 Markdown 表格在双窄屏下均包裹在无障碍可横向滚动的 .table-wrapper 内，不冲破正文栏
+    await page.goto(tablePostHref, { waitUntil: "load" });
     for (const vp of MOBILE_AUDIT_VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
-
-      // 1. 验证 Markdown 表格均包裹在无障碍可横向滚动的 .table-wrapper 内，不冲破正文栏
-      await page.goto(tablePostHref, { waitUntil: "networkidle" });
       const tableAudit = await page.evaluate(() => {
         const prose = document.querySelector<HTMLElement>(".custom-md")!;
         const proseRect = prose.getBoundingClientRect();
@@ -115,10 +114,13 @@ test.describe("跨内核布局几何不变量回归（Chromium / Firefox / WebKi
         expect(item.overflowX).toBe("auto");
         expect(item.wrapperRight).toBeLessThanOrEqual(item.proseRight + 1.5);
       }
+    }
 
-      // 2. 验证正文内多图 Grid 在双窄屏下零右溢（防止 50%+50%+gap 或固定 minmax 冲破正文区）
-      for (const href of gridPostHrefs) {
-        await page.goto(href, { waitUntil: "networkidle" });
+    // 2. 验证正文内多图 Grid 在双窄屏下零右溢（防止 50%+50%+gap 或固定 minmax 冲破正文区）
+    for (const href of gridPostHrefs) {
+      await page.goto(href, { waitUntil: "load" });
+      for (const vp of MOBILE_AUDIT_VIEWPORTS) {
+        await page.setViewportSize({ width: vp.width, height: vp.height });
         const gridAudit = await page.evaluate(() => {
           const prose = document.querySelector<HTMLElement>(".custom-md")!;
           const proseRect = prose.getBoundingClientRect();
@@ -155,7 +157,7 @@ test.describe("跨内核布局几何不变量回归（Chromium / Firefox / WebKi
     test.skip(!poemPost, "当前仓库无包含诗词卡片的已发布文章");
 
     const postHref = await resolvePostHrefFromArchive(page, poemPost!.title);
-    await page.goto(postHref, { waitUntil: "networkidle" });
+    await page.goto(postHref, { waitUntil: "load" });
 
     const poemAudit = await page.evaluate(() => {
       const prose = document.querySelector<HTMLElement>(".custom-md")!;

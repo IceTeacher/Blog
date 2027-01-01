@@ -133,7 +133,8 @@ test.describe("评论区跨页样式自愈与全站图片懒加载/防 CLS 回�
 
     // 2. 文章 A -> 首页（无评论页应自动释放 style[data-twikoo]）
     await page.locator('nav a[href="/"]').first().click();
-    await page.waitForURL(/\/$/);
+    await page.waitForURL((url) => url.pathname === "/");
+    await page.waitForFunction(() => document.body.classList.contains("is-home"));
     await page.waitForTimeout(200);
     const onHomeStyles = await page.evaluate(() => document.head.querySelectorAll("style[data-twikoo]").length);
     expect(onHomeStyles).toBe(0);
@@ -165,7 +166,8 @@ test.describe("评论区跨页样式自愈与全站图片懒加载/防 CLS 回�
     expect(onFriends.metaDisplay).toBe("flex");
 
     await page.locator('nav a[href="/"]').first().click();
-    await page.waitForURL(/\/$/);
+    await page.waitForURL((url) => url.pathname === "/");
+    await page.waitForFunction(() => document.body.classList.contains("is-home"));
     await page.locator(`article a[href="${targetPostHref}"]`).first().click();
     await page.waitForURL((url) => decodeURIComponent(url.pathname) === targetPostPath);
     const fromFriendsViaHome = await inspectTwikooRendering(page);
