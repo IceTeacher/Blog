@@ -87,14 +87,10 @@
 
   /* Why: 代码块复制按钮样式已随 pluginCustomCopyButton().baseStyles 同层注入 ec.*.css，避免 @layer prose 被无层级 all: revert 击穿 */
 
+  /* Why: 禁止对正文代码块启用 content-visibility: auto + contain-intrinsic-size 估算占位，
+     避免父章节内短代码块（56px）或长代码块（1200px+）在首次目录跳转展开前后产生数百像素高度差。 */
   .custom-md .expressive-code {
     @apply my-4;
-  }
-
-  .custom-md > .expressive-code,
-  .custom-md section:has(section) > .expressive-code {
-    content-visibility: auto;
-    contain-intrinsic-size: auto 240px;
   }
 
   .custom-md .expressive-code .frame {
