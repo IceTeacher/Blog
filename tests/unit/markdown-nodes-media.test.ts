@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { createMarkdownProcessor, type RemarkPlugins } from "@astrojs/markdown-remark";
 import { detectMarkdownFeatures } from "@modules/markdown-nodes/detect";
 import { GalleryComponent } from "@modules/markdown-nodes/media/render/gallery";
@@ -12,6 +14,7 @@ import { parseDirectiveNode } from "@plugins/remark-directive-rehype";
 import rehypeComponents from "rehype-components";
 import remarkDirective from "remark-directive";
 import { describe, expect, it } from "vitest";
+import { extractMediaUrls } from "../../scripts/sync-media-dimensions.ts";
 
 function mockMediaLookup(src: string) {
   if (src.includes("demo.mp4") || src.includes("clip.mp4")) return { width: 1920, height: 1080 };
@@ -85,13 +88,13 @@ describe("markdown-nodes/media 统一媒体指令与尺寸锁定", () => {
 
     const { code } = await processor.render(md);
 
-    // showcase 模式：清理尾空格、包在 <media-video>、无原生 autoplay、带 loop/muted/playsinline/preload=metadata 与 1920x1080 锁定
+    // showcase 模式：清理尾空格、包在 <media-video>、无原生 autoplay、带 loop/muted/playsinline/preload=none 与 1920x1080 锁定
     expect(code).toContain('<media-video data-showcase="true">');
     expect(code).toContain('src="https://cdn.example.com/demo.mp4"');
     expect(code).toContain('width="1920"');
     expect(code).toContain('height="1080"');
     expect(code).toContain("aspect-ratio: 1920 / 1080;");
-    expect(code).toContain('preload="metadata"');
+    expect(code).toContain('preload="none"');
     expect(code).not.toContain("autoplay");
     expect(code).toContain('<figcaption class="md-media-caption">实录演示</figcaption>');
 
@@ -156,5 +159,45 @@ describe("markdown-nodes/media 统一媒体指令与尺寸锁定", () => {
     // 3. 嵌套视频网格：渲染两条 <media-video> 与组底部总说明
     expect(code).toContain('<figcaption class="md-media-caption md-gallery-caption">双视频对比</figcaption>');
     expect((code.match(/<media-video\b/g) ?? []).length).toBe(2);
+  });
+
+  it("全仓博文静态媒体契约：零裸 HTML 媒体、无尾空白 URL 且全部外链媒体已录入 media-dimensions.json", () => {
+    const postsDir = path.resolve("src/content/posts");
+    const manifest = JSON.parse(fs.readFileSync(path.resolve("src/assets/media-dimensions.json"), "utf8")) as Record<
+      string,
+      { width: number; height: number }
+    >;
+
+    const postFiles = fs
+      .readdirSync(postsDir)
+      .filter((name) => name.endsWith(".md"))
+      .toSorted();
+    expect(postFiles.length).toBeGreaterThan(0);
+
+    for (const file of postFiles) {
+      const raw = fs.readFileSync(path.join(postsDir, file), "utf8");
+      const withoutCode = raw.replace(/```[\s\S]*?```|~~~[\s\S]*?~~~/g, "");
+
+      // 1. 正文不得残留手写裸 HTML <img> / <video>
+      const rawMediaTags = withoutCode.match(/<(?:img|video)\b[^>]*>/gi) ?? [];
+      expect(rawMediaTags, `${file} 应统一使用 Markdown 图片、:::gallery 或 ::video 替代裸 HTML 媒体`).toEqual([]);
+
+      // 2. ::video 指令的 src/poster 不得含首尾空白
+      for (const directiveMatch of withoutCode.matchAll(/^::video\{([^}]*)\}/gm)) {
+        const attrs = directiveMatch[1] ?? "";
+        for (const attr of attrs.matchAll(/\b(?:src|poster)=["']([^"']*)["']/gi)) {
+          const val = attr[1] ?? "";
+          expect(val, `${file} 中 ::video 属性 URL 不得含首尾空白`).toBe(val.trim());
+        }
+      }
+
+      // 3. 文中全部外链图片与视频均已录入离线尺寸清单
+      for (const mediaUrl of extractMediaUrls(raw)) {
+        const dims = manifest[mediaUrl];
+        expect(dims, `${file} 缺少媒体尺寸记录（请运行 pnpm run sync:media-dims）：${mediaUrl}`).toBeDefined();
+        expect(dims!.width).toBeGreaterThan(0);
+        expect(dims!.height).toBeGreaterThan(0);
+      }
+    }
   });
 });

@@ -56,7 +56,9 @@ export function VideoComponent(
 
   const poster = typeof properties.poster === "string" ? properties.poster.trim() : "";
   const rawPreload = typeof properties.preload === "string" ? properties.preload.trim().toLowerCase() : "";
-  const preload = VALID_PRELOAD.has(rawPreload) ? rawPreload : poster && !isShowcase ? "none" : "metadata";
+  // Why: 展示型视频已在静态 HTML 锁定 aspect-ratio，默认 preload="none" 可避免首屏或深层锚点跳转时
+  // 并发拉取全部离屏 MP4 Range 分片阻塞 window.load 与挤占带宽，待进入视口再由 <media-video> 按需激活。
+  const preload = VALID_PRELOAD.has(rawPreload) ? rawPreload : isShowcase || poster ? "none" : "metadata";
 
   const dims = resolveDims(src);
   const explicitRatio = typeof properties.ratio === "string" ? parseAspectRatio(properties.ratio) : null;

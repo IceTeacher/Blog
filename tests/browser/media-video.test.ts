@@ -55,7 +55,7 @@ describe("<media-video> 展示型视频视口懒播与减弱动态降级", () =>
 
     document.body.innerHTML = `
       <media-video data-showcase="true">
-        <video muted loop playsinline preload="metadata"></video>
+        <video muted loop playsinline preload="none"></video>
       </media-video>
     `;
 
@@ -66,5 +66,6 @@ describe("<media-video> 展示型视频视口懒播与减弱动态降级", () =>
     host.handleIntersection(true);
     expect(playSpy).not.toHaveBeenCalled();
     expect(video.controls).toBe(true);
+    expect(video.preload).toBe("metadata");
   });
 });

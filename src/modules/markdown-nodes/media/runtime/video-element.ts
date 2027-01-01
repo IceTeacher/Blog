@@ -84,6 +84,9 @@ export class MediaVideoElement extends HTMLElement {
     if (isIntersecting) {
       if (prefersReducedMotion()) {
         video.controls = true;
+        if (video.preload === "none") {
+          video.preload = "metadata";
+        }
         return;
       }
       video.muted = true;
