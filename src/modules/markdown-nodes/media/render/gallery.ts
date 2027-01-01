@@ -189,22 +189,32 @@ function collectGalleryItems(nodes: ElementContent[], opts: GallerySizingOptions
  *    的腾讯云 COS 响应式 `srcset`、离线尺寸清单查表与 PhotoSwipe 单图原图灯箱；
  * 3. 构建期强制为每项输出确定几何尺寸，从源头杜绝冷启动目录跳转跳偏与 CLS。
  */
-export function GalleryComponent(
-  properties: Record<string, string | undefined>,
-  children: ElementContent[],
-  lookup: MediaDimensionLookup = getMediaDimensions,
-): Element {
-  const rawCols = properties.cols?.trim().toLowerCase() ?? "auto";
-  const cols = VALID_COLS.has(rawCols) ? rawCols : "auto";
-  const minWidth = sanitizeCssLength(properties.min) ?? "300px";
-  const ratio = parseAspectRatio(properties.ratio);
-  const height = sanitizeCssLength(properties.height);
-  const maxHeight = sanitizeCssLength(properties.maxHeight ?? properties.maxheight ?? properties["max-height"]);
-  const rawFit = properties.fit?.trim().toLowerCase() ?? "";
-  const fit = VALID_FIT.has(rawFit) ? rawFit : null;
-  const caption = properties.caption?.trim() ?? "";
+function readPropText(properties: Record<string, unknown>, ...keys: string[]): string | undefined {
+  for (const key of keys) {
+    const val = properties[key];
+    if (typeof val === "string") return val.trim();
+    if (typeof val === "number" && Number.isFinite(val)) return String(val);
+  }
+  return undefined;
+}
 
-  const items = collectGalleryItems(children ?? [], { ratio, height, maxHeight, fit, lookup });
+export function GalleryComponent(
+  properties: Record<string, unknown>,
+  children: ElementContent[],
+  lookup?: MediaDimensionLookup,
+): Element {
+  const resolveDims: MediaDimensionLookup = typeof lookup === "function" ? lookup : getMediaDimensions;
+  const rawCols = readPropText(properties, "cols")?.toLowerCase() ?? "auto";
+  const cols = VALID_COLS.has(rawCols) ? rawCols : "auto";
+  const minWidth = sanitizeCssLength(readPropText(properties, "min")) ?? "300px";
+  const ratio = parseAspectRatio(readPropText(properties, "ratio"));
+  const height = sanitizeCssLength(readPropText(properties, "height"));
+  const maxHeight = sanitizeCssLength(readPropText(properties, "maxHeight", "maxheight", "max-height"));
+  const rawFit = readPropText(properties, "fit")?.toLowerCase() ?? "";
+  const fit = VALID_FIT.has(rawFit) ? rawFit : null;
+  const caption = readPropText(properties, "caption") ?? "";
+
+  const items = collectGalleryItems(children ?? [], { ratio, height, maxHeight, fit, lookup: resolveDims });
   if (items.length === 0) {
     return h("div", { class: "hidden" }, "无效的媒体网格指令。（请至少包含一张 Markdown 图片或 `::video` 指令）");
   }

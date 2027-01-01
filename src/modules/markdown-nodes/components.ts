@@ -14,8 +14,8 @@ import { PoemCardComponent } from "./poem-card/render/component";
 export const markdownNodeComponents = {
   github: GithubCardComponent,
   poem: PoemCardComponent,
-  gallery: GalleryComponent,
-  "md-video": VideoComponent,
+  gallery: (props: Record<string, unknown>, children: ElementContent[]) => GalleryComponent(props, children),
+  "md-video": (props: Record<string, unknown>, children: ElementContent[]) => VideoComponent(props, children),
   note: (props: Record<string, unknown>, children: ElementContent[]) => AdmonitionComponent(props, children, "note"),
   tip: (props: Record<string, unknown>, children: ElementContent[]) => AdmonitionComponent(props, children, "tip"),
   important: (props: Record<string, unknown>, children: ElementContent[]) =>

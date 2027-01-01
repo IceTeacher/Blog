@@ -28,10 +28,11 @@ function parseBooleanAttr(raw: string | boolean | undefined, defaultValue: boole
  * 3. `preset="player"`（默认播放模式）直接输出带 `controls` 的静态 `<video>`，客户端 0 B 运行时 JS。
  */
 export function VideoComponent(
-  properties: Record<string, string | boolean | undefined>,
+  properties: Record<string, unknown>,
   children: ElementContent[] = [],
-  lookup: MediaDimensionLookup = getMediaDimensions,
+  lookup?: MediaDimensionLookup,
 ): Element {
+  const resolveDims: MediaDimensionLookup = typeof lookup === "function" ? lookup : getMediaDimensions;
   if (Array.isArray(children) && children.length > 0) {
     return h("div", { class: "hidden" }, '无效的视频指令。（请使用叶指令 `::video{src="..."}`）');
   }
@@ -42,19 +43,22 @@ export function VideoComponent(
   }
 
   const presetRaw = typeof properties.preset === "string" ? properties.preset.trim().toLowerCase() : "";
-  const explicitAutoplay = properties.autoplay !== undefined ? parseBooleanAttr(properties.autoplay, false) : undefined;
+  const explicitAutoplay =
+    properties.autoplay !== undefined
+      ? parseBooleanAttr(properties.autoplay as string | boolean | undefined, false)
+      : undefined;
   const isShowcase = presetRaw === "showcase" || (presetRaw === "" && explicitAutoplay === true);
 
-  const controls = parseBooleanAttr(properties.controls, !isShowcase);
-  const loop = parseBooleanAttr(properties.loop, isShowcase);
-  const muted = parseBooleanAttr(properties.muted, isShowcase);
-  const playsinline = parseBooleanAttr(properties.playsinline, true);
+  const controls = parseBooleanAttr(properties.controls as string | boolean | undefined, !isShowcase);
+  const loop = parseBooleanAttr(properties.loop as string | boolean | undefined, isShowcase);
+  const muted = parseBooleanAttr(properties.muted as string | boolean | undefined, isShowcase);
+  const playsinline = parseBooleanAttr(properties.playsinline as string | boolean | undefined, true);
 
   const poster = typeof properties.poster === "string" ? properties.poster.trim() : "";
   const rawPreload = typeof properties.preload === "string" ? properties.preload.trim().toLowerCase() : "";
   const preload = VALID_PRELOAD.has(rawPreload) ? rawPreload : poster && !isShowcase ? "none" : "metadata";
 
-  const dims = lookup(src);
+  const dims = resolveDims(src);
   const explicitRatio = typeof properties.ratio === "string" ? parseAspectRatio(properties.ratio) : null;
   const ratio = explicitRatio ?? (dims ? { w: dims.width, h: dims.height } : { w: 16, h: 9 });
 
