@@ -7,14 +7,20 @@
  * 2. 激活态使用 IntersectionObserver 追踪 `<section>`，并在单次 rAF 内先批量完成所有几何读再统一写入样式，
  *    杜绝 Read-Write-Read 布局抖动，并在卸载或缩窄视口时自动释放全部监听器。
  */
+import { resolveActiveHeadingRange } from "@utils/toc-utils";
+
 const TOC_DESKTOP_MEDIA_QUERY = "(min-width: 1536px)";
+const ANCHOR_NAV_FALLBACK_TIMEOUT_MS = 800;
 
 export class TableOfContentsElement extends HTMLElement {
   private tocEl: HTMLElement | null = null;
   private observer: IntersectionObserver | null = null;
   private mediaQuery: MediaQueryList | null = null;
   private anchorNavTarget: HTMLElement | null = null;
+  private anchorNavTimer: number | null = null;
+  private initTimer: number | null = null;
   private headingIdxMap = new Map<string, number>();
+  private sectionIdxMap = new WeakMap<Element, number>();
   private headings: HTMLElement[] = [];
   private sections: HTMLElement[] = [];
   private tocEntries: HTMLAnchorElement[] = [];
@@ -76,9 +82,17 @@ export class TableOfContentsElement extends HTMLElement {
           signal: this.abortController?.signal,
         });
       }
-      window.setTimeout(start, isVtRunning ? 360 : 400);
+      this.initTimer = window.setTimeout(start, isVtRunning ? 360 : 400);
     } else {
       this.init();
+    }
+  }
+
+  private clearAnchorNavTarget(): void {
+    this.anchorNavTarget = null;
+    if (this.anchorNavTimer !== null) {
+      window.clearTimeout(this.anchorNavTimer);
+      this.anchorNavTimer = null;
     }
   }
 
@@ -87,7 +101,16 @@ export class TableOfContentsElement extends HTMLElement {
     this.observer = null;
     this.activeController?.abort();
     this.activeController = null;
+    if (this.initTimer !== null) {
+      window.clearTimeout(this.initTimer);
+      this.initTimer = null;
+    }
+    this.clearAnchorNavTarget();
+    for (const entry of this.tocEntries) {
+      entry.classList.remove(this.visibleClass);
+    }
     this.headingIdxMap.clear();
+    this.sectionIdxMap = new WeakMap<Element, number>();
     this.headings = [];
     this.sections = [];
     this.tocEntries = [];
@@ -119,10 +142,6 @@ export class TableOfContentsElement extends HTMLElement {
       signal: this.activeController.signal,
     });
 
-    this.sections = [];
-    this.headings = [];
-    this.headingIdxMap.clear();
-
     this.tocEntries.forEach((entry, idx) => {
       const id = decodeURIComponent(entry.hash.substring(1));
       const heading = document.getElementById(id);
@@ -131,6 +150,7 @@ export class TableOfContentsElement extends HTMLElement {
         this.headings[idx] = heading;
         this.sections[idx] = section;
         this.headingIdxMap.set(id, idx);
+        this.sectionIdxMap.set(section, idx);
       }
     });
 
@@ -146,13 +166,12 @@ export class TableOfContentsElement extends HTMLElement {
 
   private markVisibleSection = (entries: IntersectionObserverEntry[]): void => {
     for (const entry of entries) {
-      const id = entry.target.children[0]?.getAttribute("id");
-      const idx = id ? this.headingIdxMap.get(id) : undefined;
+      const idx = this.sectionIdxMap.get(entry.target);
       if (idx !== undefined) {
         this.active[idx] = entry.isIntersecting;
-      }
-      if (entry.isIntersecting && this.anchorNavTarget === entry.target.firstChild) {
-        this.anchorNavTarget = null;
+        if (entry.isIntersecting && this.anchorNavTarget === this.headings[idx]) {
+          this.clearAnchorNavTarget();
+        }
       }
     }
 
@@ -166,34 +185,28 @@ export class TableOfContentsElement extends HTMLElement {
    * 合并高亮与目录联动滚动为单次「批量类更新 -> 批量几何读 -> 批量样式写」，彻底避免 Read-Write-Read 布局抖动
    */
   private flushVisualUpdate(): void {
-    let min = this.active.length - 1;
-    let max = 0;
-    let hasActive = false;
+    let range = resolveActiveHeadingRange(this.active);
 
-    for (let i = 0; i < this.active.length; i++) {
-      const entry = this.tocEntries[i];
-      if (!entry) continue;
-      if (this.active[i]) {
-        entry.classList.add(this.visibleClass);
-        min = Math.min(min, i);
-        max = Math.max(max, i);
-        hasActive = true;
-      } else {
-        entry.classList.remove(this.visibleClass);
+    // Why: 当正文全部滚出视口上方（如进入评论区）时，仅在渲染阶段兜底高亮末项，
+    // 绝不回写 `this.active[lastIdx] = true`，防止用户跳回前文后因末节未触发 IO 离开而永久锁死末项；
+    // 同时通过末节几何位置判定，避免顶部封面/导语尚未滚入首节时仅凭 scrollY > 0 误高亮末项。
+    if (!range && this.sections.length > 0 && this.tocEntries.length > 0) {
+      const lastIdx = this.tocEntries.length - 1;
+      const lastSection = this.sections[lastIdx];
+      if (lastSection && lastSection.getBoundingClientRect().bottom <= 0) {
+        range = { min: lastIdx, max: lastIdx };
       }
     }
 
-    if (!hasActive && window.scrollY > 0 && this.tocEntries.length > 0) {
-      const lastIdx = this.tocEntries.length - 1;
-      this.tocEntries[lastIdx]?.classList.add(this.visibleClass);
-      min = lastIdx;
-      max = lastIdx;
-      hasActive = true;
+    for (let i = 0; i < this.tocEntries.length; i++) {
+      const entry = this.tocEntries[i];
+      if (!entry) continue;
+      entry.classList.toggle(this.visibleClass, range !== null && i >= range.min && i <= range.max);
     }
 
-    if (!hasActive) return;
-    const topmost = this.tocEntries[min];
-    const bottommost = this.tocEntries[max];
+    if (!range) return;
+    const topmost = this.tocEntries[range.min];
+    const bottommost = this.tocEntries[range.max];
     if (!topmost || !bottommost) return;
 
     // 1. 统一几何读取阶段（绝不穿插 DOM 写入）
@@ -237,7 +250,6 @@ export class TableOfContentsElement extends HTMLElement {
   }
 
   private fallback(): void {
-    let foundVisible = false;
     for (let i = 0; i < this.sections.length; i++) {
       const section = this.sections[i];
       if (!section) continue;
@@ -249,16 +261,8 @@ export class TableOfContentsElement extends HTMLElement {
 
       if (inView) {
         this.active[i] = true;
-        foundVisible = true;
       } else if (rect.top > window.innerHeight) {
         break;
-      }
-    }
-
-    if (!foundVisible && window.scrollY > 0 && this.sections.length > 0) {
-      const distanceToBottom = document.documentElement.scrollHeight - (window.scrollY + window.innerHeight);
-      if (distanceToBottom < window.innerHeight * 0.5) {
-        this.active[this.sections.length - 1] = true;
       }
     }
   }
@@ -268,7 +272,18 @@ export class TableOfContentsElement extends HTMLElement {
     if (!anchor) return;
     const id = decodeURIComponent(anchor.hash.substring(1));
     const idx = this.headingIdxMap.get(id);
-    this.anchorNavTarget = idx !== undefined ? (this.headings[idx] ?? null) : null;
+    this.clearAnchorNavTarget();
+    if (idx === undefined) return;
+    // Why: 若点击目标所在章节当前已在视口内，IntersectionObserver 不会重复触发 isIntersecting=true，
+    // 直接跳过加锁避免目录跟随滚动被永久卡死；未相交时加锁并设超时兜底释放且触发刷新。
+    if (this.active[idx]) return;
+    this.anchorNavTarget = this.headings[idx] ?? null;
+    if (this.anchorNavTarget) {
+      this.anchorNavTimer = window.setTimeout(() => {
+        this.clearAnchorNavTarget();
+        this.update();
+      }, ANCHOR_NAV_FALLBACK_TIMEOUT_MS);
+    }
   };
 }
 
