@@ -40,11 +40,16 @@ describe("check-test-hygiene 测试与易变配置解耦守卫", () => {
     expect(scanTestHygiene(good, "tests/unit/good.test.ts", MOCK_SECRETS)).toHaveLength(0);
   });
 
-  it("阻断 E2E 用例直接从 @playwright/test 导入 test 绕过全局零公网隔离 Fixture", () => {
+  it("阻断 E2E 用例绕过公共 Fixture 或盲用 waitUntil: networkidle", () => {
     const directImport = 'import { expect, test } from "@playwright/test";';
     const violations = scanTestHygiene(directImport, "tests/e2e/sample.spec.ts", MOCK_SECRETS);
     expect(violations).toHaveLength(1);
     expect(violations[0]?.rule).toBe("direct-playwright-import");
+
+    const networkIdle = 'await page.goto("/", { waitUntil: "networkidle" });';
+    const idleViolations = scanTestHygiene(networkIdle, "tests/e2e/sample.spec.ts", MOCK_SECRETS);
+    expect(idleViolations).toHaveLength(1);
+    expect(idleViolations[0]?.rule).toBe("forbid-networkidle");
 
     const fixtureImport = 'import { expect, test } from "../helpers/e2e-fixture";';
     expect(scanTestHygiene(fixtureImport, "tests/e2e/sample.spec.ts", MOCK_SECRETS)).toHaveLength(0);

@@ -16,18 +16,6 @@ export interface CardMorphFilterOptions {
 }
 
 /**
- * 拦截测试中非本机（127.0.0.1）的第三方公网请求，避免 CI 海外 Runner 受友链头像或外链图床挂起阻塞
- *
- * Why: Playwright `page.route` 采用后注册优先（LIFO）匹配顺序；在特定桩路由（如 `twikoo.min.js`）
- * 之前调用本函数，既可放行特定测试桩，又能将其他外部资源请求立即中止，防止 `networkidle` 30s 超时。
- */
-export async function abortExternalRequests(page: Page): Promise<void> {
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1(?::\d+)?(?:\/|$))/i, async (route) => {
-    await route.abort();
-  });
-}
-
-/**
  * 通过归档页按标题解析某篇已发布文章的真实站内路径（不依赖文章所在分页）
  */
 export async function resolvePostHrefFromArchive(page: Page, title: string): Promise<string> {
@@ -45,7 +33,7 @@ export async function resolvePostHrefFromArchive(page: Page, title: string): Pro
  * 从归档页通过真实站内链接经 ClientRouter 点击进入指定标题文章
  */
 export async function clickPostFromArchive(page: Page, title: string): Promise<string> {
-  await page.goto("/archive/", { waitUntil: "networkidle" });
+  await page.goto("/archive/", { waitUntil: "load" });
   const link = page.locator("a[data-archive-post]", { hasText: title }).first();
   await expect(link, `归档页应包含已发布文章：${title}`).toBeVisible();
   const href = await link.getAttribute("href");

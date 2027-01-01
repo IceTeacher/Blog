@@ -86,7 +86,7 @@ test.describe("斜向非线性扫光动画与全站中文提示自证回归", ()
     expect(coverLoadingSnapshot.lightSweepCount).toBeGreaterThanOrEqual(1);
     expect(coverLoadingSnapshot.hasNonlinearEasing).toBe(true);
 
-    // 2. 滚动至正文第一张图并等待视口观测激活（原生 scrollIntoView 会唤醒 content-visibility: auto 祖先并二次校准位置）
+    // 2. 滚动至正文第一张图并等待视口观测激活
     const firstProseImgLocator = page.locator(".custom-md img").first();
     await expect(async () => {
       await firstProseImgLocator.evaluate((el) => el.scrollIntoView({ behavior: "instant", block: "center" }));
@@ -106,7 +106,7 @@ test.describe("斜向非线性扫光动画与全站中文提示自证回归", ()
     await secondProseImgLocator.evaluate((el) => el.scrollIntoView({ behavior: "instant", block: "center" }));
     await page.waitForTimeout(250);
 
-    // 清零程序化跨章节滚动本身触发的 content-visibility 估算差值，严格隔离并实证「图片加载/断图收口期 CLS === 0」
+    // 清零程序化滚动阶段的累计值，严格隔离并实证「图片加载/断图收口期 CLS === 0」
     await page.evaluate(() => {
       (window as unknown as { shimmerCls: number }).shimmerCls = 0;
     });
@@ -226,7 +226,7 @@ test.describe("斜向非线性扫光动画与全站中文提示自证回归", ()
     await expect(page.locator("[data-search-empty]")).toContainText("未找到相关内容");
 
     // 3. 验证 404 页面中文副标题
-    await page.goto("/404/", { waitUntil: "networkidle" });
+    await page.goto("/404/", { waitUntil: "load" });
     await expect(page.locator("body")).toContainText("页面未找到");
     await expect(page.locator("body")).not.toContainText("Not found");
   });

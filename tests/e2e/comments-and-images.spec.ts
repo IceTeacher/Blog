@@ -115,7 +115,7 @@ test.describe("评论区跨页样式自愈与全站图片懒加载/防 CLS 回�
     const targetPostPath = decodeURIComponent(targetPostHref);
 
     // 1. 直接进入文章 A
-    await page.goto(targetPostHref, { waitUntil: "networkidle" });
+    await page.goto(targetPostHref, { waitUntil: "load" });
     const direct = await inspectTwikooRendering(page);
     expect(direct).toEqual({
       styleCount: 1,
@@ -177,31 +177,49 @@ test.describe("评论区跨页样式自愈与全站图片懒加载/防 CLS 回�
     expect(fromFriendsViaHome.textareaMinHeight).toBe("140px");
   });
 
-  test("ClientRouter 原地换页进入含 <video> 文章页应重建活文档媒体节点", async ({ page }, testInfo) => {
+  test("ClientRouter 原地换页进入含视频文章页应重建活文档媒体节点并按视口激活", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop-chromium", "桌面端媒体节点重建校验");
 
-    const videoPost = findPublishedPostByBody(/<video\b/i);
-    test.skip(!videoPost, "当前仓库无含 <video> 的已发布文章");
+    const videoPost = findPublishedPostByBody(/(?:<video\b|^::video\b)/im);
+    test.skip(!videoPost, "当前仓库无含视频的已发布文章");
 
-    await page.route(/\.mp4(\s*)?$/i, (route) => route.abort());
     await clickPostFromArchive(page, videoPost!.title);
-    await page.waitForTimeout(300);
+    await page.waitForSelector("video", { state: "attached", timeout: 10_000 });
+
+    // 将首个视频滚入视口，验证 <media-video> 重建后触发真实元数据加载与尺寸锁定
+    await page.evaluate(() => {
+      document.querySelector("video")?.scrollIntoView({ behavior: "instant", block: "center" });
+    });
+
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const v = document.querySelector<HTMLVideoElement>("video");
+            return v ? v.networkState : 0;
+          }),
+        { timeout: 10_000 },
+      )
+      .toBeGreaterThan(0);
 
     const videoStates = await page.evaluate(() =>
-      Array.from(document.querySelectorAll("video")).map((v) => ({
-        mutedAttr: v.hasAttribute("muted"),
+      Array.from(document.querySelectorAll<HTMLVideoElement>("video")).map((v) => ({
+        inMediaHost: Boolean(v.closest("media-video")),
         mutedProp: v.muted,
-        autoplay: v.autoplay,
+        preload: v.getAttribute("preload"),
+        height: Math.round(v.getBoundingClientRect().height),
         networkState: v.networkState,
       })),
     );
     expect(videoStates.length).toBeGreaterThan(0);
     for (const v of videoStates) {
-      expect(v.mutedProp).toBe(true);
-      expect(v.autoplay).toBe(true);
-      // 重建后的活文档 <video> 会发起加载（networkState !== 0）或报错回落，而非永久停留在惰性文档态
-      expect(v.networkState).toBeGreaterThan(0);
+      expect(v.inMediaHost).toBe(true);
+      expect(v.preload).toBe("none");
+      expect(v.height).toBeGreaterThan(100);
     }
+    expect(videoStates[0]!.mutedProp).toBe(true);
+    // 重建后的活文档 <video> 会发起加载（networkState !== 0），而非永久停留在惰性文档态
+    expect(videoStates[0]!.networkState).toBeGreaterThan(0);
   });
 
   test("桌面端站内切入多图文章页：正文全量懒加载、首屏不并发拉取折叠以下大图且 CLS === 0", async ({
@@ -249,10 +267,12 @@ test.describe("评论区跨页样式自愈与全站图片懒加载/防 CLS 回�
     const mdMultiImgPost = publishedPosts.find(
       (post) => Boolean(post.image) && countExternalImagesInBody(post.body).markdown >= 6,
     );
-    const htmlMultiImgPost = publishedPosts.find((post) => countExternalImagesInBody(post.body).html >= 6);
+    const galleryMultiImgPost = publishedPosts.find(
+      (post) => /^:::gallery\b/m.test(post.body) && countExternalImagesInBody(post.body).total >= 4,
+    );
     test.skip(!mdMultiImgPost, "当前仓库无含 ≥ 6 张外链 Markdown 图片的带封面已发布文章");
 
-    await page.goto("/archive/", { waitUntil: "networkidle" });
+    await page.goto("/archive/", { waitUntil: "load" });
     const mdPostLink = page.locator("a[data-archive-post]", { hasText: mdMultiImgPost!.title }).first();
     const mdPostHref = await mdPostLink.getAttribute("href");
     expect(mdPostHref).toBeTruthy();
@@ -312,24 +332,30 @@ test.describe("评论区跨页样式自愈与全站图片懒加载/防 CLS 回�
     expect(Math.abs(after.mdTop - before.mdTop)).toBeLessThanOrEqual(1);
     expect(after.clsTotal).toBe(0);
 
-    // 同理校验原生 HTML <img> 密集文章（动态定位，不绑定固定图片数量）
-    if (htmlMultiImgPost) {
-      const htmlPostHref = await resolvePostHrefFromArchive(page, htmlMultiImgPost.title);
+    // 同理校验 :::gallery 画廊密集文章（动态定位，不绑定固定图片数量）
+    if (galleryMultiImgPost) {
+      const galleryPostHref = await resolvePostHrefFromArchive(page, galleryMultiImgPost.title);
       requestedUrls.length = 0;
-      await page.goto(htmlPostHref, { waitUntil: "domcontentloaded" });
+      await page.goto(galleryPostHref, { waitUntil: "domcontentloaded" });
       await page.waitForTimeout(500);
-      const htmlImgMetrics = await page.evaluate(() => {
+      const galleryMetrics = await page.evaluate(() => {
         const proseImgs = Array.from(document.querySelectorAll<HTMLImageElement>(".custom-md img"));
         return {
           count: proseImgs.length,
           allLazy: proseImgs.every((img) => img.getAttribute("loading") === "lazy"),
           allAsync: proseImgs.every((img) => img.getAttribute("decoding") === "async"),
+          allHaveDimsOrRatio: proseImgs.every(
+            (img) =>
+              (Boolean(img.getAttribute("width")) && Boolean(img.getAttribute("height"))) ||
+              /aspect-ratio\s*:/i.test(img.getAttribute("style") || ""),
+          ),
         };
       });
-      expect(htmlImgMetrics.count).toBeGreaterThanOrEqual(6);
-      expect(htmlImgMetrics.allLazy).toBe(true);
-      expect(htmlImgMetrics.allAsync).toBe(true);
-      expect(requestedUrls.length).toBeLessThan(htmlImgMetrics.count);
+      expect(galleryMetrics.count).toBeGreaterThanOrEqual(4);
+      expect(galleryMetrics.allLazy).toBe(true);
+      expect(galleryMetrics.allAsync).toBe(true);
+      expect(galleryMetrics.allHaveDimsOrRatio).toBe(true);
+      expect(requestedUrls.length).toBeLessThan(galleryMetrics.count);
     }
   });
 

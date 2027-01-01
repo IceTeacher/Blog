@@ -48,7 +48,7 @@ test.describe("图片传输优化：灯箱严格单图加载、Banner 分端画�
     });
 
     const postHref = await resolvePostHrefFromArchive(page, multiCosPost!.title);
-    await page.goto(postHref, { waitUntil: "networkidle" });
+    await page.goto(postHref, { waitUntil: "load" });
 
     // 首屏未点击灯箱前，原图请求必须为 0
     expect(originalReqs).toEqual([]);
@@ -88,7 +88,7 @@ test.describe("图片传输优化：灯箱严格单图加载、Banner 分端画�
   test("桌面端 Banner 命中高画质分端源，且文章页不与封面图争抢 fetchpriority=high", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop-chromium", "桌面端 Banner 画质与优先级契约");
 
-    await page.goto("/", { waitUntil: "networkidle" });
+    await page.goto("/", { waitUntil: "load" });
 
     const homeBannerInfo = await page.evaluate(() => {
       const pic = document.querySelector("#banner picture");
@@ -154,7 +154,7 @@ test.describe("图片传输优化：灯箱严格单图加载、Banner 分端画�
       }).observe({ type: "layout-shift", buffered: true });
     });
 
-    await page.goto("/", { waitUntil: "networkidle" });
+    await page.goto("/", { waitUntil: "load" });
 
     const mobileBanner = await page.evaluate(() => {
       const pic = document.querySelector("#banner picture");

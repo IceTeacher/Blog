@@ -34,7 +34,7 @@ test.describe("全站图标比例（1em）与搜索栏交互自证测试", () =>
       }
     };
     page.on("response", onResponse);
-    await page.goto("/", { waitUntil: "networkidle" });
+    await page.goto("/", { waitUntil: "load" });
     page.off("response", onResponse);
 
     // 验证首屏无交互时不加载非必需交互群岛、过渡模块或意外泄漏的服务端配置 chunk

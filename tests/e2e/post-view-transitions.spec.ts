@@ -33,8 +33,13 @@ test.describe("文章多元素共享视图过渡与场景感知主体上抬自�
     });
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/", { waitUntil: "networkidle" });
-    await page.waitForTimeout(350);
+    await page.goto("/", { waitUntil: "load" });
+    await page.waitForFunction(
+      () =>
+        !document
+          .getAnimations()
+          .some((a) => (a as CSSAnimation).animationName === "fade-in-up" && a.playState === "running"),
+    );
 
     // 动态选取首页顶部可视区内带封面且标题折行一致的卡片（避免首篇标题长短变化导致误报）
     const topCardIdx = await findDesktopCardIndexByTitleMorph(page, {
@@ -263,7 +268,7 @@ test.describe("文章多元素共享视图过渡与场景感知主体上抬自�
     });
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/", { waitUntil: "networkidle" });
+    await page.goto("/", { waitUntil: "load" });
     await page.waitForTimeout(300);
 
     // 动态选取首页底部带封面且标题折行一致的卡片（滚入居中后 Banner 完全离开视口）

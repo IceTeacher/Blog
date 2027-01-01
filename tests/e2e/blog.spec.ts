@@ -208,7 +208,9 @@ test.describe("博客全链路 E2E 回归测试", () => {
     expect(hovered.bg).not.toBe(okState!.articleBg);
   });
 
-  test("关于页与正文 section 外边距无叠加断层且叶子章节禁用 content-visibility: auto", async ({ page }, testInfo) => {
+  test("关于页与正文 section 外边距无叠加断层且禁用章节与代码块 content-visibility: auto", async ({
+    page,
+  }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop-chromium", "桌面端以 16px 基准字号校验正文与关于页章节像素间距");
 
     await page.goto("/about/", { waitUntil: "load" });
@@ -253,6 +255,7 @@ test.describe("博客全链路 E2E 回归测试", () => {
       return {
         allLeafVisibleCV:
           leafSections.length > 0 && leafSections.every((s) => getComputedStyle(s).contentVisibility !== "auto"),
+        autoCvCount: autoCvElements.length,
         hasNestedAutoCV,
         directH1ToH2Gaps,
         siblingSectionGaps,
@@ -260,6 +263,7 @@ test.describe("博客全链路 E2E 回归测试", () => {
     });
 
     expect(aboutMetrics.allLeafVisibleCV).toBe(true);
+    expect(aboutMetrics.autoCvCount).toBe(0);
     expect(aboutMetrics.hasNestedAutoCV).toBe(false);
     expect(aboutMetrics.siblingSectionGaps.length).toBeGreaterThan(0);
     for (const gap of aboutMetrics.directH1ToH2Gaps) {

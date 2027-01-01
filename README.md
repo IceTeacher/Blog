@@ -103,7 +103,7 @@ pnpm run sync:media-dims
 
 本项目通过 [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) 在每次推送到 `main`（或手动触发 `workflow_dispatch`）时自动完成全量门禁校验、静态构建、安全打包与 **腾讯云 EdgeOne Makers** 生产直传：
 
-1. **并行门禁**：`quality`（`oxlint --deny-warnings`、`oxfmt`、`typecheck`、`check:lines`、`check:tailwind`、`check:test-hygiene`、`test:unit`、`commitlint`）、`browser-test`（Vitest Chromium）与 `e2e`（`build:e2e` + `test:e2e` 确定性统计环境与零公网泄漏 Playwright 回归）并行执行；
+1. **并行门禁**：`quality`（`oxlint --deny-warnings`、`oxfmt`、`typecheck`、`check:lines`、`check:tailwind`、`check:test-hygiene`、`test:unit`、`commitlint`）、`browser-test`（Vitest Chromium）与 `e2e`（`build:e2e` + `test:e2e` 确定性统计环境与真实只读网络 Playwright 回归）并行执行；
 2. **安全打包与直传**：全部门禁通过后，`deploy-production` 注入生产环境变量执行 `pnpm run build`，经 `pnpm run package:edgeone` 以最小化子进程环境与空 `ENV_STR` 生成 `.edgeone/` 并核对 `routes.json`、缓存头与核心产物，随后调用 `edgeone makers deploy .edgeone -e production`（内置 3 次退避重试）直传上线；
 3. **线上冒烟验收**：发布后自动运行 `node scripts/check-deploy.ts --url "$SITE_URL" --require-analytics` 探测核心页面、SEO 端点、Pagefind 索引、诗词字体、统计配置挂载、指纹资源及 404 路由。
 
@@ -134,11 +134,11 @@ pnpm run format:check    # oxfmt 格式一致性检查
 pnpm run typecheck       # astro sync + TypeScript 7 原生类型检查（覆盖 .ts 与 .astro）
 pnpm run check:lines     # 校验所有源码文件均 ≤ 500 行
 pnpm run check:tailwind  # 校验全仓 Tailwind CSS v4 类名均为官方规范写法
-pnpm run check:test-hygiene # 校验测试无易变配置硬编码且 E2E 统一使用零公网隔离 Fixture
+pnpm run check:test-hygiene # 校验测试无易变配置硬编码、E2E 禁用 networkidle 且统一使用共享 Fixture
 pnpm run test:unit       # 运行 Vitest Node 单元测试
 pnpm run test:browser    # 运行 Vitest Browser Mode（Chromium）组件交互测试
 pnpm run build:e2e       # 以与 CI 同构的确定性统计变量构建 E2E 静态站点并自检产物
-pnpm run test:e2e        # 运行 Playwright 全链路端到端测试（自动校验 dist 一致性与零公网泄漏）
+pnpm run test:e2e        # 运行 Playwright 全链路端到端测试（自动校验 dist 一致性、真实只读网络与写操作隔离）
 pnpm run verify:edgeone  # 本地校验 dist 核心产物与 edgeone.json 缓存头契约
 pnpm run check:all       # 一键执行全部静态门禁与单元/浏览器测试
 pnpm run verify:ci       # 推送前一键执行与 GitHub Actions 同构的全量本地预检（pre-push 默认触发）

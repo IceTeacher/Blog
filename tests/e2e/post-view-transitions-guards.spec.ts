@@ -30,7 +30,7 @@ test.describe("视图过渡门控与移动端防撞自证回归", () => {
     });
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/", { waitUntil: "networkidle" });
+    await page.goto("/", { waitUntil: "load" });
     await page.waitForTimeout(250);
 
     // 1. 动态定位折行高度差帖（列表页与详情页标题折行数不同），支持在首页或第 2 页发现
@@ -38,7 +38,7 @@ test.describe("视图过渡门控与移动端防撞自证回归", () => {
     let mismatchCardIdx = await findDesktopCardIndexByTitleMorph(page, { expectTitleMorph: false });
     if (mismatchCardIdx < 0 && getExpectedTotalPages() >= 2) {
       mismatchListPath = "/2/";
-      await page.goto(mismatchListPath, { waitUntil: "networkidle" });
+      await page.goto(mismatchListPath, { waitUntil: "load" });
       await page.waitForTimeout(250);
       mismatchCardIdx = await findDesktopCardIndexByTitleMorph(page, { expectTitleMorph: false });
     }
@@ -95,7 +95,7 @@ test.describe("视图过渡门控与移动端防撞自证回归", () => {
     }
 
     if (mismatchListPath !== "/") {
-      await page.goto("/", { waitUntil: "networkidle" });
+      await page.goto("/", { waitUntil: "load" });
       await page.waitForTimeout(250);
     }
 
@@ -201,7 +201,7 @@ test.describe("视图过渡门控与移动端防撞自证回归", () => {
       }
     });
 
-    await page.goto("/", { waitUntil: "networkidle" });
+    await page.goto("/", { waitUntil: "load" });
     await page.waitForTimeout(300);
 
     await page.evaluate(() => {

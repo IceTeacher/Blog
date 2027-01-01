@@ -12,7 +12,12 @@ import { fileURLToPath } from "node:url";
 export interface TestHygieneViolation {
   file: string;
   line: number;
-  rule: "hardcoded-friend-count" | "hardcoded-article-count" | "hardcoded-analytics-id" | "direct-playwright-import";
+  rule:
+    | "hardcoded-friend-count"
+    | "hardcoded-article-count"
+    | "hardcoded-analytics-id"
+    | "direct-playwright-import"
+    | "forbid-networkidle";
   message: string;
 }
 
@@ -25,6 +30,7 @@ const FRIEND_COUNT_RE =
   /\bexpect\s*\(\s*friendLinks(?:\.length)?\s*\)\s*\.\s*(?:toHaveLength|toBe|toEqual)\s*\(\s*([1-9]\d*)\s*\)/;
 const ARTICLE_COUNT_RE = /#main-content\s+article[\s\S]{0,80}\.toHaveCount\s*\(\s*([1-9]\d*)\s*\)/;
 const DIRECT_PLAYWRIGHT_TEST_IMPORT_RE = /^\s*import\s+\{[^}]*\btest\b[^}]*\}\s+from\s+["']@playwright\/test["']/;
+const NETWORK_IDLE_WAIT_RE = /waitUntil\s*:\s*["']networkidle["']/;
 
 /**
  * 扫描单个测试文件内容，检出硬编码的易变站点数据断言
@@ -70,7 +76,16 @@ export function scanTestHygiene(source: string, relPath: string, literals: SiteC
         file: relPath,
         line: lineNo,
         rule: "direct-playwright-import",
-        message: "E2E 用例必须从 ../helpers/e2e-fixture 导入 test/expect，禁止绕过全局零公网泄漏隔离",
+        message: "E2E 用例必须从 ../helpers/e2e-fixture 导入 test/expect，禁止绕过公共安全边界 Fixture",
+      });
+    }
+
+    if (relPath.startsWith("tests/e2e/") && NETWORK_IDLE_WAIT_RE.test(line)) {
+      violations.push({
+        file: relPath,
+        line: lineNo,
+        rule: "forbid-networkidle",
+        message: '真实网络 E2E 禁止盲用 waitUntil: "networkidle"（请改用 "load"/"domcontentloaded" + 显式语义等待）',
       });
     }
   }

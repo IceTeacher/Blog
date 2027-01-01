@@ -13,7 +13,7 @@ test.describe("跨内核布局几何不变量回归（Chromium / Firefox / WebKi
 
     for (const vp of MOBILE_AUDIT_VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
-      await page.goto("/", { waitUntil: "networkidle" });
+      await page.goto("/", { waitUntil: "load" });
 
       const metrics = await page.evaluate(() => {
         const docEl = document.documentElement;
@@ -70,7 +70,9 @@ test.describe("跨内核布局几何不变量回归（Chromium / Firefox / WebKi
     const tablePostHref = await resolvePostHrefFromArchive(page, tablePost!.title);
 
     const gridPosts = getPublishedPosts()
-      .filter((post) => /display:\s*grid/i.test(post.body) && /<img\b/i.test(post.body))
+      .filter(
+        (post) => /^:::gallery\b/m.test(post.body) || (/display:\s*grid/i.test(post.body) && /<img\b/i.test(post.body)),
+      )
       .slice(0, 2);
     expect(gridPosts.length).toBeGreaterThan(0);
     const gridPostHrefs: string[] = [];
@@ -125,7 +127,8 @@ test.describe("跨内核布局几何不变量回归（Chromium / Firefox / WebKi
           const prose = document.querySelector<HTMLElement>(".custom-md")!;
           const proseRect = prose.getBoundingClientRect();
           const overflows: Array<{ right: number; proseRight: number; tag: string }> = [];
-          for (const grid of Array.from(prose.querySelectorAll<HTMLElement>('div[style*="grid"]'))) {
+          const grids = Array.from(prose.querySelectorAll<HTMLElement>('.md-gallery-grid, div[style*="grid"]'));
+          for (const grid of grids) {
             grid.scrollIntoView({ behavior: "instant", block: "center" });
             const gr = grid.getBoundingClientRect();
             if (gr.right > proseRect.right + 1.5) {
@@ -139,11 +142,13 @@ test.describe("跨内核布局几何不变量回归（Chromium / Firefox / WebKi
             }
           }
           return {
+            gridCount: grids.length,
             pageOverflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
             overflows,
           };
         });
 
+        expect(gridAudit.gridCount, `${vp.label} ${href} 应至少包含 1 个正文媒体网格`).toBeGreaterThan(0);
         expect(gridAudit.pageOverflowX, `${vp.label} ${href} 不得横向溢出`).toBeLessThanOrEqual(1);
         expect(gridAudit.overflows, `${vp.label} ${href} 正文网格内媒体不得超出正文右边界`).toEqual([]);
       }

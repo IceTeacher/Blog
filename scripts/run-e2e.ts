@@ -6,6 +6,7 @@
  * - `node scripts/run-e2e.ts test [playwright args...]`：先校验 `dist/` 与 E2E 变量一致，再运行 Playwright。
  */
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertDistMatchesE2eAnalytics, buildE2eChildEnv, E2E_ANALYTICS_ENV } from "./e2e-env.ts";
@@ -37,6 +38,8 @@ function runOrExit(args: string[]): void {
 }
 
 if (mode === "build") {
+  // Why: 仅清理 Content Layer 数据缓存（保留 Sharp 图片优化缓存），避免改动 Remark/Rehype 插件后复用陈旧编译 HTML
+  fs.rmSync(path.join(rootDir, "node_modules/.astro/data-store.json"), { force: true });
   runOrExit(["run", "build"]);
   assertDistMatchesE2eAnalytics(distDir, expectedEnv);
   console.log("[e2e:build] 已产出与 CI 同构的 E2E 静态站点及 Pagefind 索引（统计配置自检通过）。");

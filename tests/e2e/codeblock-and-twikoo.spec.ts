@@ -268,10 +268,9 @@ test.describe("评论区与代码块样式及代码复制自证回归", () => {
     }
 
     // 从归档页通过真实站内链接经 ClientRouter 切入含多种代码块（普通 + has-title）的真实文章
-    await page.goto("/archive/", { waitUntil: "networkidle" });
+    await page.goto("/archive/", { waitUntil: "load" });
     await page.locator("a[data-archive-post]", { hasText: "自定义渲染节点" }).first().click();
     await page.waitForURL(`**${CODE_POST_PATH}`);
-    // Why: 正文各 <section> 启用了 content-visibility: auto，未滚入视口前需按 attached 等待
     await page.waitForSelector(".expressive-code .copy-btn", {
       state: "attached",
       timeout: 10_000,
@@ -388,8 +387,7 @@ test.describe("评论区与代码块样式及代码复制自证回归", () => {
     expect(headerThemeCheck!.dark.headerBgImage).not.toBe(headerThemeCheck!.light.headerBgImage);
 
     // 2. 真实点击复制并验证剪贴板内容、成功态高亮与 1 秒自动复位
-    // Why: 前文批量遍历前 4 个代码块后首块已滚出视口，受叶子 section `content-visibility: auto` 影响，
-    // 需居中滚动并在一帧后二次对齐，防止 WebKit 在上方章节展开时把首块顶出视口。
+    // Why: 前文批量遍历前 4 个代码块后首块已滚出视口，居中滚动并在双帧后二次对齐以确保各内核视口坐标稳定。
     const firstFrame = page.locator(".expressive-code .frame").first();
     const firstBtn = firstFrame.locator(".copy-btn");
     await firstFrame.evaluate(async (el) => {

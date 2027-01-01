@@ -15,7 +15,14 @@ test.describe("左侧固钉与站内平滑过渡回归验证", () => {
 
     // 1. 1920x1080（复现用户截图分辨率）
     await page.setViewportSize({ width: 1920, height: 1080 });
-    await page.goto("/", { waitUntil: "networkidle" });
+    await page.goto("/", { waitUntil: "load" });
+    // 等待冷启动侧栏 .onload-animation（fade-in-up）收口，避免入场 translateY 被误判为吸顶偏移
+    await page.waitForFunction(
+      () =>
+        !document
+          .getAnimations()
+          .some((a) => (a as CSSAnimation).animationName === "fade-in-up" && a.playState === "running"),
+    );
 
     const home1080 = await page.evaluate(() => {
       const extendPx = Number.parseFloat(
@@ -61,7 +68,13 @@ test.describe("左侧固钉与站内平滑过渡回归验证", () => {
     const longestPost = getPublishedPosts().toSorted((a, b) => b.body.length - a.body.length)[0];
     expect(longestPost).toBeDefined();
     const longestPostHref = await resolvePostHrefFromArchive(page, longestPost!.title);
-    await page.goto(longestPostHref, { waitUntil: "networkidle" });
+    await page.goto(longestPostHref, { waitUntil: "load" });
+    await page.waitForFunction(
+      () =>
+        !document
+          .getAnimations()
+          .some((a) => (a as CSSAnimation).animationName === "fade-in-up" && a.playState === "running"),
+    );
     await page.evaluate(() => window.scrollTo(0, 1200));
     await page.waitForTimeout(50);
     const postStickyTop = await page.evaluate(
@@ -76,7 +89,7 @@ test.describe("左侧固钉与站内平滑过渡回归验证", () => {
     const pageErrors: string[] = [];
     page.on("pageerror", (err) => pageErrors.push(err.message));
 
-    await page.goto("/", { waitUntil: "networkidle" });
+    await page.goto("/", { waitUntil: "load" });
     await page.waitForTimeout(400);
 
     // 记录壳层 DOM 实例引用，并在 rAF 中连续采样 Header 与 Banner 状态
@@ -190,7 +203,14 @@ test.describe("左侧固钉与站内平滑过渡回归验证", () => {
     const targetIdx = Math.min(3, (await postLinks.count()) - 1);
     await postLinks.nth(targetIdx).click();
     await page.waitForURL("**/posts/**");
-    await page.waitForTimeout(400);
+    await expect
+      .poll(
+        () => page.evaluate(() => Math.round(document.getElementById("navbar")!.getBoundingClientRect().top) || 0),
+        {
+          timeout: 3000,
+        },
+      )
+      .toBe(0);
 
     const postAfterScroll = await page.evaluate(() => {
       const nav = document.getElementById("navbar")!;
@@ -210,7 +230,7 @@ test.describe("左侧固钉与站内平滑过渡回归验证", () => {
     expect(postAfterScroll.hasTwikoo).toBe(true);
 
     // C. 非 MainGridLayout 页面（404）返回首页回退换页正常
-    await page.goto("/404/", { waitUntil: "networkidle" });
+    await page.goto("/404/", { waitUntil: "load" });
     await page.click('a[href="/"]');
     await page.waitForURL(/\/$/);
     await expect(page.locator("#main-content article")).toHaveCount(getExpectedPageCount(1));
@@ -221,7 +241,7 @@ test.describe("左侧固钉与站内平滑过渡回归验证", () => {
   test("prefers-reduced-motion: reduce 下禁用过渡位移动画", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop-chromium", "桌面端无障碍动效校验");
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/", { waitUntil: "networkidle" });
+    await page.goto("/", { waitUntil: "load" });
     await page.click('nav a[href="/archive/"]');
     await page.waitForURL("**/archive/");
     const state = await page.evaluate(() => {
@@ -239,7 +259,7 @@ test.describe("左侧固钉与站内平滑过渡回归验证", () => {
     test.skip(testInfo.project.name !== "desktop-chromium", "桌面端全页截图高度上限校验");
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/", { waitUntil: "networkidle" });
+    await page.goto("/", { waitUntil: "load" });
 
     const expected900Extend = getBannerExtendOffsetPx(900);
     const expected900HomeHeight = getBannerBaseHeightPx(900) + expected900Extend;

@@ -87,16 +87,16 @@
 4. **E2E 等价构建与端到端测试（本地与 CI 100% 同构）**：
    ```bash
    pnpm run build:e2e       # 以确定性 E2E 虚构统计变量构建 dist/ + Pagefind 并自检产物
-   pnpm run test:e2e        # 先校验 dist/ 与 E2E 环境一致，再在全局零公网泄漏 Fixture 下运行 Playwright
+   pnpm run test:e2e        # 先校验 dist/ 与 E2E 环境一致，再在真实只读网络 + 写隔离 Fixture 下运行 Playwright
    ```
    在桌面端（`1440×900`）与移动端（`390×844`）双视口下验证首页分页、明暗主题与色相持久化、归档按分类/标签筛选、文章页 TOC 滚动高亮与代码复制、站内搜索、友链展示、评论区视口懒加载、站点统计跨切页存活及 ClientRouter 过渡。
 5. **推送前一键 CI 拟真总闸**（由 `.husky/pre-push` 自动执行）：
    ```bash
    pnpm run verify:ci       # check:all + build:e2e + test:e2e + verify:edgeone + git diff --check
    ```
-6. **测试与配置/内容解耦及零公网泄漏规范**（由 `pnpm run check:test-hygiene` 强制拦截）：
+6. **测试与配置/内容解耦及真实网络边界规范**（由 `pnpm run check:test-hygiene` 强制拦截）：
    - 严禁在单元测试或 E2E 测试中硬编码易变业务配置与内容快照（如友链总数、已发布文章数、分页条数、站点标题/统计 ID 字面量、特定老文章在首页的倒序下标或单篇配图数）。
-   - 所有 `tests/e2e/*.spec.ts` 必须从 `tests/helpers/e2e-fixture.ts` 导入 `test`/`expect`，禁止直接从 `@playwright/test` 导入绕过全局外网拦截与零公网泄漏断言。
+   - 所有 `tests/e2e/*.spec.ts` 必须从 `tests/helpers/e2e-fixture.ts` 导入 `test`/`expect`（默认放行真实只读媒体还原用户环境，精准拦截 `*.e2e.invalid` 与外部写请求），并禁止盲用 `waitUntil: "networkidle"`。
    - 配置测试须检验结构 Schema、合法性与唯一性契约；页面与配置/内容的一致性校验统一通过 `tests/helpers/site-data.ts` 与 `tests/helpers/e2e-navigation.ts` 同源派生或按语义特征动态定位。
    - 用户视角页面到达路径与视觉验收地图见 [docs/FEATURE_MAP.md](docs/FEATURE_MAP.md)。
 
