@@ -44,7 +44,7 @@ flowchart TD
 - `src/config/nav.ts`：导航栏预设路由映射（结合 `src/i18n/` 提供多语言标签）。
 - `src/config/friends.ts`：强类型友链列表（`title`、`imgurl`、`desc`、`siteurl`）与复用站点元信息的互换卡片配置。
 - `src/config/types.ts`：配置域共享 TypeScript 接口与枚举定义。
-- `src/assets/image-dimensions.json`：由 `pnpm run sync:image-dims` 离线增量生成的远程图片原始像素宽高表，供构建期 O(1) 查询并注入 `width` / `height` 与 `aspect-ratio`，彻底消除首屏图片加载导致的布局偏移（CLS）。
+- `src/assets/media-dimensions.json`：由 `pnpm run sync:media-dims` 离线增量生成的远程图片与视频原始像素宽高表，供构建期 O(1) 查询并注入 `width` / `height` 与 `aspect-ratio`，彻底消除媒体加载导致的布局偏移（CLS）。
 
 ---
 

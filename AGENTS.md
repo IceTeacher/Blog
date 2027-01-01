@@ -49,7 +49,7 @@
 | `src/config/`                            | 站点参数（`site.ts`）、导航预设（`nav.ts`）、友链与互换信息（`friends.ts`）及配置类型（`types.ts`）             | 禁止写 DOM 操作或运行时副作用                  |
 | `src/constants/`                         | 全局布局尺寸与主题模式常量（`layout.ts`）                                                                       | 禁止混入依赖业务配置的动态逻辑                 |
 | `src/content/` & `src/content.config.ts` | Markdown 博文与 `spec` 集合 Schema 定义                                                                         | 禁止混入页面或 UI 组件                         |
-| `src/assets/`                            | 构建期静态媒体与清单资产（`images/`、`fonts/`、`image-dimensions.json`）                                        | 禁止存放无需构建管线处理的公开静态文件         |
+| `src/assets/`                            | 构建期静态媒体与清单资产（`images/`、`fonts/`、`media-dimensions.json`）                                        | 禁止存放无需构建管线处理的公开静态文件         |
 | `src/styles/`                            | CSS 分层（`tokens`/`base`/`components`/`prose`/`admonitions`/`poem-card`/`github-card`/`transitions`）          | 禁止写 Twikoo 私有覆盖样式（归属评论模块）     |
 | `src/layouts/`                           | `BaseLayout.astro`、`MainGridLayout.astro` 页面骨架                                                             | 禁止堆积业务脚本与第三方库初始化               |
 | `src/components/`                        | 纯静态 Astro UI 组件（按 `layout/post/archive/sidebar/friends/ui` 分域）                                        | 禁止直接操作全局 `window` 状态                 |
@@ -114,4 +114,4 @@
 - `pnpm run verify:ci`：推送前本地一键拟真 CI 全量门禁（含 `check:all`、`build:e2e`、`test:e2e`、`verify:edgeone`、`git diff --check`）
 - `pnpm run verify:commits`：使用 `commitlint` 校验提交信息格式
 - `pnpm run new-post <filename>`：创建带标准 Frontmatter 的新文章草稿
-- `pnpm run sync:image-dims`：增量探测并同步外链图片原始像素尺寸清单
+- `pnpm run sync:media-dims`：增量探测并同步外链图片与视频原始像素尺寸清单

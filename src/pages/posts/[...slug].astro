@@ -14,7 +14,7 @@ import { getSortedPosts } from "@utils/content-utils";
 import { formatDateToISO } from "@utils/date-utils";
 import { detectMarkdownFeatures } from "@utils/markdown-utils";
 import { POST_COVER_SIZES, POST_COVER_WIDTHS } from "@utils/image-cdn";
-import { formatAspectRatio, getImageDimensions } from "@utils/image-dimensions";
+import { formatAspectRatio, getMediaDimensions } from "@utils/media-dimensions";
 import { getDir, getPostCommentPath, getPostUrlBySlug, toAbsoluteUrl } from "@utils/url-utils";
 import admonitionsCssUrl from "@styles/admonitions.css?url";
 import codeFontsCssUrl from "@styles/code-fonts.css?url";
@@ -45,7 +45,7 @@ const mdFeatures = detectMarkdownFeatures(entry.body);
 const siteOrigin = Astro.site?.href ?? "https://www.rainafter.cn/";
 const articleUrl = new URL(getPostUrlBySlug(slug), siteOrigin).href;
 const coverUrl = toAbsoluteUrl(entry.data.image || siteConfig.banner.src, Astro.site);
-const coverDims = getImageDimensions(entry.data.image);
+const coverDims = getMediaDimensions(entry.data.image);
 const coverAspectRatio = formatAspectRatio(coverDims) ?? "16 / 9";
 const inLanguage = (entry.data.lang || siteConfig.lang).replace("_", "-");
 

@@ -3,7 +3,7 @@ import path from "node:path";
 import type { ImageMetadata } from "astro";
 import { Image, Picture } from "astro:assets";
 import { buildResponsiveImageAttrs } from "@utils/image-cdn";
-import { getImageDimensions } from "@utils/image-dimensions";
+import { getMediaDimensions } from "@utils/media-dimensions";
 import { url } from "@utils/url-utils";
 
 interface Props {
@@ -64,7 +64,7 @@ if (!localImage && isLocalAsset) {
   }
 }
 
-const resolvedDims = width && height ? { width, height } : isExternal ? getImageDimensions(src) : undefined;
+const resolvedDims = width && height ? { width, height } : isExternal ? getMediaDimensions(src) : undefined;
 const resolvedFetchPriority = fetchpriority === "auto" ? undefined : fetchpriority;
 const responsiveExternal =
   isExternal && widths && widths.length > 0 && sizes

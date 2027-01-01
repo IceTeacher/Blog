@@ -13,7 +13,7 @@
   - `:::poem` 古风诗词卡片，搭配构建期自动扫描字符并按需子集化的辰宇落雁体 WOFF2 字体；
   - `::github{repo="owner/repo"}` 仓库信息卡片（进入视口按需拉取并缓存）；
   - Expressive Code 代码高亮、折叠区块、行号与一键复制；
-  - 离线外链图片尺寸清单（`src/assets/image-dimensions.json`），构建期零远程请求锁定真实宽高比，彻底消除首屏布局偏移（CLS）。
+  - 离线外链媒体尺寸清单（`src/assets/media-dimensions.json`），构建期零远程请求锁定图片与视频真实宽高比，彻底消除布局偏移（CLS）。
 - **解耦的评论与统计子系统**：Twikoo 评论独立封装于 `src/modules/comments/twikoo/`（支持 `PUBLIC_TWIKOO_VERSION` 无提交升级，样式按需加载）；Umami 统计独立封装于 `src/modules/analytics/`，通过共享 `runtime/script-lifecycle.ts` 实现 `window.load` 空闲异步激活、视图过渡避让与 ClientRouter 跨切页持久化，并配主线程被动 Web Vitals 桥接器。
 - **站内搜索纯 Worker 直连**：`<site-search>` 直连 `/pagefind/pagefind-worker.js` JSON RPC 协议，消除主线程 47.2 KB `pagefind.js` 重复下载与解析开销。
 
@@ -44,7 +44,7 @@
 │   ├── run-e2e.ts               # 同构 E2E 构建与测试入口（build:e2e / test:e2e）
 │   ├── new-post.ts              # 新建文章草稿脚手架
 │   ├── serve-dist.ts            # E2E 静态产物预览服务器
-│   └── sync-image-dimensions.ts # 外链图片原始像素宽高增量同步工具
+│   └── sync-media-dimensions.ts # 外链图片与视频原始像素宽高增量同步工具
 ├── src/
 │   ├── assets/                  # 构建期处理的静态资产（头像、诗词字体源、图片尺寸清单）
 │   ├── components/              # 纯静态 Astro UI 组件（按 layout/post/archive/sidebar/friends/ui 分域）
@@ -93,8 +93,8 @@ pnpm preview
 # 在 src/content/posts/ 下创建带标准 Frontmatter 的文章草稿
 pnpm run new-post <文章文件名>
 
-# 新增包含外链图片的文章后，增量同步图片原始宽高清单以防止 CLS
-pnpm run sync:image-dims
+# 新增包含外链图片或视频的文章后，增量同步媒体原始宽高清单以防止 CLS
+pnpm run sync:media-dims
 ```
 
 ## GitHub Actions 与 EdgeOne Makers 自动部署

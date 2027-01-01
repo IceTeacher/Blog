@@ -8,7 +8,7 @@ import { GithubCardComponent } from "@plugins/rehype-component-github-card";
 import { PoemCardComponent, splitPoemLines } from "@plugins/rehype-component-poem-card";
 import { optimizeRawHtmlImages, rehypeImageOptimize } from "@plugins/rehype-image-optimize";
 import { buildResponsiveImageAttrs, supportsTencentCiResize } from "@utils/image-cdn";
-import { formatAspectRatio, getImageDimensions } from "@utils/image-dimensions";
+import { formatAspectRatio, getMediaDimensions } from "@utils/media-dimensions";
 import { describe, expect, it } from "vitest";
 
 function mockImageLookup(src: string) {
@@ -115,8 +115,8 @@ describe("诗词字体字符收集与自定义 Rehype 插件", () => {
     expect(code).toMatch(/loading="eager" decoding="sync"[^>]*data-img-state="loading"[^>]*width="1600" height="900"/);
   });
 
-  it("optimizeRawHtmlImages 与离线尺寸清单应满足结构契约并可确定性查表", () => {
-    const manifestPath = path.resolve("src/assets/image-dimensions.json");
+  it("optimizeRawHtmlImages 与离线媒体尺寸清单应满足结构契约并可确定性查表", () => {
+    const manifestPath = path.resolve("src/assets/media-dimensions.json");
     const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as Record<
       string,
       { width: number; height: number }
@@ -124,14 +124,14 @@ describe("诗词字体字符收集与自定义 Rehype 插件", () => {
     const entries = Object.entries(manifest);
     expect(entries.length).toBeGreaterThan(0);
 
-    for (const [imgUrl, dims] of entries) {
-      expect(imgUrl.length).toBeGreaterThan(0);
+    for (const [mediaUrl, dims] of entries) {
+      expect(mediaUrl.length).toBeGreaterThan(0);
       expect(Number.isInteger(dims.width) && dims.width > 0).toBe(true);
       expect(Number.isInteger(dims.height) && dims.height > 0).toBe(true);
     }
 
     const [sampleUrl, sampleDims] = entries[0]!;
-    const dims = getImageDimensions(sampleUrl);
+    const dims = getMediaDimensions(sampleUrl);
     expect(dims).toEqual(sampleDims);
     expect(formatAspectRatio(dims)).toBe(`${sampleDims.width} / ${sampleDims.height}`);
 

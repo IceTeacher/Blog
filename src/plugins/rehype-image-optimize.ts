@@ -1,9 +1,9 @@
 import { buildResponsiveImageAttrs, PROSE_IMAGE_SIZES, PROSE_IMAGE_WIDTHS } from "@utils/image-cdn";
-import { getImageDimensions, type ImageDimensions } from "@utils/image-dimensions";
+import { getMediaDimensions, type MediaDimensions } from "@utils/media-dimensions";
 import type { Element, Root } from "hast";
 import { visit } from "unist-util-visit";
 
-export type ImageDimensionLookup = (src: string) => ImageDimensions | undefined;
+export type ImageDimensionLookup = (src: string) => MediaDimensions | undefined;
 
 export interface RehypeImageOptimizeOptions {
   /** 可注入自定义尺寸查表器（便于单元测试与解耦） */
@@ -33,7 +33,7 @@ function hasAspectRatioInStyle(style: string): boolean {
  * 保留为 HAST `raw` 字符串节点而非 `element` 节点；单独处理 `raw` 节点可确保全部正文图片
  * （包括图文并排网格、带 `width="50%"` 的插图）均获得懒加载与防偏移保护。
  */
-export function optimizeRawHtmlImages(html: string, lookup: ImageDimensionLookup = getImageDimensions): string {
+export function optimizeRawHtmlImages(html: string, lookup: ImageDimensionLookup = getMediaDimensions): string {
   return html.replace(RAW_IMG_TAG_RE, (fullMatch, rawAttrs: string, selfClose: string) => {
     let attrs = rawAttrs;
     const additions: string[] = [];
@@ -128,7 +128,7 @@ function isRawHtmlNode(node: unknown): node is RawHtmlNode {
  * `loading="lazy"`、`decoding="async"` 以及构建期离线尺寸清单中的 `width`/`height`
  */
 export function rehypeImageOptimize(options: RehypeImageOptimizeOptions = {}) {
-  const lookup = options.lookup ?? getImageDimensions;
+  const lookup = options.lookup ?? getMediaDimensions;
 
   return (tree: Root) => {
     visit(tree, (node) => {
