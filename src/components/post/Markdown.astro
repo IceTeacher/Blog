@@ -13,7 +13,10 @@ const { class: className } = Astro.props;
 </div>
 
 <script>
-  // Why: GitHub 卡片、图片灯箱与剪贴板工具全部按需动态加载，避免普通文章首屏下载无关脚本。
+  import { copyTextToClipboard } from "@utils/dom-utils";
+
+  // Why: GitHub 卡片与图片灯箱按需动态加载；剪贴板复制保持同步静态导入（仅随 Markdown 页加载，~350B），
+  // 避免 Safari/WebKit 在点击回调中先 `await import(...)` 触发网络往返导致用户手势激活态过期、首次复制静默失败。
   const MARKDOWN_ENHANCE_KEY = "__rainafterMarkdownEnhanced";
   const store = window as unknown as Record<string, boolean>;
 
@@ -59,7 +62,6 @@ const { class: className } = Astro.props;
         .map((text) => (text === "\n" ? "" : text))
         .join("\n");
 
-      const { copyTextToClipboard } = await import("@utils/dom-utils");
       const copied = await copyTextToClipboard(code);
       if (!copied) return;
 
