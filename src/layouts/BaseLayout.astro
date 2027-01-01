@@ -11,7 +11,8 @@ import {
   AUTO_MODE,
   BANNER_HEIGHT,
   BANNER_HEIGHT_EXTEND,
-  BANNER_HEIGHT_HOME,
+  BANNER_MAX_EXTEND_PX,
+  BANNER_MAX_HEIGHT_PX,
   DARK_MODE,
   DEFAULT_THEME,
   LIGHT_MODE,
@@ -43,10 +44,12 @@ const ogImage = toAbsoluteUrl(banner && banner.trim() !== "" ? banner : siteConf
 const favicons: Favicon[] = siteConfig.favicon.length > 0 ? siteConfig.favicon : defaultFavicons;
 const siteLang = (lang || siteConfig.lang).replace("_", "-");
 
+const bannerHeightCss = `min(${BANNER_HEIGHT}vh, ${BANNER_MAX_HEIGHT_PX}px)`;
+const bannerExtendFallbackCss = `min(${BANNER_HEIGHT_EXTEND}vh, ${BANNER_MAX_EXTEND_PX}px)`;
 const bannerOffsetByPosition: Record<string, string> = {
-  top: `${BANNER_HEIGHT_EXTEND}vh`,
-  center: `${BANNER_HEIGHT_EXTEND / 2}vh`,
-  bottom: "0",
+  top: "var(--banner-height-extend)",
+  center: "calc(var(--banner-height-extend) / 2)",
+  bottom: "0px",
 };
 const bannerOffset = bannerOffsetByPosition[siteConfig.banner.position || "center"];
 const codeTheme = expressiveCodeConfig.theme;
@@ -71,7 +74,7 @@ const websiteJsonLd = !setOGTypeArticle
 <html
   lang={siteLang}
   class="bg-(--page-bg) transition-colors"
-  style={`--hue: ${configHue}; --page-width: ${PAGE_WIDTH}rem; --banner-height: ${BANNER_HEIGHT}vh; --banner-height-home: ${BANNER_HEIGHT_HOME}vh; --banner-offset: ${bannerOffset};`}
+  style={`--hue: ${configHue}; --page-width: ${PAGE_WIDTH}rem; --banner-height: ${bannerHeightCss}; --banner-height-extend: ${bannerExtendFallbackCss}; --banner-height-home: calc(var(--banner-height) + var(--banner-height-extend)); --banner-offset: ${bannerOffset};`}
 >
   <head>
     <meta charset="UTF-8" />
@@ -120,7 +123,7 @@ const websiteJsonLd = !setOGTypeArticle
 
     <!--
       Why: 在首帧绘制前同步读取 localStorage 的主题与色相并写入 <html>，
-      避免暗色模式用户访问时出现白屏闪烁（FOUC），同时保证 --banner-height-extend 为 4px 整数倍防字体模糊。
+      避免暗色模式用户访问时出现白屏闪烁与主题图标跳变，同时保证 --banner-height-extend 受上限钳制且为 4px 整数倍防字体模糊。
     -->
     <script
       is:inline
@@ -130,6 +133,7 @@ const websiteJsonLd = !setOGTypeArticle
         DARK_MODE,
         AUTO_MODE,
         BANNER_HEIGHT_EXTEND,
+        BANNER_MAX_EXTEND_PX,
         configHue,
         codeTheme,
       }}
@@ -139,13 +143,14 @@ const websiteJsonLd = !setOGTypeArticle
         const isDark =
           theme === DARK_MODE || (theme === AUTO_MODE && window.matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.classList.toggle("dark", isDark);
+        document.documentElement.dataset.themeMode = theme;
         document.documentElement.setAttribute("data-theme", codeTheme);
 
         const hue = localStorage.getItem("hue") || String(configHue);
         document.documentElement.style.setProperty("--hue", hue);
 
         let offset = Math.floor(window.innerHeight * (BANNER_HEIGHT_EXTEND / 100));
-        offset = offset - (offset % 4);
+        offset = Math.min(offset - (offset % 4), BANNER_MAX_EXTEND_PX);
         document.documentElement.style.setProperty("--banner-height-extend", `${offset}px`);
       })();
     </script>

@@ -1,3 +1,10 @@
+import {
+  BANNER_MAX_EXTEND_PX,
+  BANNER_MAX_HEIGHT_HOME_PX,
+  MAIN_PANEL_OVERLAPS_BANNER_HEIGHT,
+  getBannerBaseHeightPx,
+  getBannerExtendOffsetPx,
+} from "@constants/layout";
 import { expect, test } from "../helpers/e2e-fixture";
 import { resolvePostHrefFromArchive } from "../helpers/e2e-navigation";
 import { getExpectedPageCount, getPublishedPosts } from "../helpers/site-data";
@@ -226,5 +233,65 @@ test.describe("左侧固钉与站内平滑过渡回归验证", () => {
     });
     expect(state.animationName).toBe("none");
     expect(state.opacity).toBe(1);
+  });
+
+  test("模拟 Lighthouse 全页截图拉高视口时 Banner 严格封顶不发生巨幅跳变", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop-chromium", "桌面端全页截图高度上限校验");
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/", { waitUntil: "networkidle" });
+
+    const expected900Extend = getBannerExtendOffsetPx(900);
+    const expected900HomeHeight = getBannerBaseHeightPx(900) + expected900Extend;
+    const overlapPx = MAIN_PANEL_OVERLAPS_BANNER_HEIGHT * 16;
+
+    const readLayoutMetrics = () =>
+      page.evaluate(() => {
+        const bannerWrap = document.getElementById("banner-wrapper")!.getBoundingClientRect();
+        const bannerInner = document.getElementById("banner")!.getBoundingClientRect();
+        const mainGrid = document.getElementById("main-grid")!.getBoundingClientRect();
+        const extendPx = Number.parseFloat(
+          getComputedStyle(document.documentElement).getPropertyValue("--banner-height-extend"),
+        );
+        return {
+          docHeight: document.documentElement.scrollHeight,
+          bannerHeight: bannerWrap.height,
+          bannerTop: bannerWrap.top,
+          bannerInnerTop: bannerInner.top,
+          mainGridTop: mainGrid.top,
+          extendPx,
+        };
+      });
+
+    const before = await readLayoutMetrics();
+    expect(before.extendPx).toBe(expected900Extend);
+    expect(Math.abs(before.bannerHeight - expected900HomeHeight)).toBeLessThanOrEqual(1);
+    expect(Math.abs(before.bannerTop)).toBeLessThanOrEqual(1);
+    expect(Math.abs(before.bannerInnerTop)).toBeLessThanOrEqual(1);
+    expect(Math.abs(before.mainGridTop - (expected900HomeHeight - overlapPx))).toBeLessThanOrEqual(1);
+
+    // 模拟 Lighthouse FullPageScreenshot 通过 CDP 将视口拉高至整页文档总高
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width: 1440,
+      height: Math.max(before.docHeight, 3200),
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+
+    await expect.poll(async () => (await readLayoutMetrics()).extendPx, { timeout: 3000 }).toBe(BANNER_MAX_EXTEND_PX);
+
+    const expanded = await readLayoutMetrics();
+    expect(Math.abs(expanded.bannerHeight - BANNER_MAX_HEIGHT_HOME_PX)).toBeLessThanOrEqual(1);
+    expect(Math.abs(expanded.bannerTop)).toBeLessThanOrEqual(1);
+    expect(Math.abs(expanded.bannerInnerTop)).toBeLessThanOrEqual(1);
+    expect(Math.abs(expanded.mainGridTop - (BANNER_MAX_HEIGHT_HOME_PX - overlapPx))).toBeLessThanOrEqual(1);
+
+    // 恢复常规视口后精确回落至 1440x900 原几何坐标
+    await cdp.send("Emulation.clearDeviceMetricsOverride");
+    await expect.poll(async () => (await readLayoutMetrics()).extendPx, { timeout: 3000 }).toBe(expected900Extend);
+    const restored = await readLayoutMetrics();
+    expect(Math.abs(restored.bannerHeight - expected900HomeHeight)).toBeLessThanOrEqual(1);
+    expect(Math.abs(restored.mainGridTop - (expected900HomeHeight - overlapPx))).toBeLessThanOrEqual(1);
   });
 });

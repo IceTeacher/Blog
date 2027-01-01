@@ -8,7 +8,7 @@ import SideBar from "@components/sidebar/SideBar.astro";
 import TOC from "@components/sidebar/TOC.astro";
 import ImageWrapper from "@components/ui/ImageWrapper.astro";
 import { siteConfig } from "@config/site";
-import { BANNER_HEIGHT, BANNER_HEIGHT_EXTEND, MAIN_PANEL_OVERLAPS_BANNER_HEIGHT } from "@constants/layout";
+import { MAIN_PANEL_OVERLAPS_BANNER_HEIGHT } from "@constants/layout";
 import type { MarkdownHeading } from "astro";
 import IconExternal from "~icons/fa6-solid/arrow-up-right-from-square";
 import IconCopyright from "~icons/material-symbols/copyright-outline-rounded";
@@ -49,7 +49,7 @@ const BANNER_WIDTHS = [480, 768, 1080, 1344] as const;
 const resolvedBannerPriority = bannerPriority ?? (banner && banner.trim() !== "" ? "auto" : "high");
 
 const mainPanelTop = siteConfig.banner.enable
-  ? `calc(${BANNER_HEIGHT}vh - ${MAIN_PANEL_OVERLAPS_BANNER_HEIGHT}rem)`
+  ? `calc(var(--banner-height) - ${MAIN_PANEL_OVERLAPS_BANNER_HEIGHT}rem)`
   : "5.5rem";
 ---
 
@@ -80,7 +80,7 @@ const mainPanelTop = siteConfig.banner.enable
     <div
       id="banner-wrapper"
       class="absolute z-10 w-full overflow-hidden transition-[translate] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[translate]"
-      style={`top: -${BANNER_HEIGHT_EXTEND}vh`}
+      style="top: calc(-1 * var(--banner-height-extend))"
       transition:persist="global-banner"
     >
       {/* Why: 移除初始 opacity-0 对 JS revealBanner() 的等待，确保 LCP 头图在字节到达瞬间即刻绘制 */}

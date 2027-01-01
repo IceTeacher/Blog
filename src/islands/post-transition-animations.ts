@@ -1,4 +1,4 @@
-import { BANNER_HEIGHT, DESKTOP_BREAKPOINT_PX } from "@constants/layout";
+import { DESKTOP_BREAKPOINT_PX, getBannerBaseHeightPx } from "@constants/layout";
 
 /**
  * 文章共享元素过渡配套的壳层视差与卡片编排动画（WAAPI）
@@ -101,7 +101,7 @@ function animateShellParallax(
   const bannerWrap = document.getElementById("banner-wrapper");
   const bannerInner = document.getElementById("banner");
   const navbarWrap = document.getElementById("navbar-wrapper");
-  const targetBannerVisible = !goingHome || window.scrollY < window.innerHeight * (BANNER_HEIGHT / 100);
+  const targetBannerVisible = !goingHome || window.scrollY < getBannerBaseHeightPx(window.innerHeight);
   const extendPx = Number.parseFloat(
     getComputedStyle(document.documentElement).getPropertyValue("--banner-height-extend"),
   );
