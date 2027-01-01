@@ -9,8 +9,6 @@ draft: false
 lang: 'ZH' 
 ---
 
-# 在Arch Linux上使用GVT-g直通Intel核显至Windows虚拟机
-
 :::note
 本文记录在 Arch Linux 主机上用 QEMU/KVM 将 Intel 核显以 GVT-g vGPU 形式分配给虚拟机的完整过程。写作时间为 2026-05，GVT-g 已经是维护状态很差的旧技术，但胜在操作简单、适合老平台折腾，作为在Arch Linux上Wine运行异常、或者必须使用Windows时的一种高性能且体验优秀的解决方案（GVT-g vGPU性能远超过其他虚拟机显卡），并不适合把它当作新硬件的长期方案。
 :::

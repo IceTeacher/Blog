@@ -9,8 +9,6 @@ draft: false
 lang: 'ZH' 
 ---
 
-# 为你的 Android 设备补齐注视保亮功能 —— GazeKeep 使用指南与原理解析
-
 ## 先说设计边界与限制
 
 在进入具体使用与实现之前，先明确 GazeKeep 的能力边界与前提条件：
