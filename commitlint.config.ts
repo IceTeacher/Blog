@@ -17,6 +17,8 @@ const types = [
   ["chore", "🔨", "开发工具与构建"],
 ] as const;
 
+const typeEmojiMap = new Map<string, string>(types.map(([type, emoji]) => [type, emoji]));
+
 const scopes = [
   "posts",
   "content",
@@ -44,11 +46,22 @@ export default {
   plugins: [
     {
       rules: {
-        "subject-chinese-emoji": ({ subject }: { subject?: unknown }) => [
-          typeof subject === "string" &&
-            /^\p{Extended_Pictographic}(?:\uFE0F)? .+[\u3400-\u9FFF\uF900-\uFAFF]/u.test(subject),
-          "提交 subject 必须以 emoji 开头、后接空格，并包含中文描述",
-        ],
+        "subject-chinese-emoji": ({ type, subject }: { type?: unknown; subject?: unknown }) => {
+          if (typeof subject !== "string") {
+            return [false, "提交 subject 必须以 emoji 开头、后接空格，并包含中文描述"];
+          }
+          const match = /^(\p{Extended_Pictographic}(?:\uFE0F)?) .+[\u3400-\u9FFF\uF900-\uFAFF]/u.exec(subject);
+          if (!match) {
+            return [false, "提交 subject 必须以 emoji 开头、后接空格，并包含中文描述"];
+          }
+          const expectedEmoji = typeof type === "string" ? typeEmojiMap.get(type) : undefined;
+          const actualEmoji = match[1];
+          // Why: 仅校验“开头是任意 emoji”会放行错配提交，这里强绑定 type 与唯一规范 emoji。
+          if (expectedEmoji && actualEmoji !== expectedEmoji) {
+            return [false, `提交 type "${type}" 必须使用 emoji "${expectedEmoji}"，当前为 "${actualEmoji}"`];
+          }
+          return [true];
+        },
       },
     },
   ],
