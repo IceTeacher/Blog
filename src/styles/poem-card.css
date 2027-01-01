@@ -48,15 +48,16 @@
   }
 
   .poem-header {
-    font-family: serif;
+    @apply flex flex-wrap items-baseline gap-x-3 gap-y-1;
+    font-family: "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
   }
 
   .poem-title {
-    @apply mr-3 text-2xl font-bold text-gray-800 dark:text-gray-100;
+    @apply text-2xl font-bold text-gray-800 dark:text-gray-100;
   }
 
   .poem-author {
-    @apply text-lg text-gray-600 dark:text-gray-300;
+    @apply text-lg whitespace-nowrap text-gray-600 dark:text-gray-300;
   }
 
   .poem-content {
