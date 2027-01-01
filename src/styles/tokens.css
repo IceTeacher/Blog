@@ -49,6 +49,10 @@
   --inline-code-color: var(--btn-content);
   --selection-bg: oklch(0.9 0.05 var(--hue));
   --codeblock-bg: oklch(0.17 0.015 var(--hue));
+  /* Why: astro-expressive-code 将 --ec-frm-edTabBarBg / --ec-frm-edTabBarBrdBtmCol / --ec-frm-trmTtbBg
+     声明在 :root 上引用 var(--codeblock-topbar-bg)；CSS 自定义属性在声明节点即完成求值，
+     因此该令牌必须与 --codeblock-bg 同留在 :root，严禁下沉至 .custom-md 导致顶栏背景退化为透明。 */
+  --codeblock-topbar-bg: oklch(0.3 0.02 var(--hue));
 
   --license-block-bg: rgba(0, 0, 0, 0.03);
 
@@ -96,7 +100,6 @@
 
 .custom-md {
   --codeblock-selection: oklch(0.4 0.08 var(--hue));
-  --codeblock-topbar-bg: oklch(0.3 0.02 var(--hue));
   --codeblock-copy-bg: oklch(0.45 0.01 var(--hue));
   --codeblock-copy-bg-hover: oklch(0.5 0.01 var(--hue));
   --codeblock-copy-bg-active: oklch(0.55 0.01 var(--hue));
@@ -133,6 +136,7 @@
 
   --selection-bg: oklch(0.4 0.08 var(--hue));
   --codeblock-bg: oklch(0.17 0.015 var(--hue));
+  --codeblock-topbar-bg: oklch(0.12 0.015 var(--hue));
   --license-block-bg: var(--codeblock-bg);
 
   --link-underline: oklch(0.4 0.08 var(--hue));
@@ -176,7 +180,6 @@
 }
 
 :root.dark .custom-md {
-  --codeblock-topbar-bg: oklch(0.12 0.015 var(--hue));
   --codeblock-copy-bg: oklch(0.3 0.02 var(--hue));
   --codeblock-copy-bg-hover: oklch(0.35 0.03 var(--hue));
   --codeblock-copy-bg-active: oklch(0.4 0.03 var(--hue));

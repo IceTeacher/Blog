@@ -344,6 +344,49 @@ test.describe("评论区与代码块样式及代码复制自证回归", () => {
     // 首块为短代码（非超宽行），不应出现修复前的 16px 假横向溢出
     expect(metrics[0].preScrollW).toBeLessThanOrEqual(metrics[0].preClientW + 1);
 
+    // 1.5 校验代码块顶栏令牌（--codeblock-topbar-bg -> --ec-frm-*）在暗色与亮色双模态下均正确求值且具备完整圆角
+    const headerThemeCheck = await page.evaluate(() => {
+      const titledFrame = document.querySelector<HTMLElement>(".expressive-code .frame.has-title");
+      if (!titledFrame) return null;
+      titledFrame.scrollIntoView({ behavior: "instant", block: "center" });
+      const ecRoot = titledFrame.closest<HTMLElement>(".expressive-code")!;
+      const header = titledFrame.querySelector<HTMLElement>(".header")!;
+      const pre = titledFrame.querySelector<HTMLElement>("pre")!;
+      const readState = () => {
+        const ecCS = getComputedStyle(ecRoot);
+        const headerCS = getComputedStyle(header);
+        const preCS = getComputedStyle(pre);
+        return {
+          edTabBarBg: ecCS.getPropertyValue("--ec-frm-edTabBarBg").trim(),
+          edTabBarBrdBtmCol: ecCS.getPropertyValue("--ec-frm-edTabBarBrdBtmCol").trim(),
+          trmTtbBg: ecCS.getPropertyValue("--ec-frm-trmTtbBg").trim(),
+          headerBgImage: headerCS.backgroundImage,
+          headerTopLeftRadius: Number.parseFloat(headerCS.borderTopLeftRadius),
+          preBottomLeftRadius: Number.parseFloat(preCS.borderBottomLeftRadius),
+        };
+      };
+      const wasDark = document.documentElement.classList.contains("dark");
+      document.documentElement.classList.add("dark");
+      const dark = readState();
+      document.documentElement.classList.remove("dark");
+      const light = readState();
+      if (wasDark) {
+        document.documentElement.classList.add("dark");
+      }
+      return { dark, light };
+    });
+
+    expect(headerThemeCheck).not.toBeNull();
+    for (const mode of [headerThemeCheck!.dark, headerThemeCheck!.light]) {
+      expect(mode.edTabBarBg).not.toBe("");
+      expect(mode.edTabBarBrdBtmCol).not.toBe("");
+      expect(mode.trmTtbBg).not.toBe("");
+      expect(mode.headerBgImage).toContain("linear-gradient");
+      expect(mode.headerTopLeftRadius).toBeGreaterThanOrEqual(10);
+      expect(mode.preBottomLeftRadius).toBeGreaterThanOrEqual(10);
+    }
+    expect(headerThemeCheck!.dark.headerBgImage).not.toBe(headerThemeCheck!.light.headerBgImage);
+
     // 2. 真实点击复制并验证剪贴板内容、成功态高亮与 1 秒自动复位
     // Why: 前文批量遍历前 4 个代码块后首块已滚出视口，受叶子 section `content-visibility: auto` 影响，
     // 需居中滚动并在一帧后二次对齐，防止 WebKit 在上方章节展开时把首块顶出视口。
