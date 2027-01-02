@@ -1,7 +1,8 @@
 import { expect, test } from "../helpers/e2e-fixture";
 import { REALISTIC_TWIKOO_20_SCRIPT } from "../helpers/twikoo-mock";
 
-const CODE_POST_PATH = encodeURI("/posts/为你的fuwari博客添加自定义渲染节点/");
+import { clickPostFromArchive } from "../helpers/e2e-navigation";
+import { findPublishedPostByBody } from "../helpers/site-data";
 
 test.describe("评论区与代码块样式及代码复制自证回归", () => {
   test("Twikoo 2.0 按钮不右溢、无 #409eff 泄漏且管理操作与标签遵循动态色相", async ({ page }) => {
@@ -182,81 +183,85 @@ test.describe("评论区与代码块样式及代码复制自证回归", () => {
     expect(afterHue.sortColor).not.toBe(beforeHue.sortColor);
   });
 
-  test("Twikoo 亮色模式下按钮阶梯、工具图标降噪、代码块标签与管理面板输入值清晰可读", async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop-chromium", "桌面端亮色模式 Twikoo 配色与管理面板回归");
-
-    await page.route("**/twikoo.min.js", async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/javascript; charset=utf-8",
-        body: REALISTIC_TWIKOO_20_SCRIPT,
+  test(
+    "Twikoo 亮色模式下按钮阶梯、工具图标降噪、代码块标签与管理面板输入值清晰可读",
+    { tag: ["@desktop", "@chromium"] },
+    async ({ page }) => {
+      await page.route("**/twikoo.min.js", async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/javascript; charset=utf-8",
+          body: REALISTIC_TWIKOO_20_SCRIPT,
+        });
       });
-    });
 
-    await page.goto("/friends/", { waitUntil: "load" });
-    await page.evaluate(() => {
-      document.documentElement.classList.remove("dark");
-      document.querySelector("twikoo-comments")?.scrollIntoView({ behavior: "instant" });
-    });
-    await page.waitForSelector(".twikoo .tk-admin .tk-input__inner", { timeout: 10_000 });
+      await page.goto("/friends/", { waitUntil: "load" });
+      await page.evaluate(() => {
+        document.documentElement.classList.remove("dark");
+        document.querySelector("twikoo-comments")?.scrollIntoView({ behavior: "instant" });
+      });
+      await page.waitForSelector(".twikoo .tk-admin .tk-input__inner", { timeout: 10_000 });
 
-    const lightMetrics = await page.evaluate(() => {
-      const preview = document.querySelector<HTMLElement>(".twikoo .tk-preview")!;
-      const send = document.querySelector<HTMLButtonElement>(".twikoo .tk-send")!;
-      const toolIcon = document.querySelector<HTMLElement>(".twikoo [data-test-tool-icon]")!;
-      const sortActive = document.querySelector<HTMLElement>(".twikoo .tk-sort-item.__active")!;
-      const [yamlRgb, adminInputRgb, adminTextareaRgb] = [
-        ".twikoo div.code-toolbar > .toolbar > .toolbar-item > span",
-        ".twikoo .tk-admin input.tk-input__inner",
-        ".twikoo .tk-admin textarea.tk-input__inner",
-      ].map((sel) =>
-        (getComputedStyle(document.querySelector<HTMLElement>(sel)!).color.match(/[\d.]+/g) ?? [])
-          .slice(0, 3)
-          .map(Number),
-      );
+      const lightMetrics = await page.evaluate(() => {
+        const preview = document.querySelector<HTMLElement>(".twikoo .tk-preview")!;
+        const send = document.querySelector<HTMLButtonElement>(".twikoo .tk-send")!;
+        const toolIcon = document.querySelector<HTMLElement>(".twikoo [data-test-tool-icon]")!;
+        const sortActive = document.querySelector<HTMLElement>(".twikoo .tk-sort-item.__active")!;
+        const [yamlRgb, adminInputRgb, adminTextareaRgb] = [
+          ".twikoo div.code-toolbar > .toolbar > .toolbar-item > span",
+          ".twikoo .tk-admin input.tk-input__inner",
+          ".twikoo .tk-admin textarea.tk-input__inner",
+        ].map((sel) =>
+          (getComputedStyle(document.querySelector<HTMLElement>(sel)!).color.match(/[\d.]+/g) ?? [])
+            .slice(0, 3)
+            .map(Number),
+        );
 
-      const disabledSendBg = getComputedStyle(send).backgroundColor;
-      send.disabled = false;
-      send.classList.remove("is-disabled");
-      const enabledSendBg = getComputedStyle(send).backgroundColor;
+        const disabledSendBg = getComputedStyle(send).backgroundColor;
+        send.disabled = false;
+        send.classList.remove("is-disabled");
+        const enabledSendBg = getComputedStyle(send).backgroundColor;
 
-      const yamlEl = document.querySelector<HTMLElement>(".twikoo div.code-toolbar > .toolbar > .toolbar-item > span")!;
-      const yamlCS = getComputedStyle(yamlEl);
+        const yamlEl = document.querySelector<HTMLElement>(
+          ".twikoo div.code-toolbar > .toolbar > .toolbar-item > span",
+        )!;
+        const yamlCS = getComputedStyle(yamlEl);
 
-      return {
-        previewBg: getComputedStyle(preview).backgroundColor,
-        disabledSendBg,
-        enabledSendBg,
-        toolIconColor: getComputedStyle(toolIcon).color,
-        sortActiveColor: getComputedStyle(sortActive).color,
-        yamlRgb: yamlRgb!,
-        yamlBg: yamlCS.backgroundColor,
-        yamlBorderWidth: yamlCS.borderTopWidth,
-        adminInputRgb: adminInputRgb!,
-        adminTextareaRgb: adminTextareaRgb!,
-      };
-    });
+        return {
+          previewBg: getComputedStyle(preview).backgroundColor,
+          disabledSendBg,
+          enabledSendBg,
+          toolIconColor: getComputedStyle(toolIcon).color,
+          sortActiveColor: getComputedStyle(sortActive).color,
+          yamlRgb: yamlRgb!,
+          yamlBg: yamlCS.backgroundColor,
+          yamlBorderWidth: yamlCS.borderTopWidth,
+          adminInputRgb: adminInputRgb!,
+          adminTextareaRgb: adminTextareaRgb!,
+        };
+      });
 
-    // 主次按钮阶梯：发送禁用态与可用态明显分层，且可用态与次要预览按钮区分
-    expect(lightMetrics.enabledSendBg).not.toBe(lightMetrics.disabledSendBg);
-    expect(lightMetrics.enabledSendBg).not.toBe(lightMetrics.previewBg);
+      // 主次按钮阶梯：发送禁用态与可用态明显分层，且可用态与次要预览按钮区分
+      expect(lightMetrics.enabledSendBg).not.toBe(lightMetrics.disabledSendBg);
+      expect(lightMetrics.enabledSendBg).not.toBe(lightMetrics.previewBg);
 
-    // 工具栏图标静止态保持中性色，不与排序高亮项争抢焦点
-    expect(lightMetrics.toolIconColor).not.toBe(lightMetrics.sortActiveColor);
+      // 工具栏图标静止态保持中性色，不与排序高亮项争抢焦点
+      expect(lightMetrics.toolIconColor).not.toBe(lightMetrics.sortActiveColor);
 
-    // 亮色博客下：代码块 YAML 标签纯文字无底色无边框，管理面板深色覆层输入框值保持高对比浅色
-    expect(lightMetrics.yamlBg).toBe("rgba(0, 0, 0, 0)");
-    expect(lightMetrics.yamlBorderWidth).toBe("0px");
-    for (const channel of lightMetrics.yamlRgb) {
-      expect(channel).toBeGreaterThanOrEqual(180);
-    }
-    for (const channel of lightMetrics.adminInputRgb) {
-      expect(channel).toBeGreaterThanOrEqual(200);
-    }
-    for (const channel of lightMetrics.adminTextareaRgb) {
-      expect(channel).toBeGreaterThanOrEqual(200);
-    }
-  });
+      // 亮色博客下：代码块 YAML 标签纯文字无底色无边框，管理面板深色覆层输入框值保持高对比浅色
+      expect(lightMetrics.yamlBg).toBe("rgba(0, 0, 0, 0)");
+      expect(lightMetrics.yamlBorderWidth).toBe("0px");
+      for (const channel of lightMetrics.yamlRgb) {
+        expect(channel).toBeGreaterThanOrEqual(180);
+      }
+      for (const channel of lightMetrics.adminInputRgb) {
+        expect(channel).toBeGreaterThanOrEqual(200);
+      }
+      for (const channel of lightMetrics.adminTextareaRgb) {
+        expect(channel).toBeGreaterThanOrEqual(200);
+      }
+    },
+  );
 
   test("代码块复制按钮定位精确、无假横向溢出，且经 ClientRouter 切页后可真实复制代码", async ({
     page,
@@ -268,9 +273,18 @@ test.describe("评论区与代码块样式及代码复制自证回归", () => {
     }
 
     // 从归档页通过真实站内链接经 ClientRouter 切入含多种代码块（普通 + has-title）的真实文章
-    await page.goto("/archive/", { waitUntil: "load" });
-    await page.locator("a[data-archive-post]", { hasText: "自定义渲染节点" }).first().click();
-    await page.waitForURL(`**${CODE_POST_PATH}`);
+    const sample = findPublishedPostByBody(/^```[^\n]*\btitle=/m, ({ body }) => {
+      const blocks = Array.from(body.matchAll(/^```([^\n]*)\n([\s\S]*?)^```\s*$/gm));
+      const first = blocks[0]?.[2]?.trim() ?? "";
+      return (
+        blocks.length >= 4 &&
+        first.length > 20 &&
+        first.split("\n").every((line) => line.length <= 34) &&
+        blocks.slice(0, 4).some((block) => block[1]?.includes("title="))
+      );
+    });
+    expect(sample, "需要含短代码、带标题代码及至少四个代码块的已发布文章").toBeDefined();
+    await clickPostFromArchive(page, sample!.title);
     await page.waitForSelector(".expressive-code .copy-btn", {
       state: "attached",
       timeout: 10_000,
@@ -416,7 +430,6 @@ test.describe("评论区与代码块样式及代码复制自证回归", () => {
     }
 
     // 1 秒后成功态应自动恢复
-    await page.waitForTimeout(1150);
     await expect(firstBtn).not.toHaveClass(/success/);
     await expect(firstBtn).toHaveAttribute("aria-label", "复制代码");
   });

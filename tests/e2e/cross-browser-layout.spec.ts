@@ -8,63 +8,63 @@ const MOBILE_AUDIT_VIEWPORTS = [
 ] as const;
 
 test.describe("跨内核布局几何不变量回归（Chromium / Firefox / WebKit）", () => {
-  test("移动端首页卡片封面在各内核下全宽对称且不因 aspect-ratio + max-height 宽度塌缩", async ({ page }, testInfo) => {
-    test.skip(!testInfo.project.name.startsWith("mobile-"), "移动端封面跨轴定宽契约");
+  test(
+    "移动端首页卡片封面在各内核下全宽对称且不因 aspect-ratio + max-height 宽度塌缩",
+    { tag: ["@mobile"] },
+    async ({ page }) => {
+      for (const vp of MOBILE_AUDIT_VIEWPORTS) {
+        await page.setViewportSize({ width: vp.width, height: vp.height });
+        await page.goto("/", { waitUntil: "load" });
 
-    for (const vp of MOBILE_AUDIT_VIEWPORTS) {
-      await page.setViewportSize({ width: vp.width, height: vp.height });
-      await page.goto("/", { waitUntil: "load" });
+        const metrics = await page.evaluate(() => {
+          const docEl = document.documentElement;
+          const cards = Array.from(document.querySelectorAll<HTMLElement>("#main-content article[data-vt-post]"))
+            .slice(0, 4)
+            .map((article) => {
+              const coverLink = article.querySelector<HTMLElement>("a:has([data-cover-transition])");
+              if (!coverLink) return null;
+              const artRect = article.getBoundingClientRect();
+              const coverRect = coverLink.getBoundingClientRect();
+              const cs = getComputedStyle(coverLink);
+              const marginLeft = Number.parseFloat(cs.marginLeft) || 0;
+              const marginRight = Number.parseFloat(cs.marginRight) || 0;
+              return {
+                slug: article.dataset.vtPost ?? "",
+                artWidth: artRect.width,
+                coverWidth: coverRect.width,
+                coverHeight: coverRect.height,
+                leftGap: coverRect.left - artRect.left,
+                rightGap: artRect.right - coverRect.right,
+                expectedWidth: artRect.width - marginLeft - marginRight,
+              };
+            })
+            .filter((item): item is NonNullable<typeof item> => Boolean(item));
 
-      const metrics = await page.evaluate(() => {
-        const docEl = document.documentElement;
-        const cards = Array.from(document.querySelectorAll<HTMLElement>("#main-content article[data-vt-post]"))
-          .slice(0, 4)
-          .map((article) => {
-            const coverLink = article.querySelector<HTMLElement>("a:has([data-cover-transition])");
-            if (!coverLink) return null;
-            const artRect = article.getBoundingClientRect();
-            const coverRect = coverLink.getBoundingClientRect();
-            const cs = getComputedStyle(coverLink);
-            const marginLeft = Number.parseFloat(cs.marginLeft) || 0;
-            const marginRight = Number.parseFloat(cs.marginRight) || 0;
-            return {
-              slug: article.dataset.vtPost ?? "",
-              artWidth: artRect.width,
-              coverWidth: coverRect.width,
-              coverHeight: coverRect.height,
-              leftGap: coverRect.left - artRect.left,
-              rightGap: artRect.right - coverRect.right,
-              expectedWidth: artRect.width - marginLeft - marginRight,
-            };
-          })
-          .filter((item): item is NonNullable<typeof item> => Boolean(item));
+          return {
+            overflowX: docEl.scrollWidth - docEl.clientWidth,
+            cards,
+          };
+        });
 
-        return {
-          overflowX: docEl.scrollWidth - docEl.clientWidth,
-          cards,
-        };
-      });
+        expect(metrics.overflowX, `${vp.label} 首页不得横向溢出`).toBeLessThanOrEqual(1);
+        expect(metrics.cards.length).toBeGreaterThan(0);
 
-      expect(metrics.overflowX, `${vp.label} 首页不得横向溢出`).toBeLessThanOrEqual(1);
-      expect(metrics.cards.length).toBeGreaterThan(0);
-
-      for (const card of metrics.cards) {
-        expect(
-          Math.abs(card.leftGap - card.rightGap),
-          `${vp.label} 卡片 ${card.slug} 封面左右留白应对称（防 Firefox 宽度塌缩）`,
-        ).toBeLessThanOrEqual(1.5);
-        expect(
-          Math.abs(card.coverWidth - card.expectedWidth),
-          `${vp.label} 卡片 ${card.slug} 封面宽度应撑满容器`,
-        ).toBeLessThanOrEqual(1.5);
-        expect(card.coverHeight).toBeGreaterThan(80);
+        for (const card of metrics.cards) {
+          expect(
+            Math.abs(card.leftGap - card.rightGap),
+            `${vp.label} 卡片 ${card.slug} 封面左右留白应对称（防 Firefox 宽度塌缩）`,
+          ).toBeLessThanOrEqual(1.5);
+          expect(
+            Math.abs(card.coverWidth - card.expectedWidth),
+            `${vp.label} 卡片 ${card.slug} 封面宽度应撑满容器`,
+          ).toBeLessThanOrEqual(1.5);
+          expect(card.coverHeight).toBeGreaterThan(80);
+        }
       }
-    }
-  });
+    },
+  );
 
-  test("移动端正文宽表格由可滚动容器包裹且图文网格在 390px/360px 零右溢", async ({ page }, testInfo) => {
-    test.skip(!testInfo.project.name.startsWith("mobile-"), "移动端正文表格与多图网格防溢出契约");
-
+  test("移动端正文宽表格由可滚动容器包裹且图文网格在 390px/360px 零右溢", { tag: ["@mobile"] }, async ({ page }) => {
     const tablePost = findPublishedPostByBody(/^\|.+\|\s*\r?\n\|[\s:|-]+\|/m);
     expect(tablePost).toBeDefined();
     const tablePostHref = await resolvePostHrefFromArchive(page, tablePost!.title);
@@ -155,9 +155,7 @@ test.describe("跨内核布局几何不变量回归（Chromium / Firefox / WebKi
     }
   });
 
-  test("移动端诗词卡片作者名保持整体单行不劈断，且卡片不超出正文区", async ({ page }, testInfo) => {
-    test.skip(!testInfo.project.name.startsWith("mobile-"), "移动端诗词卡片排版稳定性契约");
-
+  test("移动端诗词卡片作者名保持整体单行不劈断，且卡片不超出正文区", { tag: ["@mobile"] }, async ({ page }) => {
     const poemPost = findPublishedPostByBody(/:::poem/);
     test.skip(!poemPost, "当前仓库无包含诗词卡片的已发布文章");
 
