@@ -102,9 +102,9 @@ pnpm run sync:media-dims
 
 本项目通过 [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) 在每次推送到 `main`（或手动触发 `workflow_dispatch`）时自动完成全量门禁校验、静态构建、安全打包与 **腾讯云 EdgeOne Makers** 生产直传：
 
-1. **并行门禁**：`quality`（`oxlint --deny-warnings`、`oxfmt`、`typecheck`、`check:lines`、`check:tailwind`、`check:test-hygiene`、`test:unit`、`commitlint`）、`browser-test`（Vitest Chromium）与 `e2e`（`build:e2e` + `test:e2e` 确定性统计环境与真实只读网络 Playwright 回归）并行执行；
+1. **并行门禁**。`quality` 负责静态检查、单元测试与提交校验。`e2e` 复用一个 BrowserBox 容器，依次运行 Vitest Chromium 组件测试、确定性 E2E 构建及 Playwright 三内核双视口回归。测试与生产构建只共享 Astro 图片缓存，各自生成内容和统计配置。
 2. **安全打包与直传**：全部门禁通过后，`deploy-production` 注入生产环境变量执行 `pnpm run build`，经 `pnpm run package:edgeone` 以最小化子进程环境与空 `ENV_STR` 生成 `.edgeone/` 并核对 `routes.json`、缓存头与核心产物，随后调用 `edgeone makers deploy .edgeone -e production`（内置 3 次退避重试）直传上线；
-3. **线上冒烟验收**：发布后自动运行 `node scripts/check-deploy.ts --url "$SITE_URL" --require-analytics` 探测核心页面、SEO 端点、Pagefind 索引、诗词字体、统计配置挂载、指纹资源及 404 路由。
+3. **线上冒烟验收**：发布后自动运行 `node scripts/check-deploy.ts --url "$SITE_URL" --require-analytics` 探测核心页面、SEO 端点、Pagefind 索引、Worker 和 WASM、诗词字体、统计配置挂载、指纹资源及 404 路由。
 
 ### 首次配置（EdgeOne + GitHub）
 
