@@ -88,18 +88,24 @@ function bindContainerShimmer(container: HTMLElement): void {
       shimmerGraceTimer = null;
     }
   };
+  const cleanupListeners = () => {
+    img.removeEventListener("load", onLoad);
+    img.removeEventListener("error", onError);
+  };
   const onLoad = () => {
+    cleanupListeners();
     const withinGrace = shimmerGraceTimer !== null;
     clearGraceTimer();
     rememberLoadedImage(img);
     markContainerState(container, "loaded", !withinGrace);
   };
   const onError = () => {
+    cleanupListeners();
     clearGraceTimer();
     markContainerState(container, "error", false);
   };
-  img.addEventListener("load", onLoad, { once: true });
-  img.addEventListener("error", onError, { once: true });
+  img.addEventListener("load", onLoad);
+  img.addEventListener("error", onError);
 }
 
 function bindBareImageShimmer(img: HTMLImageElement): void {
@@ -119,13 +125,21 @@ function bindBareImageShimmer(img: HTMLImageElement): void {
   if (img.dataset.imgObserved === "1") return;
   img.dataset.imgObserved = "1";
 
+  const cleanupListeners = () => {
+    img.removeEventListener("load", onLoad);
+    img.removeEventListener("error", onError);
+  };
   const onLoad = () => {
+    cleanupListeners();
     rememberLoadedImage(img);
     markBareImageState(img, "loaded", true);
   };
-  const onError = () => markBareImageState(img, "error", false);
-  img.addEventListener("load", onLoad, { once: true });
-  img.addEventListener("error", onError, { once: true });
+  const onError = () => {
+    cleanupListeners();
+    markBareImageState(img, "error", false);
+  };
+  img.addEventListener("load", onLoad);
+  img.addEventListener("error", onError);
 }
 
 /**

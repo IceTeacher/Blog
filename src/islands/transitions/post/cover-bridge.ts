@@ -27,12 +27,13 @@ function isDecodedImage(img: HTMLImageElement | null): boolean {
 }
 
 /**
- * 查找封面容器内当前已解码的活体媒体节点：
- * 优先返回主 `<img>`；若主图仍在高清升级中（例如快速折返），则回退复用已解码的桥接节点。
+ * 查找封面容器内当前已解码且可见的活体媒体节点：
+ * 优先返回已完成升级的主 `<img>`；若主图仍在高清升级（含已触发 load 但 decode() 尚未完成）
+ * 或升级失败隐藏中，则回退复用当前可见的已解码桥接节点，杜绝快速折返时迁入 opacity:0 主图导致空白。
  */
 export function findDecodedCoverMedia(container: Element): { img: HTMLImageElement; node: HTMLElement } | null {
   const primary = findPrimaryCoverImage(container);
-  if (primary && isDecodedImage(primary)) {
+  if (primary && !primary.dataset.vtCoverUpgrading && !primary.dataset.vtCoverUpgradeError && isDecodedImage(primary)) {
     return { img: primary, node: (primary.closest("picture") as HTMLElement | null) ?? primary };
   }
 
@@ -94,18 +95,13 @@ export function mountCoverBridge(targetCoverEl: HTMLElement, sourceMediaNode: HT
   const sourceImg = getMediaImage(sourceMediaNode);
   if (!sourceImg || !isDecodedImage(sourceImg)) return false;
 
-  // 清理容器内可能残留的旧桥接节点，避免重复叠加
-  for (const stale of Array.from(targetCoverEl.querySelectorAll<HTMLElement>(`[${COVER_BRIDGE_ATTR}]`))) {
-    if (stale !== sourceMediaNode && !sourceMediaNode.contains(stale)) {
-      stale.remove();
-    }
-  }
-
   const objectPosition = targetImg.style.objectPosition || sourceImg.style.objectPosition || "center";
   sourceMediaNode.setAttribute(COVER_BRIDGE_ATTR, "true");
   sourceMediaNode.setAttribute("aria-hidden", "true");
   sourceImg.setAttribute(COVER_BRIDGE_ATTR, "true");
   sourceImg.setAttribute("aria-hidden", "true");
+  delete sourceImg.dataset.vtCoverUpgrading;
+  delete sourceImg.dataset.vtCoverUpgradeError;
   sourceImg.style.objectPosition = objectPosition;
 
   const targetAnchor = (targetImg.closest("picture") as HTMLElement | null) ?? targetImg;
@@ -131,7 +127,20 @@ export function mountCoverBridge(targetCoverEl: HTMLElement, sourceMediaNode: HT
     }
   };
 
-  const handleError = () => {
+  // Why: 必须在任一终态立即互相解绑 load/error 监听；否则仅靠 `{ once: true }` 会在成功后
+  // 残留 error 监听闭包，连环切页时持续引用历史源图与容器子树导致内存累积。
+  const cleanupListeners = () => {
+    targetImg.removeEventListener("load", onLoad);
+    targetImg.removeEventListener("error", onError);
+  };
+
+  const onLoad = () => {
+    cleanupListeners();
+    void finishUpgrade();
+  };
+
+  const onError = () => {
+    cleanupListeners();
     if (upgraded) return;
     delete targetImg.dataset.vtCoverUpgrading;
     // Why: 目标高清图异常失败时保持已解码桥接底图可见并隐藏破损主图，避免退化为裂图图标。
@@ -140,14 +149,8 @@ export function mountCoverBridge(targetCoverEl: HTMLElement, sourceMediaNode: HT
 
   // Why: 刚挂载进活文档的 `<img>` 在 srcset 选源微任务完成前可能短暂呈现 `complete === true && naturalWidth === 0`，
   // 不可据此误判为加载失败；始终通过真实 load/error 事件收口，既覆盖同步命中也允许失败前继续等待。
-  targetImg.addEventListener(
-    "load",
-    () => {
-      void finishUpgrade();
-    },
-    { once: true },
-  );
-  targetImg.addEventListener("error", handleError, { once: true });
+  targetImg.addEventListener("load", onLoad);
+  targetImg.addEventListener("error", onError);
 
   return true;
 }

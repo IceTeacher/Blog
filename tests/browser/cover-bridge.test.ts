@@ -63,13 +63,58 @@ describe("封面共享过渡零拷贝桥接生命周期与灯箱隔离", () => {
     expect(decodedDuringUpgrade?.img).toBe(sourceImg);
     expect(decodedDuringUpgrade?.node).toBe(sourceImg);
 
-    // 模拟高清图加载完成
+    // 模拟高清图加载完成，并验证成功后已解绑 error 监听（后续派发 error 不会误置 upgradeError）
     targetImg.src = makeSvgDataUri("detail", "#1e3ce6");
     await vi.waitFor(() => {
       expect(targetImg.dataset.vtCoverUpgrading).toBeUndefined();
       expect(targetWrap.querySelector(`[${COVER_BRIDGE_ATTR}]`)).toBeNull();
     });
     expect(findDecodedCoverMedia(targetWrap)?.img).toBe(targetImg);
+    targetImg.dispatchEvent(new Event("error"));
+    expect(targetImg.dataset.vtCoverUpgradeError).toBeUndefined();
+  });
+
+  it("主图已触发 load 但 decode() 尚未完成时快速折返，应复用可见桥接图而非隐身中的 upgrading 主图", async () => {
+    const sourceImg = await createLoadedImg(makeSvgDataUri("visible-thumb", "#e61e1e"));
+    const detailWrap = document.createElement("div");
+    detailWrap.id = "post-cover";
+    detailWrap.dataset.imgShimmer = "loading";
+
+    const detailImg = document.createElement("img");
+    let releaseDecode!: () => void;
+    detailImg.decode = () =>
+      new Promise<void>((resolve) => {
+        releaseDecode = resolve;
+      });
+    detailWrap.appendChild(detailImg);
+    document.body.appendChild(detailWrap);
+
+    expect(mountCoverBridge(detailWrap, sourceImg)).toBe(true);
+
+    // 触发真实 load，使 detailImg.complete && naturalWidth > 0，但 decode() 仍挂起，vtCoverUpgrading 仍为 "true"
+    detailImg.src = makeSvgDataUri("slow-decode-hd", "#1e3ce6");
+    await vi.waitFor(() => {
+      expect(detailImg.complete && detailImg.naturalWidth > 0).toBe(true);
+    });
+    expect(detailImg.dataset.vtCoverUpgrading).toBe("true");
+
+    // 此时快速折返：选源必须跳过 upgrading 主图，回退复用当前可见的 sourceImg 桥接图
+    const pickedForExit = findDecodedCoverMedia(detailWrap);
+    expect(pickedForExit?.img).toBe(sourceImg);
+    expect(pickedForExit?.node).toBe(sourceImg);
+
+    const listWrap = document.createElement("div");
+    listWrap.dataset.imgShimmer = "loading";
+    const listImg = document.createElement("img");
+    listWrap.appendChild(listImg);
+    document.body.appendChild(listWrap);
+
+    expect(mountCoverBridge(listWrap, pickedForExit?.node ?? null)).toBe(true);
+    expect(sourceImg.parentElement).toBe(listWrap);
+    expect(sourceImg.dataset.vtCoverUpgrading).toBeUndefined();
+    expect(getComputedStyle(sourceImg).opacity).toBe("1");
+
+    releaseDecode();
   });
 
   it("目标高清图加载失败时保留已解码桥接底图并隐藏破损主图，避免裂图", async () => {
