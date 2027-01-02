@@ -22,10 +22,10 @@ const maxSize = 16 * 1024 * 1024;
 const chunk = 512 * 1024;
 export const mediaDir = process.env.E2E_MEDIA_DIR || path.join(os.homedir(), ".cache/rainafter-blog/e2e-media/v3");
 
-/** 限制开放区间，避免 route.fetch 必须缓冲整片后才能交付首帧。 */
+/** 限制开放区间，避免 route.fetch 必须缓冲整片后才能交付首帧，并抑制视频尾部过度预取。 */
 export function boundedRange(range: string) {
   const match = /^bytes=(\d+)-$/.exec(range);
-  return match ? range + (Number(match[1]) + (match[1] === "0" ? chunk : 4 * chunk) - 1) : range;
+  return match ? range + (Number(match[1]) + (match[1] === "0" ? chunk : 2 * chunk) - 1) : range;
 }
 
 /** 校验服务器返回的区间和实体长度，防止把截断内容写入缓存。 */

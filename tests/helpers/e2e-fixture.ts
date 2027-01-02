@@ -1,4 +1,5 @@
 /** 公网只读，公开图床按区间复用。冷启动专项直接交由浏览器请求。 */
+import { setTimeout as delay } from "node:timers/promises";
 import { fetchMedia } from "./media-cache";
 import { expect, test as base, type Request } from "@playwright/test";
 export const EXTERNAL_HTTP_URL_PATTERN =
@@ -7,6 +8,8 @@ export const EXTERNAL_HTTP_URL_PATTERN =
 const FAKE_E2E_HOST_PATTERN = /^https?:\/\/[^/]*\.e2e\.invalid(?:\/|$)/i;
 const MUTATING_HTTP_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const CACHEABLE_RESOURCE_TYPES = new Set(["image", "font", "media"]);
+const CANCELLED_ERR_RE = /closed|disposed|cancel|aborted|interrupted|NS_BINDING/i;
+const TEARDOWN_DRAIN_MS = 10_000;
 const owned = (r: Request) =>
   new URL(r.url()).origin === "https://resource.rainafter.cn" && CACHEABLE_RESOURCE_TYPES.has(r.resourceType());
 export const test = base.extend({
@@ -19,6 +22,7 @@ export const test = base.extend({
     const seen = new WeakSet<Request>();
     const pending = new Set<Promise<void>>();
     const started = new WeakMap<Request, number>();
+    let closing = false;
     context.on("request", (r) => started.set(r, Date.now()));
     const record = (r: Request, kind: string, bytes = 0) =>
       events.push({
@@ -45,16 +49,20 @@ export const test = base.extend({
             record(r, "unknown");
           });
         pending.add(task);
+        void task.finally(() => pending.delete(task));
       }
     });
     // 浏览器网络报错由 response/requestfailed 分类，避免把主动模拟的外站断图记成脚本异常。
-    context.on("weberror", (event) => failures.push(event.error().stack ?? event.error().message));
+    context.on("weberror", (event) => {
+      if (!closing) failures.push(event.error().stack ?? event.error().message);
+    });
     context.on("console", (msg) => {
-      if (msg.type() !== "error" || msg.text().startsWith("Failed to load resource:")) return;
+      if (closing || msg.type() !== "error" || msg.text().startsWith("Failed to load resource:")) return;
       failures.push(`${msg.location().url} ${msg.text()}`);
     });
     const origin = new URL(baseURL!).origin;
     context.on("response", (res) => {
+      if (closing) return;
       const url = new URL(res.url());
       if (owned(res.request()) && seen.has(res.request()) && res.status() >= 400)
         failures.push(`HTTP ${res.status()} ${url.pathname}`);
@@ -66,21 +74,29 @@ export const test = base.extend({
       if (terminated.has(req)) return;
       if (EXTERNAL_HTTP_URL_PATTERN.test(req.url())) {
         const cause = req.failure()?.errorText ?? "unknown";
-        record(
-          req,
-          !seen.has(req) ? "mock-abort" : /ABORTED|cancel|interrupted|NS_BINDING/i.test(cause) ? "cancelled" : "failed",
-        );
-        if (owned(req) && seen.has(req) && !/ABORTED|cancel|interrupted|NS_BINDING/i.test(cause))
+        const cancelled = CANCELLED_ERR_RE.test(cause);
+        record(req, !seen.has(req) ? "mock-abort" : cancelled ? "cancelled" : "failed");
+        if (!closing && owned(req) && seen.has(req) && !cancelled)
           failures.push(cause + " " + new URL(req.url()).pathname);
       }
-      if (!req.url().startsWith(origin + "/") || !["script", "stylesheet", "font"].includes(req.resourceType())) return;
+      if (
+        closing ||
+        !req.url().startsWith(origin + "/") ||
+        !["script", "stylesheet", "font"].includes(req.resourceType())
+      )
+        return;
       const reason = req.failure()?.errorText ?? "unknown";
-      if (!/ERR_ABORTED|NS_BINDING_ABORTED|cancelled|canceled/i.test(reason)) failures.push(`${reason} ${req.url()}`);
+      if (!CANCELLED_ERR_RE.test(reason)) failures.push(`${reason} ${req.url()}`);
     });
     const blockedExternalWrites: string[] = [];
 
     await context.route(EXTERNAL_HTTP_URL_PATTERN, async (route) => {
       const request = route.request();
+      if (closing) {
+        terminated.add(request);
+        await route.abort().catch(() => {});
+        return;
+      }
       seen.add(request);
       const reqUrl = request.url();
       const method = request.method().toUpperCase();
@@ -108,17 +124,33 @@ export const test = base.extend({
         !(await request.headerValue("authorization")) &&
         !(await request.headerValue("cookie"))
       ) {
-        try {
-          proxied.add(request);
-          const payload = await fetchMedia(route, (kind, bytes) => record(request, kind, bytes));
-          await route.fulfill(payload);
-        } catch (error) {
-          record(request, "error");
-          if (!/closed|disposed|cancel|aborted/i.test(String(error)))
-            failures.push(new URL(reqUrl).pathname + " " + String(error).split("\n")[0]);
+        if (closing) {
           terminated.add(request);
           await route.abort().catch(() => {});
+          return;
         }
+        // WHY：将已发起的回源下载纳入 pending，确保用例收尾前完成落盘与流量记账，
+        // 避免 context.close() 中途掐断已出站请求导致缓存永远缺失、后续用例反复回源且报告漏计。
+        proxied.add(request);
+        const task = (async () => {
+          let payload;
+          try {
+            payload = await fetchMedia(route, (kind, bytes) => record(request, kind, bytes));
+          } catch (error) {
+            record(request, "error");
+            if (!closing && !CANCELLED_ERR_RE.test(String(error)))
+              failures.push(new URL(reqUrl).pathname + " " + String(error).split("\n")[0]);
+            terminated.add(request);
+            await route.abort().catch(() => {});
+            return;
+          }
+          await route.fulfill(payload).catch((error) => {
+            if (!CANCELLED_ERR_RE.test(String(error))) record(request, "fulfill-error");
+          });
+        })();
+        pending.add(task);
+        void task.finally(() => pending.delete(task));
+        await task;
         return;
       }
 
@@ -126,7 +158,14 @@ export const test = base.extend({
     });
 
     await use(context);
-    await Promise.all(pending);
+    closing = true;
+    const drain = (async () => {
+      while (pending.size) await Promise.allSettled(pending);
+      return true;
+    })();
+    const drained = await Promise.race([drain, delay(TEARDOWN_DRAIN_MS, false)]);
+    if (!drained)
+      events.push({ kind: "drain-timeout", bytes: 0, url: "fixture/teardown", type: "other", ms: TEARDOWN_DRAIN_MS });
     await testInfo.attach("network", {
       body: Buffer.from(JSON.stringify({ live, events })),
       contentType: "application/json",

@@ -62,6 +62,7 @@ it("拒绝错位与截断的区间，允许后缀和范围外响应", () => {
   expect(() => checkRange("bytes=-10", { ...p, body: Buffer.alloc(2) })).toThrow();
   checkRange("bytes=200-", { ...p, status: 416 });
   expect(boundedRange("bytes=0-")).toBe("bytes=0-524287");
+  expect(boundedRange("bytes=524288-")).toBe("bytes=524288-1572863");
   expect(boundedRange("bytes=0-1023")).toBe("bytes=0-1023");
 });
 it("拒绝私有和协商内容，扣除上游 Age", () => {
