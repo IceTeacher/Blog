@@ -1,5 +1,3 @@
-import fs from "node:fs";
-import path from "node:path";
 import { friendLinks, siteExchangeProfile } from "@config/friends";
 import { profileConfig, siteConfig } from "@config/site";
 import {
@@ -97,15 +95,6 @@ describe("日期、色相与数学公式检测工具", () => {
     // 异常非正高度安全归零
     expect(getBannerBaseHeightPx(-100)).toBe(0);
     expect(getBannerExtendOffsetPx(-100)).toBe(0);
-  });
-
-  it("router-bridge 客户端入口不得依赖 @utils/url-utils 或 @i18n，防止整份多语言字典打入首屏 JS", () => {
-    const bridgePath = path.resolve(process.cwd(), "src/islands/router-bridge.ts");
-    const content = fs.readFileSync(bridgePath, "utf-8");
-
-    expect(content).not.toContain("@utils/url-utils");
-    expect(content).not.toContain("@i18n/");
-    expect(content).not.toMatch(/from\s+["']\.\/cover-transition["']/);
   });
 });
 

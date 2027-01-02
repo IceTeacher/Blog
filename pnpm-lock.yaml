@@ -156,6 +156,9 @@ importers:
       edgeone:
         specifier: 1.6.47
         version: 1.6.47(magicast@0.5.5)
+      es-module-lexer:
+        specifier: 3.0.6
+        version: 3.0.6
       husky:
         specifier: ^9.1.7
         version: 9.1.7
