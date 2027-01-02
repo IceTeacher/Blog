@@ -64,7 +64,7 @@ export const IMMUTABLE_HEADER_SOURCES = [
 export const NON_IMMUTABLE_HEADER_SOURCES = [
   "/pagefind/pagefind-entry.json",
   "/pagefind/pagefind-worker.js",
-  "/pagefind/wasm.unknown.pagefind",
+  "/pagefind/*.pagefind",
   "/fonts/*",
 ] as const;
 

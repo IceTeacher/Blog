@@ -6,10 +6,11 @@
  * 2. 兼容 EdgeOne 临时域名携带的 `eo_token`/`eo_time` 访问参数（转为 Cookie 发送），且报错绝不回显令牌；
  * 3. 内置有限重试以吸收边缘节点新部署传播的短暂延迟。
  */
-import { gunzipSync } from "node:zlib";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { gunzipSync } from "node:zlib";
+import { pagefindFiles } from "./pagefind-manifest.ts";
 
 export type DeployFetcher = (address: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
@@ -33,6 +34,12 @@ interface ProbeRule {
 const ACCESS_PARAMS = ["eo_token", "eo_time"] as const;
 const ASTRO_ASSET_PATTERN = /["'](\/_astro\/[^"'?#]+\.(?:js|css))["']/;
 
+const validateWasm: NonNullable<ProbeRule["validateBytes"]> = (body) => {
+  // Pagefind 将 wasm 包在带 pagefind_dcd 前缀的 gzip 内，边缘节点有时已完成解压。
+  const data = body[0] === 0x1f && body[1] === 0x8b ? gunzipSync(body, { maxOutputLength: 8 * 1024 * 1024 }) : body;
+  const offset = data.subarray(0, 12).toString() === "pagefind_dcd" ? 12 : 0;
+  return data.subarray(offset, offset + 4).toString() === "\u0000asm" ? null : "不是有效的 Pagefind WASM 资源";
+};
 const PROBES: readonly ProbeRule[] = [
   {
     path: "/",
@@ -57,36 +64,12 @@ const PROBES: readonly ProbeRule[] = [
     status: 200,
     validateBody: (body) => (body.includes("<sitemapindex") ? null : "sitemap-index.xml 缺少 <sitemapindex 根节点"),
   },
-  {
-    path: "/pagefind/pagefind-entry.json",
-    status: 200,
-    validateBody: (body) => {
-      try {
-        const parsed = JSON.parse(body) as { languages?: Record<string, unknown> };
-        if (!parsed || typeof parsed !== "object" || !parsed.languages) {
-          return "pagefind-entry.json 缺少 languages 字段";
-        }
-        return null;
-      } catch {
-        return "pagefind-entry.json 不是合法 JSON";
-      }
-    },
-  },
+  { path: "/pagefind/pagefind-entry.json", status: 200 },
   {
     path: "/pagefind/pagefind-worker.js",
     status: 200,
     validateBody: (body) =>
       body.includes("pagefind_version") && !/^\s*</.test(body) ? null : "不是 Pagefind Worker 脚本",
-  },
-  {
-    path: "/pagefind/wasm.unknown.pagefind",
-    status: 200,
-    validateBytes: (body) => {
-      // Pagefind 将 wasm 包在带 pagefind_dcd 前缀的 gzip 内，边缘节点有时已完成解压。
-      const data = body[0] === 0x1f && body[1] === 0x8b ? gunzipSync(body, { maxOutputLength: 8 * 1024 * 1024 }) : body;
-      const offset = data.subarray(0, 12).toString() === "pagefind_dcd" ? 12 : 0;
-      return data.subarray(offset, offset + 4).toString() === "\u0000asm" ? null : "不是有效的 Pagefind WASM 资源";
-    },
   },
   {
     path: "/fonts/ChenYuluoyan.woff2",
@@ -107,7 +90,8 @@ async function probeOnce(
   const headers: Record<string, string> = cookie ? { cookie } : {};
   let astroAssetPath: string | null = null;
 
-  for (const probe of PROBES) {
+  const probes = [...PROBES];
+  for (const probe of probes) {
     const targetUrl = new URL(probe.path, base.origin);
     try {
       const response = await fetcher(targetUrl, {
@@ -120,7 +104,18 @@ async function probeOnce(
         continue;
       }
 
-      if (probe.validateBytes) {
+      if (probe.path === "/pagefind/pagefind-entry.json") {
+        // 每次探测独立解析当前部署的索引，多种语言可共享同一份 WASM。
+        const body = await response.text();
+        try {
+          const files = pagefindFiles(body);
+          for (const wasm of new Set(files.map((file) => file.wasm))) {
+            probes.push({ path: "/" + wasm, status: 200, validateBytes: validateWasm });
+          }
+        } catch {
+          errors.push(`${probe.path} 校验失败：语言索引无效`);
+        }
+      } else if (probe.validateBytes) {
         const message = probe.validateBytes(Buffer.from(await response.arrayBuffer()));
         if (message) errors.push(`${probe.path} 校验失败：${message}`);
       } else if (probe.path === "/" || probe.validateBody) {
