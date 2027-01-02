@@ -142,7 +142,8 @@ src/modules/analytics/
 │   ├── client.ts                # 客户端协调入口（读取配置载荷、本地回环门控、启动 Umami 与 Web Vitals）
 │   └── script-lifecycle.ts      # 共享原语：Post-Load/空闲/VT 避让调度 + 防重执行注入 + ClientRouter 跨切页持久化守护
 └── providers/
-    ├── umami.ts                 # Umami 早期 track/identify 命令队列回放 + 空闲异步注入（切页保底唤醒）
+    ├── umami.ts                 # SDK 空闲加载，按 Astro 完成导航的顺序回放页面浏览快照
+    ├── page.ts                  # 页面 URL 与同源来源归一化，忽略页内锚点
     └── umami-web-vitals.ts      # 主线程被动 PerformanceObserver 采集（astro:before-swap 精准结算旧页指标）
 ```
 

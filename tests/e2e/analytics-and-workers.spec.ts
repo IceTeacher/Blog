@@ -7,6 +7,7 @@ interface CapturedUmamiEvent {
     title?: string;
     url?: string;
     name?: string;
+    referrer?: string;
     ttfb?: number;
     fcp?: number;
     lcp?: number;
@@ -33,36 +34,14 @@ function buildUmamiProbeScript(endpoint: string): string {
       body: JSON.stringify({ type, payload }),
     }).catch(() => {});
   };
-  const sendPageview = () => {
-    send("event", {
-      website: websiteId,
-      url: location.href,
-      title: document.title,
-    });
-  };
-  const wrapHistory = (method) => {
-    const orig = history[method];
-    history[method] = function (...args) {
-      const ret = orig.apply(this, args);
-      setTimeout(sendPageview, 30);
-      return ret;
-    };
-  };
-  wrapHistory("pushState");
-  wrapHistory("replaceState");
-  window.umami = {
-    track: (name, data) => {
-      send("event", {
-        website: websiteId,
-        url: location.href,
-        title: document.title,
-        name: typeof name === "string" ? name : "custom",
-        data,
-      });
+  // 与 SDK 保持一致，既有全局对象会阻止安装，自动统计和手动上报不能共存。
+  window.umami ||= {
+    track: (transform) => {
+      const defaults = { website: websiteId, url: location.href, title: document.title };
+      send("event", typeof transform === "function" ? transform(defaults) : defaults);
     },
-    identify: () => {},
   };
-  sendPageview();
+  if (scriptEl.dataset.autoTrack !== "false") window.umami.track();
 })();
 `;
 }
@@ -102,6 +81,7 @@ test.describe("站点统计轻量化空闲激活与站内搜索 Worker 自证测
     const resolvedUmami = umamiCfg!;
     const umamiOrigin = new URL(resolvedUmami.src).origin;
 
+    const ready = Promise.withResolvers<void>();
     const umamiProbeScript = buildUmamiProbeScript(resolvedUmami.apiEndpoint);
     await context.route(`${umamiOrigin}/**`, async (route) => {
       const req = route.request();
@@ -118,6 +98,7 @@ test.describe("站点统计轻量化空闲激活与站内搜索 Worker 自证测
 
       if (req.url() === resolvedUmami.src || req.url().includes("/script.js")) {
         umamiScriptRequests.push(req.url());
+        await ready.promise;
         await route.fulfill({
           status: 200,
           headers: {
@@ -177,25 +158,13 @@ test.describe("站点统计轻量化空闲激活与站内搜索 Worker 自证测
 
     // 1. 实证 Umami 空闲异步注入并送达首页 PV，且零 Partytown 代理与沙箱 iframe
     await expect(page.locator('script[data-analytics-provider="umami"]')).toHaveCount(1, { timeout: 8000 });
-    await expect
-      .poll(
-        () => umamiEvents.some((ev) => ev.type === "event" && !ev.payload?.name && ev.payload?.url?.endsWith("/")),
-        { timeout: 8000 },
-      )
-      .toBe(true);
-
-    // 验证主线程 window.umami.track 成功上报自定义事件
-    await page.evaluate(() => {
-      window.umami?.track("custom-ping");
-    });
-    await expect
-      .poll(() => umamiEvents.some((ev) => ev.type === "event" && ev.payload?.name === "custom-ping"), {
-        timeout: 8000,
-      })
-      .toBe(true);
+    expect(await page.evaluate(() => Boolean(window.umami))).toBe(false);
+    const homeTitle = await page.title();
 
     // 等待浏览器记录首页 LCP/FCP，确保后续切页结算的性能包包含真实指标
-    await page.waitForTimeout(300);
+    await expect
+      .poll(() => page.evaluate(() => performance.getEntriesByName("first-contentful-paint").length))
+      .toBeGreaterThan(0);
 
     // 2. 实证原地壳层换页（/ -> /about/）时脚本存活、旧页性能信标标题不串页
     const viewportWidth = page.viewportSize()?.width ?? 1440;
@@ -206,6 +175,17 @@ test.describe("站点统计轻量化空闲激活与站内搜索 Worker 自证测
       await page.locator('#nav-menu-panel a[href="/about/"]').click();
     }
     await expect(page).toHaveURL(/\/about\/$/);
+    await expect.poll(() => page.title()).not.toBe(homeTitle);
+    const aboutTitle = await page.title();
+    ready.resolve();
+    const views = () => umamiEvents.filter((e) => e.type === "event").map((e) => e.payload);
+    await expect.poll(views).toHaveLength(2);
+    expect(views()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ url: new URL("/", page.url()).href, title: homeTitle }),
+        expect.objectContaining({ url: page.url(), title: aboutTitle, referrer: "/" }),
+      ]),
+    );
 
     await expect
       .poll(
@@ -260,6 +240,20 @@ test.describe("站点统计轻量化空闲激活与站内搜索 Worker 自证测
       await page.evaluate(() => document.head.querySelectorAll('script[data-analytics-provider="umami"]').length),
     ).toBe(1);
     expect(umamiScriptRequests).toHaveLength(1);
+
+    await expect.poll(views).toHaveLength(4);
+    await page.goBack();
+    await expect(page.locator("h1")).toHaveText("404");
+    await expect.poll(views).toHaveLength(5);
+    await page.goForward();
+    await expect(page).toHaveURL(/\/$/);
+    await expect.poll(views).toHaveLength(6);
+    expect(
+      views()
+        .map((view) => view?.referrer)
+        .slice(2),
+    ).toEqual(["/about/", "/404/", "/", "/404/"]);
+    expect(views().every((view) => !view?.name)).toBe(true);
 
     // 4. 实证无废弃 API 警告且彻底零 Partytown proxytown 同步代理请求
     expect(consoleWarnings).toEqual([]);

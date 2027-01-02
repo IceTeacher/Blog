@@ -1,7 +1,7 @@
 import { PagefindDirectWorkerClient, derivePagefindPaths } from "@islands/search/pagefind/worker-client";
 import { resetPagefindEngineForTest } from "@islands/search/pagefind/engine";
 import { registerSiteSearch } from "@islands/search/ui/element";
-import { ensureUmamiQueue, resetUmamiLoaderForTest, scheduleUmamiLoader } from "@modules/analytics/providers/umami";
+import { resetUmamiLoaderForTest, scheduleUmamiLoader } from "@modules/analytics/providers/umami";
 import { resetRuntimeHeadPersistenceForTest } from "@modules/analytics/runtime/script-lifecycle";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -25,54 +25,64 @@ afterEach(() => {
 });
 
 describe("Umami 空闲延迟调度、视图过渡避让与跨切页持久化", () => {
-  it("应缓冲早期 track 调用，在 vt-cover-active 期间避让视图过渡，并在空闲期异步幂等注入脚本", async () => {
-    const queueApi = ensureUmamiQueue();
-    queueApi.track("early-event", { from: "test" });
-
-    document.documentElement.classList.add("vt-cover-active");
-
-    scheduleUmamiLoader({
-      src: "https://example.invalid/umami-script.js",
-      websiteId: "11111111-2222-4333-8444-555555555555",
-      idleTimeoutMs: 50,
-    });
-
-    // 过渡活跃期内即使经过短空闲时间也绝不能抢跑注入
-    await new Promise((resolve) => window.setTimeout(resolve, 120));
-    expect(document.head.querySelectorAll('script[data-analytics-provider="umami"]')).toHaveLength(0);
-
-    // 过渡结束后自动完成唯一 1 次幂等注入
-    document.documentElement.classList.remove("vt-cover-active");
-    await vi.waitFor(
-      () => {
-        expect(document.head.querySelectorAll('script[data-analytics-provider="umami"]')).toHaveLength(1);
-      },
-      { timeout: 2500 },
+  it("应保留初始页面快照且不占用 SDK 全局对象，在 vt-cover-active 期间避让视图过渡，并在空闲期异步幂等注入脚本", async () => {
+    // 使用可成功加载的脚本，避免真实 DNS 失败先触发清理，再人工派发 load 造成伪成功。
+    const src = URL.createObjectURL(
+      new Blob(["window.umami ||= { track: fn => window.pageViews.push(fn({ website: 'test' })) };"], {
+        type: "text/javascript",
+      }),
     );
+    const pageViews: unknown[] = [];
+    Object.assign(window, { pageViews });
+    try {
+      document.documentElement.classList.add("vt-cover-active");
 
-    const injected = document.head.querySelector<HTMLScriptElement>('script[data-analytics-provider="umami"]')!;
-    expect(injected.src).toBe("https://example.invalid/umami-script.js");
-    expect(injected.dataset.websiteId).toBe("11111111-2222-4333-8444-555555555555");
-    expect(injected.async).toBe(true);
+      scheduleUmamiLoader({
+        src,
+        websiteId: "11111111-2222-4333-8444-555555555555",
+        idleTimeoutMs: 50,
+      });
 
-    // 重复调度保持幂等
-    scheduleUmamiLoader({
-      src: "https://example.invalid/umami-script.js",
-      websiteId: "11111111-2222-4333-8444-555555555555",
-      idleTimeoutMs: 50,
-    });
-    await new Promise((resolve) => window.setTimeout(resolve, 80));
-    expect(document.head.querySelectorAll('script[data-analytics-provider="umami"]')).toHaveLength(1);
+      expect(window.umami).toBeUndefined();
+      // 过渡活跃期内即使经过短空闲时间也绝不能抢跑注入
+      await new Promise((resolve) => window.setTimeout(resolve, 120));
+      expect(document.head.querySelectorAll('script[data-analytics-provider="umami"]')).toHaveLength(0);
 
-    const trackSpy = vi.fn();
-    (window as unknown as { umami?: { track: typeof trackSpy; identify: () => void } }).umami = {
-      track: trackSpy,
-      identify: vi.fn(),
-    };
-    injected.dispatchEvent(new Event("load"));
-    expect(trackSpy).toHaveBeenCalledWith("early-event", { from: "test" });
+      // 过渡结束后自动完成唯一 1 次幂等注入
+      document.documentElement.classList.remove("vt-cover-active");
+      await vi.waitFor(
+        () => {
+          expect(document.head.querySelectorAll('script[data-analytics-provider="umami"]')).toHaveLength(1);
+        },
+        { timeout: 2500 },
+      );
+
+      const injected = document.head.querySelector<HTMLScriptElement>('script[data-analytics-provider="umami"]')!;
+      expect(injected.src).toBe(src);
+      expect(injected.dataset.websiteId).toBe("11111111-2222-4333-8444-555555555555");
+      expect(injected.async).toBe(true);
+
+      // 重复调度保持幂等
+      scheduleUmamiLoader({
+        src,
+        websiteId: "11111111-2222-4333-8444-555555555555",
+        idleTimeoutMs: 50,
+      });
+      await new Promise((resolve) => window.setTimeout(resolve, 80));
+      expect(document.head.querySelectorAll('script[data-analytics-provider="umami"]')).toHaveLength(1);
+
+      expect(injected.dataset.autoTrack).toBe("false");
+      document.dispatchEvent(new Event("astro:page-load"));
+      await vi.waitFor(() =>
+        expect(pageViews).toEqual([
+          expect.objectContaining({ website: "test", url: location.href.split("#")[0], title: document.title }),
+        ]),
+      );
+    } finally {
+      URL.revokeObjectURL(src);
+      Reflect.deleteProperty(window, "pageViews");
+    }
   });
-
   it("ClientRouter swapHeadElements 切页后动态注入的 Umami 脚本应存活、防重执行且无占位残留", async () => {
     scheduleUmamiLoader({
       src: "https://example.invalid/umami-persist.js",
