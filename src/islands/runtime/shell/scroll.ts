@@ -4,7 +4,7 @@ import {
   NAVBAR_HEIGHT_PX,
   getBannerBaseHeightPx,
   getBannerExtendOffsetPx,
-} from "@config/layout";
+} from "@config/appearance/layout";
 import { updateBannerExtendOffset } from "./banner";
 let cachedScrollState: {
   hideBackToTop: boolean | null;

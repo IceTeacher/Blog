@@ -1,5 +1,5 @@
 import { type TransitionBeforeSwapEvent, swapFunctions } from "astro:transitions/client";
-import { getBannerBaseHeightPx } from "@config/layout";
+import { getBannerBaseHeightPx } from "@config/appearance/layout";
 import { syncImagesInRoot } from "@islands/media/loading/loader";
 /** 跨布局导航保留 Astro 自带的完整替换流程。 */
 export function canUseInPlaceShellSwap(newDoc: Document): boolean {

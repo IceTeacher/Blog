@@ -1,7 +1,7 @@
 /**
  * 统计子系统客户端主机名门控纯函数（零服务端配置依赖）
  *
- * Why: 从 `config.ts` 剥离以避免客户端入口 `runtime/client.ts` 间接引入 `@config/site`
+ * Why: 从 `config.ts` 剥离以避免客户端入口 `runtime/client.ts` 间接引入 `@config/site/metadata`
  * 与构建期 `resolveAnalyticsConfig()` 校验代码，防止站点配置与环境变量被打包进浏览器首屏。
  */
 

@@ -1,4 +1,5 @@
-import { profileConfig, siteConfig } from "./site";
+import { profileConfig } from "../site/profile";
+import { siteConfig } from "../site/metadata";
 
 /**
  * 友情链接配置与本站互换信息（增删改友链只需编辑此文件）

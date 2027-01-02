@@ -1,5 +1,5 @@
 import rss from "@astrojs/rss";
-import { siteConfig } from "@config/site";
+import { siteConfig } from "@config/site/metadata";
 import { getSortedPosts } from "@utils/content/posts";
 import { getPostUrlBySlug } from "@utils/url/links";
 import type { APIContext } from "astro";

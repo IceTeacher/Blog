@@ -1,26 +1,31 @@
-import type { LightDarkMode } from "@config/types";
-import { AUTO_MODE, DARK_MODE, DEFAULT_THEME, LIGHT_MODE } from "@config/theme";
+import {
+  type LightDarkMode,
+  DEFAULT_HUE,
+  AUTO_MODE,
+  DARK_MODE,
+  DEFAULT_THEME,
+  LIGHT_MODE,
+} from "@config/appearance/theme";
 
 const THEME_STORAGE_KEY = "theme";
 const HUE_STORAGE_KEY = "hue";
-const FALLBACK_HUE = 250;
 
 /**
  * 读取站点配置默认色相（通过 body/config-carrier data-hue 注入，避免在客户端导入整套配置）
  */
 export function getDefaultHue(): number {
-  if (typeof document === "undefined") return FALLBACK_HUE;
+  if (typeof document === "undefined") return DEFAULT_HUE;
   const carrier = document.getElementById("config-carrier");
   const raw = carrier?.dataset.hue;
   const parsed = raw ? Number.parseInt(raw, 10) : Number.NaN;
-  return Number.isNaN(parsed) ? FALLBACK_HUE : parsed;
+  return Number.isNaN(parsed) ? DEFAULT_HUE : parsed;
 }
 
 /**
  * 规范化色相数值至 [0, 360] 整数区间
  */
 export function clampHue(hue: number): number {
-  if (!Number.isFinite(hue)) return FALLBACK_HUE;
+  if (!Number.isFinite(hue)) return DEFAULT_HUE;
   return Math.min(360, Math.max(0, Math.round(hue)));
 }
 

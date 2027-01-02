@@ -7,8 +7,9 @@ import Navbar from "@components/layout/Navbar.astro";
 import SideBar from "@components/sidebar/SideBar.astro";
 import TOC from "@components/sidebar/TOC.astro";
 import ImageWrapper from "@components/ui/ImageWrapper.astro";
-import { siteConfig } from "@config/site";
-import { MAIN_PANEL_OVERLAPS_BANNER_HEIGHT } from "@config/layout";
+import { DEFAULT_BANNER_URL, bannerConfig } from "@config/appearance/banner";
+import { tocConfig } from "@config/content/posts";
+import { MAIN_PANEL_OVERLAPS_BANNER_HEIGHT } from "@config/appearance/layout";
 import type { MarkdownHeading } from "astro";
 import IconExternal from "~icons/fa6-solid/arrow-up-right-from-square";
 import IconCopyright from "~icons/material-symbols/copyright-outline-rounded";
@@ -39,16 +40,16 @@ const {
   bannerPriority,
 } = Astro.props;
 
-const hasBannerCredit = siteConfig.banner.enable && siteConfig.banner.credit.enable;
-const hasBannerLink = Boolean(siteConfig.banner.credit.url);
+const hasBannerCredit = bannerConfig.enable && bannerConfig.credit.enable;
+const hasBannerLink = Boolean(bannerConfig.credit.url);
 // Why: 默认头图通过 src/assets/images/banner.jpg 走构建期分端 AVIF/WebP 编译（/_astro/* 1 年强缓存），
 // 同时保留 public/images/banner.jpg 供 OG / 邮件模板外链兼容不破图。
-const resolvedBannerAsset = siteConfig.banner.src === "/images/banner.jpg" ? bannerLocalAsset : undefined;
+const resolvedBannerAsset = bannerConfig.src === DEFAULT_BANNER_URL ? bannerLocalAsset : undefined;
 const BANNER_WIDTHS = [480, 768, 1080, 1344] as const;
 // Why: 文章详情页自带封面图时，Banner 已收起为 35vh 且被正文卡片覆盖，让位给 #post-cover 独占 fetchpriority="high"
 const resolvedBannerPriority = bannerPriority ?? (banner && banner.trim() !== "" ? "auto" : "high");
 
-const mainPanelTop = siteConfig.banner.enable
+const mainPanelTop = bannerConfig.enable
   ? `calc(var(--banner-height) - ${MAIN_PANEL_OVERLAPS_BANNER_HEIGHT}rem)`
   : "5.5rem";
 ---
@@ -76,7 +77,7 @@ const mainPanelTop = siteConfig.banner.enable
   </div>
 
   <!-- 顶部 Banner（站内切页原地保留，配合 body.is-home 触发 GPU 合成层平滑伸缩） -->
-  {siteConfig.banner.enable && (
+  {bannerConfig.enable && (
     <div
       id="banner-wrapper"
       class="absolute z-10 w-full overflow-hidden transition-[translate] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[translate]"
@@ -90,7 +91,7 @@ const mainPanelTop = siteConfig.banner.enable
           alt="博客顶部横幅图"
           class="object-cover transition-[scale,translate] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
           localAsset={resolvedBannerAsset}
-          position={siteConfig.banner.position}
+          position={bannerConfig.position}
           loading="eager"
           decoding="sync"
           fetchpriority={resolvedBannerPriority}
@@ -100,10 +101,10 @@ const mainPanelTop = siteConfig.banner.enable
           id="banner"
           alt="博客顶部横幅图"
           class="object-cover transition-[scale,translate] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
-          src={siteConfig.banner.src}
+          src={bannerConfig.src}
           widths={BANNER_WIDTHS}
           sizes="100vw"
-          position={siteConfig.banner.position}
+          position={bannerConfig.position}
           loading="eager"
           decoding="sync"
           fetchpriority={resolvedBannerPriority}
@@ -122,7 +123,7 @@ const mainPanelTop = siteConfig.banner.enable
       >
         {hasBannerCredit && (
           <a
-            href={siteConfig.banner.credit.url}
+            href={bannerConfig.credit.url}
             id="banner-credit"
             target="_blank"
             rel="noopener noreferrer"
@@ -133,7 +134,7 @@ const mainPanelTop = siteConfig.banner.enable
             ]}
           >
             <IconCopyright class="mr-1 text-[1.25rem] text-white/75" />
-            <div class="text-xs text-white/75">{siteConfig.banner.credit.text}</div>
+            <div class="text-xs text-white/75">{bannerConfig.credit.text}</div>
             <IconExternal
               class:list={[
                 "absolute right-4 text-[0.75rem] text-[oklch(0.75_0.14_var(--hue))] opacity-0 transition",
@@ -170,12 +171,12 @@ const mainPanelTop = siteConfig.banner.enable
   <!-- 2XL 宽屏右侧悬浮文章目录 -->
   <div class="absolute z-0 hidden w-full 2xl:block">
     <div class="relative mx-auto max-w-(--page-width)">
-      {siteConfig.toc.enable && (
+      {tocConfig.enable && (
         <div
           id="toc-wrapper"
           class:list={[
             "absolute top-0 -right-(--toc-width) hidden w-(--toc-width) items-center transition lg:block",
-            { "toc-hide": siteConfig.banner.enable },
+            { "toc-hide": bannerConfig.enable },
           ]}
         >
           <div

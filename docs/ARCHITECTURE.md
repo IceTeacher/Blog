@@ -10,7 +10,7 @@
 flowchart TD
     Content["src/content/ (Markdown + Frontmatter)"] --> Pipeline["Astro 7 Content Layer + Remark/Rehype"]
     Assets["src/assets/ (头像 / 字体源 / 图片尺寸清单)"] --> Pages["Astro SSG 页面层"]
-    Config["src/config/ (站点 / 导航 / 友链 / 高亮配置)"] --> Pages
+    Config["src/config/ (site / navigation / appearance / content)"] --> Pages
     Pipeline --> FontSubset["确定性诗词字体子集化 (Vite Plugin)"]
     Pipeline --> Pages
     Pages --> Dist["dist/ 静态 HTML + 分层 CSS + 按需群岛 JS"]
@@ -40,10 +40,11 @@ flowchart TD
 
 ### 2.2 统一配置中心 (`src/config/`) 与媒体清单 (`src/assets/`)
 
-- `src/config/site.ts`：站点元信息、默认 Favicon、主题色相、Banner 头图、ICP 备案、统计脚本与代码高亮配置。
-- `src/config/nav.ts`：导航栏预设路由映射（结合 `src/i18n/` 提供多语言标签）。
-- `src/config/friends.ts`：强类型友链列表（`title`、`imgurl`、`desc`、`siteurl`）与复用站点元信息的互换卡片配置。
-- `src/config/types.ts`：配置域共享 TypeScript 接口与枚举定义。
+- `site/` 维护站点元信息、备案、个人资料和自适应图标。
+- `navigation/` 维护导航预设、导航顺序、友链列表及本站互换信息。
+- `appearance/` 维护布局尺寸和计算、主题模式与色相、头图及署名。
+- `content/` 维护分页与目录、文章授权、代码高亮主题。
+- 类型与对应配置就近维护。通过 `@config/<分组>/<模块>` 直接导入，首屏路由只允许引用布局与主题，避免带入导航、翻译和站点数据。
 - `src/assets/media-dimensions.json`：由 `pnpm run sync:media-dims` 离线增量生成的远程图片与视频原始像素宽高表，供构建期 O(1) 查询并注入 `width` / `height` 与 `aspect-ratio`，彻底消除媒体加载导致的布局偏移（CLS）。
 
 ---

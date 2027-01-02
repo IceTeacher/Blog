@@ -1,4 +1,4 @@
-import { DESKTOP_BREAKPOINT_PX, getBannerBaseHeightPx } from "@config/layout";
+import { DESKTOP_BREAKPOINT_PX, getBannerBaseHeightPx } from "@config/appearance/layout";
 import { animateBannerInnerCompensation } from "./banner";
 /**
  * 壳层同步位移编排，返回是否已由 `#main-grid` 接管整列纵向联动（避免子容器叠加反向位移）

@@ -3,18 +3,21 @@ import "@fontsource/roboto/latin-400.css";
 import "@fontsource/roboto/latin-500.css";
 import "@fontsource/roboto/latin-700.css";
 import "@styles/global.css";
-import { AUTO_MODE, DARK_MODE, LIGHT_MODE, DEFAULT_THEME } from "@config/theme";
+import { AUTO_MODE, DARK_MODE, LIGHT_MODE, DEFAULT_THEME, themeColor } from "@config/appearance/theme";
+import { expressiveCodeConfig } from "@config/content/expressive-code";
+import { profileConfig } from "@config/site/profile";
+import { favicons } from "@config/site/favicon";
+import { bannerConfig } from "@config/appearance/banner";
+import { siteConfig } from "@config/site/metadata";
 
 import { ClientRouter } from "astro:transitions";
-import { defaultFavicons, expressiveCodeConfig, profileConfig, siteConfig } from "@config/site";
-import type { Favicon } from "@config/types";
 import {
   BANNER_HEIGHT,
   BANNER_HEIGHT_EXTEND,
   BANNER_MAX_EXTEND_PX,
   BANNER_MAX_HEIGHT_PX,
   PAGE_WIDTH,
-} from "@config/layout";
+} from "@config/appearance/layout";
 import { pathsEqual, toAbsoluteUrl, url } from "@utils/url/links";
 import AnalyticsHead from "@modules/analytics/AnalyticsHead.astro";
 
@@ -31,14 +34,13 @@ interface Props {
 const { title, banner, description, lang, setOGTypeArticle = false, publishedTime, modifiedTime } = Astro.props;
 
 const isHomePage = pathsEqual(Astro.url.pathname, url("/"));
-const configHue = siteConfig.themeColor.hue;
-const enableBanner = siteConfig.banner.enable;
+const configHue = themeColor.hue;
+const enableBanner = bannerConfig.enable;
 const pageTitle = title ? `${title} - ${siteConfig.title}` : `${siteConfig.title} - ${siteConfig.subtitle}`;
 const pageDescription = description || siteConfig.subtitle || pageTitle;
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site ?? "https://www.rainafter.cn/").href;
-const ogImage = toAbsoluteUrl(banner && banner.trim() !== "" ? banner : siteConfig.banner.src, Astro.site);
+const ogImage = toAbsoluteUrl(banner && banner.trim() !== "" ? banner : bannerConfig.src, Astro.site);
 
-const favicons: Favicon[] = siteConfig.favicon.length > 0 ? siteConfig.favicon : defaultFavicons;
 const siteLang = (lang || siteConfig.lang).replace("_", "-");
 
 const bannerHeightCss = `min(${BANNER_HEIGHT}vh, ${BANNER_MAX_HEIGHT_PX}px)`;
@@ -48,7 +50,7 @@ const bannerOffsetByPosition: Record<string, string> = {
   center: "calc(var(--banner-height-extend) / 2)",
   bottom: "0px",
 };
-const bannerOffset = bannerOffsetByPosition[siteConfig.banner.position || "center"];
+const bannerOffset = bannerOffsetByPosition[bannerConfig.position || "center"];
 const codeTheme = expressiveCodeConfig.theme;
 
 const websiteJsonLd = !setOGTypeArticle

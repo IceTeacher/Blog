@@ -1,4 +1,4 @@
-import { getBannerExtendOffsetPx } from "@config/layout";
+import { getBannerExtendOffsetPx } from "@config/appearance/layout";
 /** 同步当前或待切入页面的 Banner 扩展高度。 */
 export function updateBannerExtendOffset(targetDoc: Document = document): void {
   const offset = getBannerExtendOffsetPx(window.innerHeight);

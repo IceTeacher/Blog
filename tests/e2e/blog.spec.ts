@@ -129,7 +129,7 @@ test.describe("博客全链路 E2E 回归测试", () => {
     await expect(page.locator("#main-content")).not.toContainText("邮件联系");
     await expect(page.locator("copy-snippet-btn")).toHaveCount(0);
 
-    // 渲染的友链卡片数量与 src/config/friends.ts 严格同源一致，并抽样核对首尾条目
+    // 渲染的友链卡片数量与 src/config/navigation/friends.ts 严格同源一致，并抽样核对首尾条目
     expect(friendLinks.length).toBeGreaterThan(0);
     await expect(page.locator("a[data-friend-card]")).toHaveCount(friendLinks.length);
     const firstFriend = friendLinks[0]!;

@@ -1,12 +1,13 @@
-import { friendLinks, siteExchangeProfile } from "@config/friends";
-import { profileConfig, siteConfig } from "@config/site";
+import { friendLinks, siteExchangeProfile } from "@config/navigation/friends";
+import { profileConfig } from "@config/site/profile";
+import { siteConfig } from "@config/site/metadata";
 import {
   BANNER_MAX_EXTEND_PX,
   BANNER_MAX_HEIGHT_HOME_PX,
   BANNER_MAX_HEIGHT_PX,
   getBannerBaseHeightPx,
   getBannerExtendOffsetPx,
-} from "@config/layout";
+} from "@config/appearance/layout";
 import {
   DEFAULT_TWIKOO_VERSION,
   resolveTwikooConfig,

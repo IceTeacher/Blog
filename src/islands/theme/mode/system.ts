@@ -1,4 +1,4 @@
-import { AUTO_MODE } from "@config/theme";
+import { AUTO_MODE } from "@config/appearance/theme";
 import { getStoredTheme, applyThemeToDocument } from "@utils/browser/preferences";
 /** 自动模式下跟随系统主题，独立于切换器的挂载状态。 */
 export function listenForSystemTheme() {

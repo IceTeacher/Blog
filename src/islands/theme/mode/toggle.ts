@@ -1,5 +1,4 @@
-import type { LightDarkMode } from "@config/types";
-import { AUTO_MODE, DARK_MODE, LIGHT_MODE } from "@config/theme";
+import { type LightDarkMode, AUTO_MODE, DARK_MODE, LIGHT_MODE } from "@config/appearance/theme";
 import { getStoredTheme, setTheme } from "@utils/browser/preferences";
 
 const MODE_SEQUENCE: LightDarkMode[] = [LIGHT_MODE, DARK_MODE, AUTO_MODE];

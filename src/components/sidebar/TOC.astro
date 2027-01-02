@@ -1,5 +1,5 @@
 ---
-import { siteConfig } from "@config/site";
+import { tocConfig } from "@config/content/posts";
 import { url } from "@utils/url/links";
 import type { MarkdownHeading } from "astro";
 
@@ -18,7 +18,7 @@ for (const heading of headings) {
 
 const removeTrailingHash = (text: string) => (text.endsWith("#") ? text.slice(0, -1) : text);
 
-const maxLevel = siteConfig.toc.depth;
+const maxLevel = tocConfig.depth;
 let topLevelIndex = 0;
 const visibleHeadings = headings
   .filter((h) => h.depth < minDepth + maxLevel)

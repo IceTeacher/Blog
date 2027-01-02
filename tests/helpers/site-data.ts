@@ -4,15 +4,17 @@
  * Why:
  * 1. 单元测试与 Playwright E2E 不得硬编码友链总数、文章总数、分页篇数、站点标题或统计 ID 等易变配置/内容快照，
  *    否则增删友链、发布新文章或调整站点配置都会导致测试假阴性失败。
- * 2. 本模块直接从 `src/config/*`、`src/config/site.ts`、`astro.config.ts` 与 `src/content/posts/` 动态派生预期值，
+ * 2. 本模块直接从 `src/config/*`、`src/config/site/metadata.ts`、`astro.config.ts` 与 `src/content/posts/` 动态派生预期值，
  *    与 Astro 生产构建逻辑（过滤 `draft: true`、按 `published` 倒序、按 `PAGE_SIZE` 分页）保持严格同源。
  */
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { friendLinks, siteExchangeProfile } from "@config/friends";
-import { licenseConfig, profileConfig, siteConfig } from "@config/site";
-import { PAGE_SIZE } from "@config/site";
+import { friendLinks, siteExchangeProfile } from "@config/navigation/friends";
+import { licenseConfig } from "@config/content/license";
+import { profileConfig } from "@config/site/profile";
+import { PAGE_SIZE } from "@config/content/posts";
+import { siteConfig } from "@config/site/metadata";
 import { resolveAnalyticsConfig } from "@modules/analytics/config";
 
 export { friendLinks, licenseConfig, PAGE_SIZE, profileConfig, siteConfig, siteExchangeProfile };

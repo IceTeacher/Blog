@@ -1,4 +1,4 @@
-import { getBannerBaseHeightPx } from "@config/layout";
+import { getBannerBaseHeightPx } from "@config/appearance/layout";
 import type { TransitionBeforePreparationEvent, TransitionBeforeSwapEvent } from "astro:transitions/client";
 import { cancelPostLiftAnimations, readPostVtDurationMs, startPostLiftAnimations } from "../animations/controller";
 
