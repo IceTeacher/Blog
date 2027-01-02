@@ -2,8 +2,8 @@ import {
   PagefindDirectWorkerClient,
   derivePagefindPaths,
   resetPagefindEngineForTest,
-} from "@islands/pagefind-worker-client";
-import { registerSiteSearch } from "@islands/site-search";
+} from "@islands/search/pagefind/engine";
+import { registerSiteSearch } from "@islands/search/ui/element";
 import { ensureUmamiQueue, resetUmamiLoaderForTest, scheduleUmamiLoader } from "@modules/analytics/providers/umami";
 import { resetRuntimeHeadPersistenceForTest } from "@modules/analytics/runtime/script-lifecycle";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

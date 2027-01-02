@@ -4,7 +4,7 @@
  * Why:
  * 1. 避免 E2E 测试硬编码特定博文 URL 或假设某篇老文章永久停留在首页/第 2 页；
  * 2. 视图过渡门控测试需覆盖「标题折行一致」与「标题折行不一致」两类卡片，
- *    通过与 `src/islands/cover-transition.ts` 同源的折行估算在页面内动态定位，彻底摆脱 `article[i]` 脆弱下标。
+ *    通过与 `src/islands/transitions/post/controller.ts` 同源的折行估算在页面内动态定位，彻底摆脱 `article[i]` 脆弱下标。
  */
 import { expect, type Page } from "@playwright/test";
 

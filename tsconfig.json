@@ -7,7 +7,6 @@
       "@/*": ["./src/*"],
       "@components/*": ["./src/components/*"],
       "@config/*": ["./src/config/*"],
-      "@constants/*": ["./src/constants/*"],
       "@i18n/*": ["./src/i18n/*"],
       "@islands/*": ["./src/islands/*"],
       "@layouts/*": ["./src/layouts/*"],

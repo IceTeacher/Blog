@@ -1,6 +1,6 @@
 ---
 import { siteConfig } from "@config/site";
-import { url } from "@utils/url-utils";
+import { url } from "@utils/url/links";
 import type { MarkdownHeading } from "astro";
 
 interface Props {
@@ -73,6 +73,6 @@ const visibleHeadings = headings
 
 {isPostsRoute && visibleHeadings.length > 0 && (
   <script>
-    import "@islands/table-of-contents";
+    import "@islands/sidebar/toc/element";
   </script>
 )}

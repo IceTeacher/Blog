@@ -1,4 +1,4 @@
-import { openImageInLightbox } from "@islands/image-lightbox";
+import { openImageInLightbox } from "@islands/media/lightbox/controller";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 function makeSvgDataUri(label: string, color: string): string {

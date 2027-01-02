@@ -7,7 +7,7 @@
  * 2. 激活态使用 IntersectionObserver 追踪 `<section>`，并在单次 rAF 内先批量完成所有几何读再统一写入样式，
  *    杜绝 Read-Write-Read 布局抖动，并在卸载或缩窄视口时自动释放全部监听器。
  */
-import { resolveActiveHeadingRange } from "@utils/toc-utils";
+import { resolveActiveHeadingRange } from "@utils/content/toc";
 
 const TOC_DESKTOP_MEDIA_QUERY = "(min-width: 1536px)";
 const ANCHOR_NAV_FALLBACK_TIMEOUT_MS = 800;

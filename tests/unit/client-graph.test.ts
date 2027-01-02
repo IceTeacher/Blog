@@ -46,15 +46,17 @@ function inspect(entry: string, read: (id: string) => string) {
 }
 
 it("路由入口的传递依赖必须保持轻量，文章过渡按需加载", () => {
-  const { seen, lazy } = inspect("islands/router-bridge", (id) => fs.readFileSync(path.join(root, id + ".ts"), "utf8"));
+  const { seen, lazy } = inspect("islands/runtime/router/bridge", (id) =>
+    fs.readFileSync(path.join(root, id + ".ts"), "utf8"),
+  );
   expect(
     [...seen].filter((id) =>
-      /^(?:i18n\/|astro:content|node:|config\/(?:site|friends)|utils\/url-utils|islands\/(?:cover-transition|post-transition-animations|site-search|image-lightbox|hue-picker|theme-toggle)|photoswipe)/.test(
+      /^(?:i18n\/|astro:content|node:|config\/(?:site|friends)|utils\/url\/links|islands\/(?:transitions\/|search\/|media\/lightbox\/|theme\/hue\/|theme\/mode\/toggle)|photoswipe)/.test(
         id,
       ),
     ),
   ).toEqual([]);
-  expect(lazy.has("islands/cover-transition")).toBe(true);
+  expect(lazy.has("islands/transitions/post/controller")).toBe(true);
 });
 
 it("相对路径和别名的间接静态导入均可检出，类型及延迟导入不计入", () => {

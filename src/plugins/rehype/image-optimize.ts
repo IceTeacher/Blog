@@ -1,6 +1,6 @@
 import { ensureDefiniteImageStyle } from "@modules/markdown-nodes/media/render/sizing";
-import { buildResponsiveImageAttrs, PROSE_IMAGE_SIZES, PROSE_IMAGE_WIDTHS } from "@utils/image-cdn";
-import { getMediaDimensions, type MediaDimensions } from "@utils/media-dimensions";
+import { buildResponsiveImageAttrs, PROSE_IMAGE_SIZES, PROSE_IMAGE_WIDTHS } from "@utils/media/image-cdn";
+import { getMediaDimensions, type MediaDimensions } from "@utils/media/dimensions";
 import type { Element, Root } from "hast";
 import { visit } from "unist-util-visit";
 

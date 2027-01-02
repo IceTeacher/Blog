@@ -1,11 +1,11 @@
-import { registerArchiveFilter } from "@islands/archive-filter";
+import { registerArchiveFilter } from "@islands/archive/filter";
 import { registerGithubRepoCard } from "@modules/markdown-nodes/github-card/runtime/element";
-import { registerHuePicker } from "@islands/hue-picker";
-import { syncImagesInRoot } from "@islands/image-loader";
-import { handleWidgetCollapseClick } from "@islands/lazy-controls";
-import { registerSiteSearch } from "@islands/site-search";
-import { registerThemeToggle } from "@islands/theme-toggle";
-import { registerWidgetCollapse } from "@islands/widget-collapse";
+import { registerHuePicker } from "@islands/theme/hue/picker";
+import { syncImagesInRoot } from "@islands/media/loading/loader";
+import { handleWidgetCollapseClick } from "@islands/runtime/interaction/delegation";
+import { registerSiteSearch } from "@islands/search/ui/element";
+import { registerThemeToggle } from "@islands/theme/mode/toggle";
+import { registerWidgetCollapse } from "@islands/sidebar/widget/collapse";
 import {
   captureTwikooStyles,
   ensureTwikooStyles,

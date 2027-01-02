@@ -4,7 +4,7 @@ import {
   MAIN_PANEL_OVERLAPS_BANNER_HEIGHT,
   getBannerBaseHeightPx,
   getBannerExtendOffsetPx,
-} from "@constants/layout";
+} from "@config/layout";
 import { expect, test } from "../helpers/e2e-fixture";
 import { resolvePostHrefFromArchive } from "../helpers/e2e-navigation";
 import { getExpectedPageCount, getPublishedPosts } from "../helpers/site-data";

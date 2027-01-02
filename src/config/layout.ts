@@ -1,16 +1,9 @@
 /**
- * 全局布局尺寸与主题模式常量
+ * 全局布局尺寸常量
  *
  * Why: 所有页面骨架、过渡协调器与样式共享同一套尺寸源（75rem 主宽、35vh/65vh Banner），
  * 避免魔法数字散落在布局模板与客户端脚本中。
  */
-
-export const PAGE_SIZE = 8;
-
-export const LIGHT_MODE = "light" as const;
-export const DARK_MODE = "dark" as const;
-export const AUTO_MODE = "auto" as const;
-export const DEFAULT_THEME = AUTO_MODE;
 
 /** 非首页顶部 Banner 高度（单位：vh） */
 export const BANNER_HEIGHT = 35;

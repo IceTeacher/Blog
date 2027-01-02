@@ -9,9 +9,9 @@ import {
   collectPoemCharsFromDir,
   extractPoemCharsFromMarkdown,
 } from "@modules/markdown-nodes/poem-card/render/font-collector";
-import { optimizeRawHtmlImages, rehypeImageOptimize } from "@plugins/rehype-image-optimize";
-import { buildResponsiveImageAttrs, supportsTencentCiResize } from "@utils/image-cdn";
-import { formatAspectRatio, getMediaDimensions } from "@utils/media-dimensions";
+import { optimizeRawHtmlImages, rehypeImageOptimize } from "@plugins/rehype/image-optimize";
+import { buildResponsiveImageAttrs, supportsTencentCiResize } from "@utils/media/image-cdn";
+import { formatAspectRatio, getMediaDimensions } from "@utils/media/dimensions";
 import { describe, expect, it } from "vitest";
 
 function mockImageLookup(src: string) {

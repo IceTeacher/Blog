@@ -1,4 +1,4 @@
-import { getMediaDimensions, type MediaDimensions } from "@utils/media-dimensions";
+import { getMediaDimensions, type MediaDimensions } from "@utils/media/dimensions";
 import type { Element, ElementContent } from "hast";
 import { h } from "hastscript";
 import { formatRatioCss, parseAspectRatio } from "./sizing";

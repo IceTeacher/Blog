@@ -3,22 +3,19 @@ import "@fontsource/roboto/latin-400.css";
 import "@fontsource/roboto/latin-500.css";
 import "@fontsource/roboto/latin-700.css";
 import "@styles/global.css";
+import { AUTO_MODE, DARK_MODE, LIGHT_MODE, DEFAULT_THEME } from "@config/theme";
 
 import { ClientRouter } from "astro:transitions";
 import { defaultFavicons, expressiveCodeConfig, profileConfig, siteConfig } from "@config/site";
 import type { Favicon } from "@config/types";
 import {
-  AUTO_MODE,
   BANNER_HEIGHT,
   BANNER_HEIGHT_EXTEND,
   BANNER_MAX_EXTEND_PX,
   BANNER_MAX_HEIGHT_PX,
-  DARK_MODE,
-  DEFAULT_THEME,
-  LIGHT_MODE,
   PAGE_WIDTH,
-} from "@constants/layout";
-import { pathsEqual, toAbsoluteUrl, url } from "@utils/url-utils";
+} from "@config/layout";
+import { pathsEqual, toAbsoluteUrl, url } from "@utils/url/links";
 import AnalyticsHead from "@modules/analytics/AnalyticsHead.astro";
 
 interface Props {
@@ -165,7 +162,7 @@ const websiteJsonLd = !setOGTypeArticle
     <slot />
 
     <script>
-      import "@islands/router-bridge";
+      import "@islands/runtime/router/bridge";
     </script>
   </body>
 </html>

@@ -1,4 +1,9 @@
-import { type ArchivePostItem, groupPostsByYear, matchesArchiveFilter, parseArchiveQuery } from "@utils/archive-utils";
+import {
+  type ArchivePostItem,
+  groupPostsByYear,
+  matchesArchiveFilter,
+  parseArchiveQuery,
+} from "@utils/content/archive";
 import { describe, expect, it } from "vitest";
 
 const SAMPLE_POSTS: ArchivePostItem[] = [

@@ -19,12 +19,12 @@ import { expressiveCodeConfig } from "./src/config/site";
 import { pluginCustomCopyButton } from "./src/plugins/expressive-code/custom-copy-button";
 import { pluginLanguageBadge } from "./src/plugins/expressive-code/language-badge";
 import { markdownNodeComponents } from "./src/modules/markdown-nodes/components";
-import { rehypeImageOptimize } from "./src/plugins/rehype-image-optimize";
-import { rehypeTableWrap } from "./src/plugins/rehype-table-wrap";
-import { parseDirectiveNode } from "./src/plugins/remark-directive-rehype";
-import { remarkExcerpt } from "./src/plugins/remark-excerpt";
-import { remarkReadingTime } from "./src/plugins/remark-reading-time";
-import { createFontSubsetPlugin } from "./src/plugins/vite-plugin-font-subset";
+import { rehypeImageOptimize } from "./src/plugins/rehype/image-optimize";
+import { rehypeTableWrap } from "./src/plugins/rehype/table-wrap";
+import { parseDirectiveNode } from "./src/plugins/remark/directive-rehype";
+import { remarkExcerpt } from "./src/plugins/remark/excerpt";
+import { remarkReadingTime } from "./src/plugins/remark/reading-time";
+import { createFontSubsetPlugin } from "./src/plugins/vite/font-subset";
 
 const remarkPlugins = [
   remarkMath,

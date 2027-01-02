@@ -1,4 +1,4 @@
-import { rehypeTableWrap } from "@plugins/rehype-table-wrap";
+import { rehypeTableWrap } from "@plugins/rehype/table-wrap";
 import type { Element, Root } from "hast";
 import { describe, expect, it } from "vitest";
 

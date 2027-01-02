@@ -1,4 +1,4 @@
-import { matchesArchiveFilter, parseArchiveQuery } from "@utils/archive-utils";
+import { matchesArchiveFilter, parseArchiveQuery } from "@utils/content/archive";
 
 /**
  * 归档页渐进式查询参数筛选群岛（<archive-filter>）

@@ -1,6 +1,6 @@
 import type { LightDarkMode } from "@config/types";
-import { AUTO_MODE } from "@constants/layout";
-import { applyThemeToDocument, getDefaultHue, getStoredHue, getStoredTheme } from "@utils/setting-utils";
+import { AUTO_MODE } from "@config/theme";
+import { applyThemeToDocument, getDefaultHue, getStoredHue, getStoredTheme } from "@utils/browser/preferences";
 
 /**
  * 首屏非必需交互群岛的轻量按需懒加载委托
@@ -23,7 +23,7 @@ let siteSearchPromise: Promise<boolean> | null = null;
 
 function ensureHuePicker(): Promise<boolean> {
   if (customElements.get("hue-picker")) return Promise.resolve(true);
-  huePickerPromise ??= import("./hue-picker")
+  huePickerPromise ??= import("@islands/theme/hue/picker")
     .then(() => true)
     .catch(() => {
       huePickerPromise = null;
@@ -34,7 +34,7 @@ function ensureHuePicker(): Promise<boolean> {
 
 function ensureThemeToggle(): Promise<boolean> {
   if (customElements.get("theme-toggle")) return Promise.resolve(true);
-  themeTogglePromise ??= import("./theme-toggle")
+  themeTogglePromise ??= import("@islands/theme/mode/toggle")
     .then(() => true)
     .catch(() => {
       themeTogglePromise = null;
@@ -45,7 +45,7 @@ function ensureThemeToggle(): Promise<boolean> {
 
 function ensureSiteSearch(): Promise<boolean> {
   if (customElements.get("site-search")) return Promise.resolve(true);
-  siteSearchPromise ??= import("./site-search")
+  siteSearchPromise ??= import("@islands/search/ui/element")
     .then(() => true)
     .catch(() => {
       siteSearchPromise = null;

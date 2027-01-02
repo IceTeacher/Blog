@@ -14,7 +14,6 @@ const sharedAlias = {
   "@": path.resolve(rootDir, "src"),
   "@components": path.resolve(rootDir, "src/components"),
   "@config": path.resolve(rootDir, "src/config"),
-  "@constants": path.resolve(rootDir, "src/constants"),
   "@i18n": path.resolve(rootDir, "src/i18n"),
   "@islands": path.resolve(rootDir, "src/islands"),
   "@layouts": path.resolve(rootDir, "src/layouts"),

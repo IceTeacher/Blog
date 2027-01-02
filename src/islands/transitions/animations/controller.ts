@@ -1,4 +1,4 @@
-import { DESKTOP_BREAKPOINT_PX, getBannerBaseHeightPx } from "@constants/layout";
+import { DESKTOP_BREAKPOINT_PX, getBannerBaseHeightPx } from "@config/layout";
 
 /**
  * 文章共享元素过渡配套的壳层视差与卡片编排动画（WAAPI）

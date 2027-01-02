@@ -1,4 +1,4 @@
-import type { MediaDimensions } from "@utils/media-dimensions";
+import type { MediaDimensions } from "@utils/media/dimensions";
 
 export interface AspectRatioPair {
   readonly w: number;
