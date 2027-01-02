@@ -87,6 +87,7 @@
     "@types/sanitize-html": "^2.16.0",
     "@vitest/browser-playwright": "^5.1.2",
     "edgeone": "1.6.47",
+    "es-module-lexer": "3.0.6",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.1",
     "oxfmt": "^0.83.0",
