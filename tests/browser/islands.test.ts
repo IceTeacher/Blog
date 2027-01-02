@@ -2,10 +2,10 @@ import { registerArchiveFilter } from "@islands/archive/filter";
 import { registerGithubRepoCard } from "@modules/markdown-nodes/github-card/runtime/element";
 import { registerHuePicker } from "@islands/theme/hue/picker";
 import { syncImagesInRoot } from "@islands/media/loading/loader";
-import { handleWidgetCollapseClick } from "@islands/runtime/interaction/delegation";
+import { initLazyControls } from "@islands/runtime/interaction/delegation";
 import { registerSiteSearch } from "@islands/search/ui/element";
 import { registerThemeToggle } from "@islands/theme/mode/toggle";
-import { registerWidgetCollapse } from "@islands/sidebar/widget/collapse";
+import { handleWidgetCollapseClick } from "@islands/sidebar/widget/collapse";
 import {
   captureTwikooStyles,
   ensureTwikooStyles,
@@ -18,7 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 registerThemeToggle();
 registerHuePicker();
 registerArchiveFilter();
-registerWidgetCollapse();
+
 registerTwikooComments();
 registerGithubRepoCard();
 registerSiteSearch();
@@ -131,6 +131,7 @@ describe("真实 Chromium 浏览器下的交互群岛测试", () => {
     `;
 
     const btn = document.querySelector<HTMLElement>(".expand-btn")!;
+    initLazyControls(() => {});
     btn.click();
 
     expect(document.querySelector("#cats")?.classList.contains("collapsed")).toBe(false);

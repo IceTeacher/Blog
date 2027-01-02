@@ -1,40 +1,15 @@
 /**
- * 侧边栏折叠卡片群岛（分类/标签超出阈值时按需展开）
+ * 处理侧边栏折叠卡片展开点击（供事件委托与浏览器组件测试共享同一生产路径）
  */
-export class WidgetCollapseElement extends HTMLElement {
-  private abortController: AbortController | null = null;
+export function handleWidgetCollapseClick(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  const expandBtn = target.closest<HTMLElement>('widget-collapse[data-is-collapsed="true"] .expand-btn');
+  if (!expandBtn) return false;
 
-  connectedCallback(): void {
-    if (this.dataset.isCollapsed !== "true") return;
-
-    this.abortController?.abort();
-    this.abortController = new AbortController();
-    const { signal } = this.abortController;
-
-    const targetId = this.dataset.id;
-    const expandBtn = this.querySelector<HTMLElement>(".expand-btn");
-    const wrapper = targetId ? this.querySelector<HTMLElement>(`#${CSS.escape(targetId)}`) : null;
-
-    expandBtn?.addEventListener(
-      "click",
-      () => {
-        wrapper?.classList.remove("collapsed");
-        expandBtn.classList.add("hidden");
-      },
-      { signal },
-    );
-  }
-
-  disconnectedCallback(): void {
-    this.abortController?.abort();
-    this.abortController = null;
-  }
+  const widget = expandBtn.closest<HTMLElement>("widget-collapse");
+  const targetId = widget?.dataset.id;
+  const wrapper = targetId ? widget?.querySelector<HTMLElement>(`#${CSS.escape(targetId)}`) : null;
+  wrapper?.classList.remove("collapsed");
+  expandBtn.classList.add("hidden");
+  return true;
 }
-
-export function registerWidgetCollapse(): void {
-  if (typeof customElements !== "undefined" && !customElements.get("widget-collapse")) {
-    customElements.define("widget-collapse", WidgetCollapseElement);
-  }
-}
-
-registerWidgetCollapse();

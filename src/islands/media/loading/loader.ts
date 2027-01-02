@@ -1,3 +1,4 @@
+import { unobserveLoadingTarget, markBareImageState, markContainerState, observeLoadingTarget } from "./shimmer";
 /**
  * 全站图片加载状态协调器（视口感知的斜向扫光动画启停与完成淡入）
  *
@@ -12,7 +13,6 @@
 const IMAGE_LOADER_KEY = "__rainafterImageLoaderInitialized";
 const MAX_CACHED_SRCS = 200;
 const loadedImageSrcs = new Set<string>();
-let visibilityObserver: IntersectionObserver | null = null;
 
 function rememberLoadedImage(img: HTMLImageElement): void {
   const key = img.currentSrc || img.getAttribute("src") || "";
@@ -27,71 +27,6 @@ function rememberLoadedImage(img: HTMLImageElement): void {
 function isKnownLoadedImage(img: HTMLImageElement): boolean {
   const srcAttr = img.getAttribute("src") || "";
   return Boolean((img.currentSrc && loadedImageSrcs.has(img.currentSrc)) || (srcAttr && loadedImageSrcs.has(srcAttr)));
-}
-
-function getVisibilityObserver(): IntersectionObserver | null {
-  if (typeof IntersectionObserver === "undefined") return null;
-  if (visibilityObserver) return visibilityObserver;
-
-  visibilityObserver = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        const el = entry.target as HTMLElement;
-        const isStillLoading = el.dataset.imgShimmer === "loading" || el.dataset.imgState === "loading";
-        if (!isStillLoading) {
-          visibilityObserver?.unobserve(el);
-          delete el.dataset.imgInView;
-          continue;
-        }
-        if (entry.isIntersecting) {
-          el.dataset.imgInView = "true";
-        } else {
-          delete el.dataset.imgInView;
-        }
-      }
-    },
-    { rootMargin: "150px 0px" },
-  );
-
-  return visibilityObserver;
-}
-
-function observeLoadingTarget(el: HTMLElement, isEager: boolean): void {
-  if (isEager) {
-    el.dataset.imgInView = "true";
-    return;
-  }
-  const observer = getVisibilityObserver();
-  if (!observer) {
-    el.dataset.imgInView = "true";
-    return;
-  }
-  observer.observe(el);
-}
-
-function unobserveLoadingTarget(el: HTMLElement): void {
-  delete el.dataset.imgInView;
-  visibilityObserver?.unobserve(el);
-}
-
-function markContainerState(container: HTMLElement, state: "loaded" | "error", shouldReveal: boolean): void {
-  container.dataset.imgShimmer = state;
-  unobserveLoadingTarget(container);
-  if (shouldReveal && state === "loaded") {
-    container.dataset.imgReveal = "true";
-  } else {
-    delete container.dataset.imgReveal;
-  }
-}
-
-function markBareImageState(img: HTMLImageElement, state: "loaded" | "error", shouldReveal: boolean): void {
-  img.dataset.imgState = state;
-  unobserveLoadingTarget(img);
-  if (shouldReveal && state === "loaded") {
-    img.dataset.imgReveal = "true";
-  } else {
-    delete img.dataset.imgReveal;
-  }
 }
 
 function bindContainerShimmer(container: HTMLElement): void {

@@ -1,3 +1,5 @@
+import { updateIndicator } from "./indicator";
+import { AnchorNavigation } from "./navigation";
 /**
  * 文章目录高亮与联动滚动群岛（<table-of-contents>）
  *
@@ -7,17 +9,14 @@
  * 2. 激活态使用 IntersectionObserver 追踪 `<section>`，并在单次 rAF 内先批量完成所有几何读再统一写入样式，
  *    杜绝 Read-Write-Read 布局抖动，并在卸载或缩窄视口时自动释放全部监听器。
  */
-import { resolveActiveHeadingRange } from "@utils/content/toc";
 
 const TOC_DESKTOP_MEDIA_QUERY = "(min-width: 1536px)";
-const ANCHOR_NAV_FALLBACK_TIMEOUT_MS = 800;
 
 export class TableOfContentsElement extends HTMLElement {
   private tocEl: HTMLElement | null = null;
   private observer: IntersectionObserver | null = null;
   private mediaQuery: MediaQueryList | null = null;
-  private anchorNavTarget: HTMLElement | null = null;
-  private anchorNavTimer: number | null = null;
+  private navigation = new AnchorNavigation();
   private initTimer: number | null = null;
   private headingIdxMap = new Map<string, number>();
   private sectionIdxMap = new WeakMap<Element, number>();
@@ -28,9 +27,7 @@ export class TableOfContentsElement extends HTMLElement {
   private activeIndicator: HTMLElement | null = null;
   private abortController: AbortController | null = null;
   private activeController: AbortController | null = null;
-  private rafScheduled = false;
-  private lastIndicatorTop = Number.NaN;
-  private lastIndicatorHeight = Number.NaN;
+  private frame: number | null = null;
   private readonly visibleClass = "visible";
 
   connectedCallback(): void {
@@ -88,14 +85,6 @@ export class TableOfContentsElement extends HTMLElement {
     }
   }
 
-  private clearAnchorNavTarget(): void {
-    this.anchorNavTarget = null;
-    if (this.anchorNavTimer !== null) {
-      window.clearTimeout(this.anchorNavTimer);
-      this.anchorNavTimer = null;
-    }
-  }
-
   private deactivate(): void {
     this.observer?.disconnect();
     this.observer = null;
@@ -105,7 +94,7 @@ export class TableOfContentsElement extends HTMLElement {
       window.clearTimeout(this.initTimer);
       this.initTimer = null;
     }
-    this.clearAnchorNavTarget();
+    this.navigation.clear();
     for (const entry of this.tocEntries) {
       entry.classList.remove(this.visibleClass);
     }
@@ -115,9 +104,8 @@ export class TableOfContentsElement extends HTMLElement {
     this.sections = [];
     this.tocEntries = [];
     this.active = [];
-    this.rafScheduled = false;
-    this.lastIndicatorTop = Number.NaN;
-    this.lastIndicatorHeight = Number.NaN;
+    if (this.frame !== null) cancelAnimationFrame(this.frame);
+    this.frame = null;
   }
 
   private cleanup(): void {
@@ -169,8 +157,8 @@ export class TableOfContentsElement extends HTMLElement {
       const idx = this.sectionIdxMap.get(entry.target);
       if (idx !== undefined) {
         this.active[idx] = entry.isIntersecting;
-        if (entry.isIntersecting && this.anchorNavTarget === this.headings[idx]) {
-          this.clearAnchorNavTarget();
+        if (entry.isIntersecting && this.navigation.target === this.headings[idx]) {
+          this.navigation.clear();
         }
       }
     }
@@ -181,74 +169,22 @@ export class TableOfContentsElement extends HTMLElement {
     this.update();
   };
 
-  /**
-   * 合并高亮与目录联动滚动为单次「批量类更新 -> 批量几何读 -> 批量样式写」，彻底避免 Read-Write-Read 布局抖动
-   */
-  private flushVisualUpdate(): void {
-    let range = resolveActiveHeadingRange(this.active);
-
-    // Why: 当正文全部滚出视口上方（如进入评论区）时，仅在渲染阶段兜底高亮末项，
-    // 绝不回写 `this.active[lastIdx] = true`，防止用户跳回前文后因末节未触发 IO 离开而永久锁死末项；
-    // 同时通过末节几何位置判定，避免顶部封面/导语尚未滚入首节时仅凭 scrollY > 0 误高亮末项。
-    if (!range && this.sections.length > 0 && this.tocEntries.length > 0) {
-      const lastIdx = this.tocEntries.length - 1;
-      const lastSection = this.sections[lastIdx];
-      if (lastSection && lastSection.getBoundingClientRect().bottom <= 0) {
-        range = { min: lastIdx, max: lastIdx };
-      }
-    }
-
-    for (let i = 0; i < this.tocEntries.length; i++) {
-      const entry = this.tocEntries[i];
-      if (!entry) continue;
-      entry.classList.toggle(this.visibleClass, range !== null && i >= range.min && i <= range.max);
-    }
-
-    if (!range) return;
-    const topmost = this.tocEntries[range.min];
-    const bottommost = this.tocEntries[range.max];
-    if (!topmost || !bottommost) return;
-
-    // 1. 统一几何读取阶段（绝不穿插 DOM 写入）
-    const parentRect = this.activeIndicator ? this.getBoundingClientRect() : null;
-    const topRect = topmost.getBoundingClientRect();
-    const bottomRect = bottommost.getBoundingClientRect();
-    const shouldScrollToc = !this.anchorNavTarget && Boolean(this.tocEl);
-    const tocHeight = shouldScrollToc && this.tocEl ? this.tocEl.clientHeight : 0;
-    const topmostOffsetTop = shouldScrollToc ? topmost.offsetTop : 0;
-    const bottommostOffsetTop = shouldScrollToc ? bottommost.offsetTop : 0;
-
-    // 2. 统一写入阶段
-    if (this.activeIndicator && parentRect) {
-      const top = topRect.top - parentRect.top;
-      const height = bottomRect.bottom - topRect.top;
-      if (top !== this.lastIndicatorTop || height !== this.lastIndicatorHeight) {
-        this.lastIndicatorTop = top;
-        this.lastIndicatorHeight = height;
-        this.activeIndicator.style.top = `${top}px`;
-        this.activeIndicator.style.height = `${height}px`;
-      }
-    }
-
-    if (shouldScrollToc && this.tocEl) {
-      const targetTop =
-        bottomRect.bottom - topRect.top < 0.9 * tocHeight
-          ? topmostOffsetTop - 32
-          : bottommostOffsetTop - tocHeight * 0.8;
-      this.tocEl.scrollTo({ top: targetTop, left: 0, behavior: "smooth" });
-    }
-  }
-
-  private update(): void {
-    if (this.rafScheduled) return;
-    this.rafScheduled = true;
-    requestAnimationFrame(() => {
-      this.rafScheduled = false;
-      if (!this.isConnected || (this.mediaQuery && !this.mediaQuery.matches)) return;
-      this.flushVisualUpdate();
+  private update() {
+    if (this.frame !== null) return;
+    this.frame = requestAnimationFrame(() => {
+      this.frame = null;
+      if (!this.isConnected || !this.mediaQuery?.matches) return;
+      updateIndicator(
+        this,
+        this.tocEl,
+        this.activeIndicator,
+        this.active,
+        this.sections,
+        this.tocEntries,
+        this.navigation.target,
+      );
     });
   }
-
   private fallback(): void {
     for (let i = 0; i < this.sections.length; i++) {
       const section = this.sections[i];
@@ -267,24 +203,8 @@ export class TableOfContentsElement extends HTMLElement {
     }
   }
 
-  private handleAnchorClick = (event: Event): void => {
-    const anchor = event.composedPath().find((el): el is HTMLAnchorElement => el instanceof HTMLAnchorElement);
-    if (!anchor) return;
-    const id = decodeURIComponent(anchor.hash.substring(1));
-    const idx = this.headingIdxMap.get(id);
-    this.clearAnchorNavTarget();
-    if (idx === undefined) return;
-    // Why: 若点击目标所在章节当前已在视口内，IntersectionObserver 不会重复触发 isIntersecting=true，
-    // 直接跳过加锁避免目录跟随滚动被永久卡死；未相交时加锁并设超时兜底释放且触发刷新。
-    if (this.active[idx]) return;
-    this.anchorNavTarget = this.headings[idx] ?? null;
-    if (this.anchorNavTarget) {
-      this.anchorNavTimer = window.setTimeout(() => {
-        this.clearAnchorNavTarget();
-        this.update();
-      }, ANCHOR_NAV_FALLBACK_TIMEOUT_MS);
-    }
-  };
+  private handleAnchorClick = (event: Event) =>
+    this.navigation.select(event, this.headingIdxMap, this.active, this.headings, () => this.update());
 }
 
 export function registerTableOfContents(): void {
