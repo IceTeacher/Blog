@@ -2,7 +2,8 @@ import { expect, test } from "../helpers/e2e-fixture";
 import {
   createGate,
   createSolidWebp,
-  findLargeCosCard,
+  findCosCards,
+  installCoverTierRoute,
   sampleCoverCenterRgb,
   waitForCardCoverReady,
 } from "../helpers/cover-bridge-e2e";
@@ -23,35 +24,31 @@ test.describe("数据万象分档封面视图过渡零空白桥接自证回归",
       const thumbReqsAfterClick: string[] = [];
       const detailGate = createGate();
       let trackingClick = false;
-      let targetCoverBase = "";
+      const targetBases = new Set<string>();
 
-      await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, async (route) => {
-        if (route.request().resourceType() !== "image") {
-          await route.abort();
-          return;
-        }
-        const reqUrl = route.request().url();
-        const base = reqUrl.split("?")[0] ?? "";
-        if (/thumbnail\/(320|640)x(?:>|%3E)/i.test(reqUrl)) {
-          if (trackingClick && base === targetCoverBase) {
-            thumbReqsAfterClick.push(reqUrl);
-          }
-          await route.fulfill({ status: 200, contentType: "image/webp", body: redThumb });
-          return;
-        }
-        if (trackingClick && base === targetCoverBase) {
-          detailReqs.push(reqUrl);
-          await detailGate.promise;
-        }
-        await route.fulfill({ status: 200, contentType: "image/webp", body: blueDetail });
+      await installCoverTierRoute(page, {
+        thumbBody: redThumb,
+        detailBody: blueDetail,
+        getTargetBases: () => targetBases,
+        shouldHoldDetail: () => trackingClick,
+        detailGate,
+        onThumbRequest: (url) => {
+          if (trackingClick) thumbReqsAfterClick.push(url);
+        },
+        onDetailRequest: (url) => {
+          if (trackingClick) detailReqs.push(url);
+        },
       });
 
-      await page.setViewportSize({ width: 1440, height: 900 });
+      const viewport = { width: 1440, height: 900 };
+      await page.setViewportSize(viewport);
       await page.goto("/", { waitUntil: "load" });
 
-      const picked = await findLargeCosCard(page);
-      expect(picked).not.toBeNull();
-      targetCoverBase = picked!.fullSrc;
+      const [picked] = await findCosCards(page, 1280);
+      expect(picked).toBeDefined();
+      targetBases.add(picked!.fullSrc);
+      // 重新触发目标卡片以纯色红图渲染，避免首屏加载早于 targetBases 锁定导致颜色混用
+      await page.reload({ waitUntil: "load" });
       await waitForCardCoverReady(page, picked!.idx);
 
       trackingClick = true;
@@ -77,7 +74,7 @@ test.describe("数据万象分档封面视图过渡零空白桥接自证回归",
           primaryUpgrading: primary?.dataset.vtCoverUpgrading ?? null,
         };
       });
-      const midRgb = await sampleCoverCenterRgb(cdp, midState.rect, 900);
+      const midRgb = await sampleCoverCenterRgb(cdp, midState.rect, viewport);
       expect(midState.vtCoverReady).toBe("true");
       expect(midState.bridgeReady).toBe(true);
       expect(midState.primaryUpgrading).toBe("true");
@@ -94,7 +91,7 @@ test.describe("数据万象分档封面视图过渡零空白桥接自证回归",
         const r = document.getElementById("post-cover")!.getBoundingClientRect();
         return { x: r.x, y: r.y, width: r.width, height: r.height };
       });
-      const preLoadRgb = await sampleCoverCenterRgb(cdp, preLoadRect, 900);
+      const preLoadRgb = await sampleCoverCenterRgb(cdp, preLoadRect, viewport);
       expect(preLoadRgb[0]).toBeGreaterThan(180);
       expect(preLoadRgb[2]).toBeLessThan(80);
 
@@ -119,7 +116,7 @@ test.describe("数据万象分档封面视图过渡零空白桥接自证回归",
         const r = document.getElementById("post-cover")!.getBoundingClientRect();
         return { x: r.x, y: r.y, width: r.width, height: r.height };
       });
-      const finalRgb = await sampleCoverCenterRgb(cdp, finalRect, 900);
+      const finalRgb = await sampleCoverCenterRgb(cdp, finalRect, viewport);
       expect(finalRgb[2]).toBeGreaterThan(180);
       expect(finalRgb[0]).toBeLessThan(80);
       expect(thumbReqsAfterClick).toEqual([]);
@@ -130,7 +127,7 @@ test.describe("数据万象分档封面视图过渡零空白桥接自证回归",
   );
 
   test(
-    "开启缓存首次访问同样零空白，且无缓存返回列表页时归位卡片不闪白、邻近卡片恢复扫光占位",
+    "开启缓存首次访问零空白，且无缓存返回列表页时归位卡片不闪白、已加载可见邻近卡片超时恢复扫光并最终就绪",
     { tag: ["@desktop", "@chromium"] },
     async ({ page, context }) => {
       const redThumb = await createSolidWebp(320, 240, 230, 30, 30);
@@ -144,51 +141,41 @@ test.describe("数据万象分档封面视图过渡零空白桥接自证回归",
       const exitListGate = createGate();
       let holdEnterDetail = false;
       let holdExitList = false;
-      let targetCoverBase = "";
+      const targetBases = new Set<string>();
+      let primaryBase = "";
 
-      await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, async (route) => {
-        if (route.request().resourceType() !== "image") {
-          await route.abort();
-          return;
-        }
-        const reqUrl = route.request().url();
-        const base = reqUrl.split("?")[0] ?? "";
-        if (/thumbnail\/(320|640)x(?:>|%3E)/i.test(reqUrl)) {
-          if (holdExitList) {
-            await exitListGate.promise;
-          }
-          await route.fulfill({
-            status: 200,
-            contentType: "image/webp",
-            headers: { "cache-control": "public, max-age=31536000" },
-            body: redThumb,
-          });
-          return;
-        }
-        if (holdEnterDetail && base === targetCoverBase) {
-          await enterDetailGate.promise;
-        }
-        await route.fulfill({
-          status: 200,
-          contentType: "image/webp",
-          headers: { "cache-control": "public, max-age=31536000" },
-          body: blueDetail,
-        });
+      await installCoverTierRoute(page, {
+        thumbBody: redThumb,
+        detailBody: blueDetail,
+        getTargetBases: () => targetBases,
+        shouldHoldThumb: () => holdExitList,
+        thumbGate: exitListGate,
+        shouldHoldDetail: (base) => holdEnterDetail && base === primaryBase,
+        detailGate: enterDetailGate,
+        cacheHeaders: { "cache-control": "public, max-age=31536000" },
       });
 
-      await page.setViewportSize({ width: 1440, height: 900 });
+      const viewport = { width: 1440, height: 900 };
+      await page.setViewportSize(viewport);
       await page.goto("/", { waitUntil: "load" });
 
-      const picked = await findLargeCosCard(page);
-      expect(picked).not.toBeNull();
-      targetCoverBase = picked!.fullSrc;
-      await waitForCardCoverReady(page, picked!.idx);
+      const cosCards = await findCosCards(page, 1280);
+      expect(cosCards.length).toBeGreaterThanOrEqual(2);
+      const picked = cosCards[0]!;
+      const lockedSibling = cosCards[1]!;
+      primaryBase = picked.fullSrc;
+      targetBases.add(picked.fullSrc);
+      targetBases.add(lockedSibling.fullSrc);
+
+      await page.reload({ waitUntil: "load" });
+      await waitForCardCoverReady(page, lockedSibling.idx);
+      await waitForCardCoverReady(page, picked.idx);
 
       // 1. 正常开启缓存下的首次访问：过渡中即呈现红底桥接而非白洞
       holdEnterDetail = true;
       await page
         .locator("#main-content article[data-vt-post]")
-        .nth(picked!.idx)
+        .nth(picked.idx)
         .locator('a[href^="/posts/"]')
         .first()
         .click();
@@ -198,7 +185,7 @@ test.describe("数据万象分档封面视图过渡零空白桥接自证回归",
         const r = document.getElementById("post-cover")!.getBoundingClientRect();
         return { x: r.x, y: r.y, width: r.width, height: r.height };
       });
-      const enterRgb = await sampleCoverCenterRgb(cdp, enterRect, 900);
+      const enterRgb = await sampleCoverCenterRgb(cdp, enterRect, viewport);
       expect(enterRgb[0]).toBeGreaterThan(180);
       expect(enterRgb[2]).toBeLessThan(80);
 
@@ -219,7 +206,7 @@ test.describe("数据万象分档封面视图过渡零空白桥接自证回归",
         )
         .toBe(true);
 
-      // 2. 开启无缓存 + 挂起列表档后执行 goBack()：归位卡片保持蓝色桥接不闪白，邻近未完成卡片正常处于 loading 扫光态
+      // 2. 开启无缓存 + 挂起目标与锁定的可见邻近卡片后执行 goBack()
       await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
       holdExitList = true;
       await page.goBack();
@@ -227,22 +214,25 @@ test.describe("数据万象分档封面视图过渡零空白桥接自证回归",
       await expect
         .poll(
           () =>
-            page.evaluate((slug) => {
-              const returned = document.querySelector<HTMLElement>(`#main-content article[data-vt-post="${slug}"]`);
-              if (!returned || document.documentElement.classList.contains("vt-cover-active")) return false;
-              const mainGrid = document.getElementById("main-grid");
-              const shellRunning = document
-                .getAnimations()
-                .some((a) => (a.effect as KeyframeEffect | null)?.target === mainGrid && a.playState === "running");
-              if (shellRunning) return false;
-              return Array.from(document.querySelectorAll<HTMLElement>("#main-content article[data-vt-post]")).some(
-                (el) => {
-                  if (el.dataset.vtPost === slug) return false;
-                  const c = el.querySelector<HTMLElement>("[data-cover-transition]");
-                  return Boolean(c && c.dataset.imgShimmer === "loading" && !c.dataset.imgGrace);
-                },
-              );
-            }, picked!.slug),
+            page.evaluate(
+              ({ slug, siblingSlug }) => {
+                const returned = document.querySelector<HTMLElement>(`#main-content article[data-vt-post="${slug}"]`);
+                const sibling = document.querySelector<HTMLElement>(
+                  `#main-content article[data-vt-post="${siblingSlug}"] [data-cover-transition]`,
+                );
+                if (!returned || !sibling || document.documentElement.classList.contains("vt-cover-active")) {
+                  return false;
+                }
+                const mainGrid = document.getElementById("main-grid");
+                const shellRunning = document
+                  .getAnimations()
+                  .some((a) => (a.effect as KeyframeEffect | null)?.target === mainGrid && a.playState === "running");
+                if (shellRunning) return false;
+                // 精准断言：进入前已加载的可见邻近卡片在 80ms 宽限期结束后恢复为 loading 扫光态
+                return sibling.dataset.imgShimmer === "loading" && !sibling.dataset.imgGrace;
+              },
+              { slug: picked.slug, siblingSlug: lockedSibling.slug },
+            ),
           { timeout: 5000 },
         )
         .toBe(true);
@@ -256,28 +246,36 @@ test.describe("数据万象分档封面视图过渡零空白桥接自证回归",
           rect: { x: r.x, y: r.y, width: r.width, height: r.height },
           bridgeReady: Boolean(bridge && bridge.complete && bridge.naturalWidth > 0),
         };
-      }, picked!.slug);
+      }, picked.slug);
 
-      const exitPreLoadRgb = await sampleCoverCenterRgb(cdp, exitState.rect, 900);
+      const exitPreLoadRgb = await sampleCoverCenterRgb(cdp, exitState.rect, viewport);
       expect(exitState.bridgeReady).toBe(true);
       expect(exitPreLoadRgb[2]).toBeGreaterThan(180);
       expect(exitPreLoadRgb[0]).toBeLessThan(80);
 
-      // 放行列表缩略图后自动清理桥接并切回红色缩略图
+      // 放行列表缩略图后，归位卡片清理桥接且锁定邻近卡片恢复 loaded
       exitListGate.release();
       await expect
         .poll(() =>
-          page.evaluate((slug) => {
-            const returned = document.querySelector<HTMLElement>(`#main-content article[data-vt-post="${slug}"]`);
-            const cover = returned?.querySelector<HTMLElement>("[data-cover-transition]");
-            const primary = cover?.querySelector<HTMLImageElement>("img:not([data-vt-cover-bridge])");
-            return {
-              hasBridge: Boolean(cover?.querySelector("[data-vt-cover-bridge]")),
-              complete: Boolean(primary && primary.complete && primary.naturalWidth > 0),
-            };
-          }, picked!.slug),
+          page.evaluate(
+            ({ slug, siblingSlug }) => {
+              const returnedCover = document.querySelector<HTMLElement>(
+                `#main-content article[data-vt-post="${slug}"] [data-cover-transition]`,
+              );
+              const primary = returnedCover?.querySelector<HTMLImageElement>("img:not([data-vt-cover-bridge])");
+              const siblingCover = document.querySelector<HTMLElement>(
+                `#main-content article[data-vt-post="${siblingSlug}"] [data-cover-transition]`,
+              );
+              return {
+                hasBridge: Boolean(returnedCover?.querySelector("[data-vt-cover-bridge]")),
+                complete: Boolean(primary && primary.complete && primary.naturalWidth > 0),
+                siblingShimmer: siblingCover?.dataset.imgShimmer ?? null,
+              };
+            },
+            { slug: picked.slug, siblingSlug: lockedSibling.slug },
+          ),
         )
-        .toEqual({ hasBridge: false, complete: true });
+        .toEqual({ hasBridge: false, complete: true, siblingShimmer: "loaded" });
     },
   );
 
@@ -297,29 +295,21 @@ test.describe("数据万象分档封面视图过渡零空白桥接自证回归",
         const page = await hiDpiContext.newPage();
         const detailReqs: string[] = [];
         let tracking = false;
-        let targetCoverBase = "";
+        const targetBases = new Set<string>();
 
-        await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, async (route) => {
-          if (route.request().resourceType() !== "image") {
-            await route.abort();
-            return;
-          }
-          const reqUrl = route.request().url();
-          const base = reqUrl.split("?")[0] ?? "";
-          if (/thumbnail\/(320|640)x(?:>|%3E)/i.test(reqUrl)) {
-            await route.fulfill({ status: 200, contentType: "image/webp", body: redThumb });
-            return;
-          }
-          if (tracking && base === targetCoverBase) {
-            detailReqs.push(reqUrl);
-          }
-          await route.fulfill({ status: 200, contentType: "image/webp", body: blueDetail });
+        await installCoverTierRoute(page, {
+          thumbBody: redThumb,
+          detailBody: blueDetail,
+          getTargetBases: () => targetBases,
+          onDetailRequest: (url) => {
+            if (tracking) detailReqs.push(url);
+          },
         });
 
         await page.goto("/", { waitUntil: "load" });
-        const picked = await findLargeCosCard(page);
-        expect(picked).not.toBeNull();
-        targetCoverBase = picked!.fullSrc;
+        const [picked] = await findCosCards(page, 1280);
+        expect(picked).toBeDefined();
+        targetBases.add(picked!.fullSrc);
 
         const card = page.locator("#main-content article[data-vt-post]").nth(picked!.idx);
         await card.scrollIntoViewIfNeeded();
@@ -336,7 +326,7 @@ test.describe("数据万象分档封面视图过渡零空白桥接自证回归",
   );
 
   test(
-    "移动端无缓存进入详情页：单封面共享过渡零空白且高清图到达后自动收口",
+    "移动端无缓存进入详情页：DPR 换算像素采样验证单封面共享过渡零空白且高清图到达后自动收口",
     { tag: ["@mobile", "@chromium"] },
     async ({ page, context }) => {
       const redThumb = await createSolidWebp(640, 480, 230, 30, 30);
@@ -348,45 +338,41 @@ test.describe("数据万象分档封面视图过渡零空白桥接自证回归",
 
       const detailGate = createGate();
       let holdDetail = false;
-      await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, async (route) => {
-        if (route.request().resourceType() !== "image") {
-          await route.abort();
-          return;
-        }
-        const reqUrl = route.request().url();
-        if (/thumbnail\/(320|640)x(?:>|%3E)/i.test(reqUrl)) {
-          await route.fulfill({ status: 200, contentType: "image/webp", body: redThumb });
-          return;
-        }
-        if (holdDetail) {
-          await detailGate.promise;
-        }
-        await route.fulfill({ status: 200, contentType: "image/webp", body: blueDetail });
+      const targetBases = new Set<string>();
+
+      await installCoverTierRoute(page, {
+        thumbBody: redThumb,
+        detailBody: blueDetail,
+        getTargetBases: () => targetBases,
+        shouldHoldDetail: () => holdDetail,
+        detailGate,
       });
 
       await page.goto("/", { waitUntil: "load" });
-      const firstCosCardIdx = await page.evaluate(() => {
-        const cards = Array.from(document.querySelectorAll<HTMLElement>("#main-content article[data-vt-post]"));
-        return cards.findIndex((c) => Boolean(c.querySelector("[data-cover-transition] img[srcset*='imageMogr2']")));
-      });
-      expect(firstCosCardIdx).toBeGreaterThanOrEqual(0);
-      await waitForCardCoverReady(page, firstCosCardIdx);
+      const [picked] = await findCosCards(page);
+      expect(picked).toBeDefined();
+      targetBases.add(picked!.fullSrc);
+      await page.reload({ waitUntil: "load" });
+      await waitForCardCoverReady(page, picked!.idx);
 
       holdDetail = true;
       await page
         .locator("#main-content article[data-vt-post]")
-        .nth(firstCosCardIdx)
+        .nth(picked!.idx)
         .locator('a[href^="/posts/"]')
         .first()
         .click();
       await page.waitForURL("**/posts/**");
       await page.waitForTimeout(80);
 
-      const midRect = await page.evaluate(() => {
+      const { rect: midRect, viewport } = await page.evaluate(() => {
         const r = document.getElementById("post-cover")!.getBoundingClientRect();
-        return { x: r.x, y: r.y, width: r.width, height: r.height };
+        return {
+          rect: { x: r.x, y: r.y, width: r.width, height: r.height },
+          viewport: { width: window.innerWidth, height: window.innerHeight },
+        };
       });
-      const midRgb = await sampleCoverCenterRgb(cdp, midRect, 844);
+      const midRgb = await sampleCoverCenterRgb(cdp, midRect, viewport);
       expect(midRgb[0]).toBeGreaterThan(180);
       expect(midRgb[2]).toBeLessThan(80);
 
