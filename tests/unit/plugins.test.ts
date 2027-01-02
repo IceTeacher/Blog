@@ -10,7 +10,13 @@ import {
   extractPoemCharsFromMarkdown,
 } from "@modules/markdown-nodes/poem-card/render/font-collector";
 import { optimizeRawHtmlImages, rehypeImageOptimize } from "@plugins/rehype/image-optimize";
-import { buildResponsiveImageAttrs, supportsTencentCiResize } from "@utils/media/image-cdn";
+import {
+  buildResponsiveImageAttrs,
+  POST_COVER_SIZES,
+  POST_COVER_WIDTHS,
+  PROSE_IMAGE_SIZES,
+  supportsTencentCiResize,
+} from "@utils/media/image-cdn";
 import { formatAspectRatio, getMediaDimensions } from "@utils/media/dimensions";
 import { describe, expect, it } from "vitest";
 
@@ -182,6 +188,12 @@ describe("诗词字体字符收集与自定义 Rehype 插件", () => {
     expect(buildResponsiveImageAttrs("https://example.com/photo.webp", { widths: [320, 640], sizes: "280px" })).toEqual(
       { src: "https://example.com/photo.webp" },
     );
+
+    // 桌面端封面与正文图 sizes 对齐 800px 实测容器封顶宽度，避免 1x 桌面端跳过 800w 档位
+    expect(POST_COVER_WIDTHS).toContain(800);
+    expect(POST_COVER_WIDTHS).toContain(1280);
+    expect(POST_COVER_SIZES).toContain("800px");
+    expect(PROSE_IMAGE_SIZES).toContain("800px");
   });
 
   it("rehypeImageOptimize 应为腾讯云 COS 图片同步注入 data-full-width/height 供灯箱还原真实原图尺寸", async () => {

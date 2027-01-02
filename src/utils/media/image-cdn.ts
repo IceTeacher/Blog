@@ -17,13 +17,13 @@ const RASTER_EXT_RE = /\.(?:jpe?g|png|webp|bmp)$/i;
 export const CARD_COVER_WIDTHS = [320, 640] as const;
 export const CARD_COVER_SIZES = "(max-width: 767px) calc(100vw - 2rem), 280px";
 
-/** 文章详情页顶部封面响应式宽度梯度 */
+/** 文章详情页顶部封面响应式宽度梯度（1280px+ 桌面端实测封顶宽度 800px，1x 命中 800w、2x 命中 1280w） */
 export const POST_COVER_WIDTHS = [480, 800, 1280] as const;
-export const POST_COVER_SIZES = "(max-width: 767px) calc(100vw - 3rem), 840px";
+export const POST_COVER_SIZES = "(max-width: 767px) calc(100vw - 3rem), 800px";
 
-/** Markdown 正文插图响应式宽度梯度 */
+/** Markdown 正文插图响应式宽度梯度（与文章封面同处 `#post-container`，桌面端封顶宽度 800px） */
 export const PROSE_IMAGE_WIDTHS = [480, 800, 1280] as const;
-export const PROSE_IMAGE_SIZES = "(max-width: 767px) calc(100vw - 3rem), 840px";
+export const PROSE_IMAGE_SIZES = "(max-width: 767px) calc(100vw - 3rem), 800px";
 
 export interface ResponsiveImageOptions {
   widths: readonly number[];
