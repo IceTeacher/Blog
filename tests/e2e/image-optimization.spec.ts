@@ -185,3 +185,23 @@ test.describe("图片传输优化：灯箱严格单图加载、Banner 分端画�
     },
   );
 });
+
+test("分享和历史邮件保留原图，旧诗词背景仅跳转一次且主题正确", { tag: "@desktop" }, async ({ request }) => {
+  const images = path.join(REPO_ROOT, "src/assets/images");
+  for (const pathname of ["/images/banner.jpg", "/images/emails/fuwari/banner.jpg"]) {
+    const res = await request.get(pathname, { maxRedirects: 0 });
+    expect(res.status()).toBe(200);
+    expect(res.headers()["content-type"]).toBe("image/jpeg");
+    expect((await res.body()).equals(fs.readFileSync(path.join(images, "banner.jpg")))).toBe(true);
+  }
+  for (const theme of ["light", "dark"]) {
+    const base = "/poem-card/" + theme;
+    const legacy = await request.get(base + ".jpg", { maxRedirects: 0 });
+    expect(legacy.status()).toBe(301);
+    expect(legacy.headers().location).toBe(base + ".webp");
+    const res = await request.get(base + ".webp", { maxRedirects: 0 });
+    expect(res.status()).toBe(200);
+    expect(res.headers()["content-type"]).toBe("image/webp");
+    expect((await res.body()).equals(fs.readFileSync(path.join(images, "poem-card", theme + ".webp")))).toBe(true);
+  }
+});

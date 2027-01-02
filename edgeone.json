@@ -3,6 +3,10 @@
   "installCommand": "true",
   "buildCommand": "true",
   "outputDirectory": "dist",
+  "redirects": [
+    { "source": "/poem-card/light.jpg", "destination": "/poem-card/light.webp", "statusCode": 301 },
+    { "source": "/poem-card/dark.jpg", "destination": "/poem-card/dark.webp", "statusCode": 301 }
+  ],
   "headers": [
     {
       "source": "/_astro/*",

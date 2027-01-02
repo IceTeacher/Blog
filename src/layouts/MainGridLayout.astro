@@ -43,7 +43,7 @@ const {
 const hasBannerCredit = bannerConfig.enable && bannerConfig.credit.enable;
 const hasBannerLink = Boolean(bannerConfig.credit.url);
 // Why: 默认头图通过 src/assets/images/banner.jpg 走构建期分端 AVIF/WebP 编译（/_astro/* 1 年强缓存），
-// 同时保留 public/images/banner.jpg 供 OG / 邮件模板外链兼容不破图。
+// publicImages 在构建时从同一原图生成分享卡片和历史邮件所需的固定地址。
 const resolvedBannerAsset = bannerConfig.src === DEFAULT_BANNER_URL ? bannerLocalAsset : undefined;
 const BANNER_WIDTHS = [480, 768, 1080, 1344] as const;
 // Why: 文章详情页自带封面图时，Banner 已收起为 35vh 且被正文卡片覆盖，让位给 #post-cover 独占 fetchpriority="high"

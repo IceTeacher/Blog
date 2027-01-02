@@ -14,17 +14,20 @@ import {
   EDGEONE_BUILD_ARGS,
   assertEdgeoneHeaders,
   assertEdgeoneRoutes,
+  assertImageRedirects,
+  type EdgeoneRedirect,
   edgeoneChildEnv,
   findLeakedEnv,
   type EdgeoneHeaderRule,
 } from "./edgeone.ts";
 
-import { assertDistAssets } from "./verify-dist.ts";
+import { assertDistAssets, assertPublicImages } from "./verify-dist.ts";
 const rootDir = fileURLToPath(new URL("../", import.meta.url));
 const at = (...segments: string[]) => path.join(rootDir, ...segments);
 const verifyOnly = process.argv.includes("--verify-only");
 
 assertDistAssets(at("dist"));
+assertPublicImages(at("dist"));
 
 const edgeoneConfigPath = at("edgeone.json");
 if (!existsSync(edgeoneConfigPath)) {
@@ -35,6 +38,7 @@ const edgeoneConfig = JSON.parse(readFileSync(edgeoneConfigPath, "utf8")) as {
   buildCommand?: string;
   outputDirectory?: string;
   headers?: EdgeoneHeaderRule[];
+  redirects?: EdgeoneRedirect[];
 };
 if (
   edgeoneConfig.installCommand !== "true" ||
@@ -44,6 +48,7 @@ if (
   throw new Error("edgeone.json 静态直传配置异常：installCommand/buildCommand 必须为 true 且 outputDirectory 为 dist");
 }
 assertEdgeoneHeaders(edgeoneConfig.headers);
+assertImageRedirects(edgeoneConfig.redirects);
 
 if (verifyOnly) {
   console.log("[package:edgeone] --verify-only 契约校验通过：dist/ 核心产物与 edgeone.json 缓存头均符合要求。");
@@ -78,6 +83,7 @@ if (!existsSync(routesPath)) {
 assertEdgeoneRoutes(JSON.parse(readFileSync(routesPath, "utf8")));
 
 assertDistAssets(at(".edgeone", "assets"));
+assertPublicImages(at(".edgeone", "assets"));
 
 const edgeBundlePath = at(".edgeone", "edge-functions", "index.js");
 if (existsSync(edgeBundlePath)) {

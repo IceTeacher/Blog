@@ -47,6 +47,10 @@ it.each([...assets, "pagefind/pagefind-worker.js"])("缺失 %s 时应阻止部�
   rmSync(path.join(dist, file));
   expect(() => assertDistAssets(dist)).toThrow(file);
 });
+it("文章示例中的旧图片地址不应生成全站样式", () => {
+  put("_astro/text.css", ".demo{background-image:url('/poem-card/dark.jpg')}");
+  expect(() => assertDistAssets(dist)).toThrow("诗词背景");
+});
 it("阻止未指纹化的诗词字体引用", () => {
   put("_astro/text.css", "@font-face{src:url(/fonts/ChenYuluoyan.woff2)}");
   expect(() => assertDistAssets(dist)).toThrow("无指纹");

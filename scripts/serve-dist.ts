@@ -8,11 +8,16 @@
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
+import { parseArgs } from "node:util";
+import { redirectLegacyImage } from "../src/plugins/astro/image-paths.ts";
 
 const DIST_DIR = path.resolve(process.cwd(), "dist");
-const HOST = process.env.PREVIEW_HOST || "127.0.0.1";
-const PORT = Number.parseInt(process.env.PREVIEW_PORT || "4321", 10);
-
+const { values } = parseArgs({
+  args: process.argv.slice(2).filter((arg) => arg !== "--"),
+  options: { host: { type: "string" }, port: { type: "string" } },
+});
+const HOST = values.host ?? (process.env.PREVIEW_HOST || "127.0.0.1");
+const PORT = Number(values.port ?? (process.env.PREVIEW_PORT || "4321"));
 const MIME_TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "application/javascript; charset=utf-8",
@@ -40,10 +45,16 @@ const MIME_TYPES: Record<string, string> = {
  * 将请求 URL 安全映射至 dist 目录下的静态文件路径，防止路径穿越
  */
 function resolveFilePath(reqPath: string): string | null {
-  const decoded = decodeURIComponent(reqPath.split("?")[0] || "/");
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(reqPath);
+  } catch {
+    return null;
+  }
+  if (decoded.includes("\0")) return null;
   const safePath = path.normalize(decoded).replace(/^(\.\.[/\\])+/, "");
   const candidate = path.join(DIST_DIR, safePath);
-  if (!candidate.startsWith(DIST_DIR)) return null;
+  if (candidate !== DIST_DIR && !candidate.startsWith(DIST_DIR + path.sep)) return null;
 
   if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
     return candidate;
@@ -56,7 +67,9 @@ function resolveFilePath(reqPath: string): string | null {
 }
 
 const server = http.createServer((req, res) => {
-  const filePath = resolveFilePath(req.url || "/");
+  const pathname = req.url?.split("?", 1)[0] || "/";
+  if (redirectLegacyImage(pathname, res)) return;
+  const filePath = resolveFilePath(pathname);
   if (filePath) {
     const ext = path.extname(filePath).toLowerCase();
     res.writeHead(200, { "Content-Type": MIME_TYPES[ext] || "application/octet-stream" });
