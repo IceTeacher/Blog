@@ -149,8 +149,10 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
-          if [ -n "$BASE_SHA" ] && git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null && ! git diff --quiet "$BASE_SHA" HEAD -- src/modules/markdown-nodes/media src/assets/media-dimensions.json 'tests/helpers/media-*.ts' tests/helpers/e2e-fixture.ts tests/e2e/toc.spec.ts src/content/posts; then
+          # WHY：BrowserBox 容器内以 root 执行，工作区属主为宿主机 runner，需显式声明 safe.directory 避免 git 静默退出 128。
+          if [ -n "$BASE_SHA" ] && git -c safe.directory="$PWD" cat-file -e "$BASE_SHA^{commit}" && ! git -c safe.directory="$PWD" diff --quiet "$BASE_SHA" HEAD -- src/modules/markdown-nodes/media src/assets/media-dimensions.json 'tests/helpers/media-*.ts' tests/helpers/e2e-fixture.ts tests/e2e/toc.spec.ts src/content/posts; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "检测到文章或媒体相关改动，将在常规 E2E 后追加公网直连播放专项。"
           fi
       - name: Reuse public media ranges
         id: media-cache
