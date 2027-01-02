@@ -114,6 +114,7 @@ export default class Summary implements Reporter {
     this.dir = _config.projects[0]?.outputDir ?? this.dir;
   }
   onEnd(result: FullResult) {
+    if (!this.suite) return;
     const body = report(this.suite, result);
     fs.mkdirSync(this.dir, { recursive: true });
     fs.writeFileSync(path.join(this.dir, "summary.md"), body);
