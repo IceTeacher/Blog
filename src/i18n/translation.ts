@@ -1,4 +1,4 @@
-import { siteConfig } from "@config/site";
+import { siteConfig } from "@config/site/metadata";
 import type I18nKey from "./i18nKey";
 import { en } from "./languages/en";
 import { zh_CN } from "./languages/zh_CN";

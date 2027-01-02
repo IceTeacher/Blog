@@ -104,13 +104,9 @@ export function scanTestHygiene(source: string, relPath: string, literals: SiteC
 }
 
 async function extractSiteConfigLiterals(root: string): Promise<SiteConfigLiterals> {
-  try {
-    const siteSource = await fs.readFile(path.join(root, "src/config/site.ts"), "utf8");
-    const umamiWebsiteId = siteSource.match(/\bwebsiteId\s*:\s*["']([^"']+)["']/)?.[1];
-    return { umamiWebsiteId };
-  } catch {
-    return {};
-  }
+  const siteSource = await fs.readFile(path.join(root, "src/config/site/metadata.ts"), "utf8");
+  const umamiWebsiteId = siteSource.match(/\bwebsiteId\s*:\s*["']([^"']+)["']/)?.[1];
+  return { umamiWebsiteId };
 }
 
 async function collectTestFiles(dir: string): Promise<string[]> {

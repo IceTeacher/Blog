@@ -1,7 +1,7 @@
 ---
-import { LinkPresets } from "@config/nav";
-import { navBarConfig, siteConfig } from "@config/site";
-import type { LinkPreset, NavBarLink } from "@config/types";
+import { LinkPresets, navBarConfig, type LinkPreset, type NavBarLink } from "@config/navigation/navbar";
+import { themeColor } from "@config/appearance/theme";
+import { siteConfig } from "@config/site/metadata";
 import { url } from "@utils/url/links";
 import IconExternal from "~icons/fa6-solid/arrow-up-right-from-square";
 import IconHome from "~icons/material-symbols/home-outline-rounded";
@@ -60,7 +60,7 @@ const links: NavBarLink[] = navBarConfig.links.map((item: NavBarLink | LinkPrese
 
     <div class="flex items-center">
       <SiteSearch />
-      {!siteConfig.themeColor.fixed && (
+      {!themeColor.fixed && (
         <button
           type="button"
           aria-label="主题色设置"
@@ -83,6 +83,6 @@ const links: NavBarLink[] = navBarConfig.links.map((item: NavBarLink | LinkPrese
     </div>
 
     <NavMenuPanel links={links} />
-    {!siteConfig.themeColor.fixed && <HuePicker />}
+    {!themeColor.fixed && <HuePicker />}
   </nav>
 </header>

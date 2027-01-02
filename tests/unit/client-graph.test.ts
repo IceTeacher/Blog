@@ -51,7 +51,7 @@ it("路由入口的传递依赖必须保持轻量，文章过渡按需加载", (
   );
   expect(
     [...seen].filter((id) =>
-      /^(?:i18n\/|astro:content|node:|config\/(?:site|friends)|utils\/url\/links|islands\/(?:transitions\/|search\/|media\/lightbox\/|theme\/hue\/|theme\/mode\/toggle)|photoswipe)/.test(
+      /^(?:i18n\/|astro:content|node:|config\/(?!appearance\/(?:layout|theme)$)|utils\/url\/links|islands\/(?:transitions\/|search\/|media\/lightbox\/|theme\/hue\/|theme\/mode\/toggle)|photoswipe)/.test(
         id,
       ),
     ),
@@ -70,4 +70,36 @@ it("相对路径和别名的间接静态导入均可检出，类型及延迟导�
   expect([...seen]).toEqual(["islands/a", "islands/b", "utils/url/links"]);
   expect([...lazy]).toEqual(["islands/d"]);
   expect(() => inspect("islands/a", () => 'import "./a";')).toThrow("静态循环依赖");
+});
+
+it("配置只能按职责目录导入，防止旧路径或聚合入口重新出现", () => {
+  const files = [
+    "astro.config.ts",
+    ...["src", "scripts", "tests"].flatMap((dir) =>
+      fs
+        .readdirSync(dir, { recursive: true, encoding: "utf8" })
+        .filter((f) => /\.(?:ts|astro)$/.test(f))
+        .map((f) => path.posix.join(dir, f)),
+    ),
+  ];
+  const allowed = new Set(
+    files.filter((file) =>
+      /^src\/config\/(?:site|appearance|navigation|content)\/(?!index\.ts$)[\w-]+\.ts$/.test(file),
+    ),
+  );
+  const invalid = files.filter((file) => file.startsWith("src/config/") && !allowed.has(file));
+  for (const file of files) {
+    const source = fs.readFileSync(file, "utf8");
+    for (const [, spec] of source.matchAll(
+      /(?:from\s*|import\s*\(?\s*)["']((?:@config|@\/config|(?:\.\.?\/)+(?:src\/)?config)(?:\/[^"']*)?)["']/g,
+    )) {
+      // 评论和统计模块各有自己的 ./config，只有解析到站点配置目录的导入才受约束。
+      const resolved = spec!.startsWith("@")
+        ? spec!.replace(/^@\/?config/, "src/config")
+        : path.posix.join(path.posix.dirname(file), spec!);
+      if (!/^src\/config(?:\/|$)/.test(resolved)) continue;
+      if (!allowed.has(resolved.replace(/\.ts$/, "") + ".ts")) invalid.push(file + " → " + spec);
+    }
+  }
+  expect(invalid).toEqual([]);
 });

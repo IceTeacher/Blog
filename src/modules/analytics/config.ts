@@ -1,4 +1,4 @@
-import { siteConfig } from "@config/site";
+import { siteConfig } from "@config/site/metadata";
 import { isLoopbackHostname, shouldRunAnalyticsOnHost } from "./runtime/host";
 import type { AnalyticsDefaults, AnalyticsEnvInput, AnalyticsRuntimePayload, ResolvedAnalyticsConfig } from "./types";
 

@@ -1,4 +1,4 @@
-import type { LightDarkMode } from "@config/types";
+import { type LightDarkMode } from "@config/appearance/theme";
 import { getDefaultHue, getStoredHue, getStoredTheme } from "@utils/browser/preferences";
 import { handleWidgetCollapseClick } from "@islands/sidebar/widget/collapse";
 import { ensureHuePicker, ensureThemeToggle, ensureSiteSearch } from "./lazy-loader";

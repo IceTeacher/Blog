@@ -44,21 +44,21 @@
 
 ## 4. 模块边界与目录职责
 
-| 目录                                     | 职责边界                                                                                                                                       | 禁止事项                                        |
-| :--------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------- |
-| `src/config/`                            | 站点与分页（`site.ts`）、布局（`layout.ts`）、主题（`theme.ts`）、导航预设（`nav.ts`）、友链与互换信息（`friends.ts`）及配置类型（`types.ts`） | 禁止写 DOM 操作或运行时副作用                   |
-| `src/content/` & `src/content.config.ts` | Markdown 博文与 `spec` 集合 Schema 定义                                                                                                        | 禁止混入页面或 UI 组件                          |
-| `src/assets/`                            | 构建期静态媒体与清单资产（`images/`、`fonts/`、`media-dimensions.json`）                                                                       | 禁止存放无需构建管线处理的公开静态文件          |
-| `src/styles/`                            | CSS 分层（`tokens`/`base`/`components`/`prose`/`image-shimmer`/`transitions`/`code-fonts`）                                                    | 禁止写 Twikoo 或自定义节点私有样式              |
-| `src/layouts/`                           | `BaseLayout.astro`、`MainGridLayout.astro` 页面骨架                                                                                            | 禁止堆积业务脚本与第三方库初始化                |
-| `src/components/`                        | 纯静态 Astro UI 组件（按 `layout/post/archive/sidebar/friends/ui` 分域）                                                                       | 禁止直接操作全局 `window` 状态                  |
-| `src/islands/`                           | 原生 Web Components 客户端群岛与路由过渡协调器                                                                                                 | 必须遵循按需加载与 `disconnectedCallback` 清理  |
-| `src/modules/analytics/`                 | 完全解耦的站点统计子系统（配置校验 + `runtime/` 共享空闲调度与跨切页持久化 + `providers/` Umami 与 Web Vitals）                                | 禁止侵入 `BaseLayout.astro` 写内联统计代码      |
-| `src/modules/comments/`                  | 完全解耦的评论子系统（通用契约 + `twikoo/` 模板/配置/`runtime/`/`styles/` 适配器）                                                             | 禁止反向依赖 `astro:content` 或文章实体类型     |
-| `src/modules/markdown-nodes/`            | 独立自定义 Markdown 渲染节点模块（`admonition`/`github-card`/`poem-card`/`media`，各节点按 `render`/`runtime`/`styles` 分层）                  | 禁止在正文手写无尺寸约束的裸 HTML 图片/视频网格 |
-| `src/plugins/`                           | Remark / Rehype / Expressive Code / 诗词字体子集化 Astro & Vite 插件                                                                           | 必须是确定性构建，禁止依赖执行顺序巧合          |
-| `src/utils/`                             | 内容、媒体、URL 纯函数与独立的浏览器工具                                                                                                       | 禁止耦合具体页面组件                            |
-| `scripts/`                               | Node 原生可执行的 TypeScript 门禁与研发辅助脚本                                                                                                | 禁止使用不可擦除的私有 TS 运行时语法            |
+| 目录                                     | 职责边界                                                                                                                      | 禁止事项                                        |
+| :--------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------- |
+| `src/config/`                            | 站点与个人资料（`site/`）、导航与友链（`navigation/`）、外观（`appearance/`）、文章及代码展示（`content/`），类型就近维护     | 禁止写 DOM 操作或运行时副作用                   |
+| `src/content/` & `src/content.config.ts` | Markdown 博文与 `spec` 集合 Schema 定义                                                                                       | 禁止混入页面或 UI 组件                          |
+| `src/assets/`                            | 构建期静态媒体与清单资产（`images/`、`fonts/`、`media-dimensions.json`）                                                      | 禁止存放无需构建管线处理的公开静态文件          |
+| `src/styles/`                            | CSS 分层（`tokens`/`base`/`components`/`prose`/`image-shimmer`/`transitions`/`code-fonts`）                                   | 禁止写 Twikoo 或自定义节点私有样式              |
+| `src/layouts/`                           | `BaseLayout.astro`、`MainGridLayout.astro` 页面骨架                                                                           | 禁止堆积业务脚本与第三方库初始化                |
+| `src/components/`                        | 纯静态 Astro UI 组件（按 `layout/post/archive/sidebar/friends/ui` 分域）                                                      | 禁止直接操作全局 `window` 状态                  |
+| `src/islands/`                           | 原生 Web Components 客户端群岛与路由过渡协调器                                                                                | 必须遵循按需加载与 `disconnectedCallback` 清理  |
+| `src/modules/analytics/`                 | 完全解耦的站点统计子系统（配置校验 + `runtime/` 共享空闲调度与跨切页持久化 + `providers/` Umami 与 Web Vitals）               | 禁止侵入 `BaseLayout.astro` 写内联统计代码      |
+| `src/modules/comments/`                  | 完全解耦的评论子系统（通用契约 + `twikoo/` 模板/配置/`runtime/`/`styles/` 适配器）                                            | 禁止反向依赖 `astro:content` 或文章实体类型     |
+| `src/modules/markdown-nodes/`            | 独立自定义 Markdown 渲染节点模块（`admonition`/`github-card`/`poem-card`/`media`，各节点按 `render`/`runtime`/`styles` 分层） | 禁止在正文手写无尺寸约束的裸 HTML 图片/视频网格 |
+| `src/plugins/`                           | Remark / Rehype / Expressive Code / 诗词字体子集化 Astro & Vite 插件                                                          | 必须是确定性构建，禁止依赖执行顺序巧合          |
+| `src/utils/`                             | 内容、媒体、URL 纯函数与独立的浏览器工具                                                                                      | 禁止耦合具体页面组件                            |
+| `scripts/`                               | Node 原生可执行的 TypeScript 门禁与研发辅助脚本                                                                               | 禁止使用不可擦除的私有 TS 运行时语法            |
 
 ## 5. 测试与验收门禁流程
 

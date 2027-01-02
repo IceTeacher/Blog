@@ -15,7 +15,7 @@ import remarkGithubAdmonitionsToDirectives from "remark-github-admonitions-to-di
 import remarkMath from "remark-math";
 import remarkSectionize from "remark-sectionize";
 import Icons from "unplugin-icons/vite";
-import { expressiveCodeConfig } from "./src/config/site";
+import { expressiveCodeConfig } from "./src/config/content/expressive-code";
 import { pluginCustomCopyButton } from "./src/plugins/expressive-code/custom-copy-button";
 import { pluginLanguageBadge } from "./src/plugins/expressive-code/language-badge";
 import { markdownNodeComponents } from "./src/modules/markdown-nodes/components";

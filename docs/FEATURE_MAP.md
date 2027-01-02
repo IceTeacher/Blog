@@ -29,4 +29,4 @@
 | 归档筛选           | 进入 `/archive/` → 点击分类或标签              | `<archive-filter>`、`?tag=` / `?category=`     | URL 查询参数与展示条目严格一致，切换流畅无残留节点                          |
 | 站内搜索           | 点击搜索触发器输入关键词                       | `<site-search>`、`[data-search-results]`       | 命中时展示可点击结果，无命中时返回明确空态且零 Worker 报错                  |
 | 文章详情与跨页过渡 | 首页点击任一文章封面/标题进入 `/posts/<slug>/` | `<table-of-contents>`、代码块复制按钮、评论区  | 封面过渡平滑、TOC 滚动高亮准确、代码复制反馈有效、滚动至视口才懒加载 Twikoo |
-| 友链与关于页       | 进入 `/friends/` 与 `/about/`                  | 友链卡片与本站互换信息区块                     | 友链数量与 `src/config/friends.ts` 同源一致，无破图或越界排版               |
+| 友链与关于页       | 进入 `/friends/` 与 `/about/`                  | 友链卡片与本站互换信息区块                     | 友链数量与 `src/config/navigation/friends.ts` 同源一致，无破图或越界排版    |

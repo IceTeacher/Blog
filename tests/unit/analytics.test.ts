@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { siteConfig } from "@config/site";
+import { siteConfig } from "@config/site/metadata";
 import {
   deriveUmamiApiEndpoint,
   isLoopbackHostname,
@@ -166,11 +166,11 @@ describe("Web Vitals 桥接器纯函数与布局解耦契约", () => {
     expect(content).toContain("<AnalyticsHead");
   });
 
-  it("统计客户端运行时入口不得依赖服务端 config.ts 或 @config/site，防止构建期配置泄漏至首屏 JS", () => {
+  it("统计客户端运行时入口不得依赖服务端 config.ts 或站点配置，防止构建期配置泄漏至首屏 JS", () => {
     const clientPath = path.resolve(process.cwd(), "src/modules/analytics/runtime/client.ts");
     const clientContent = fs.readFileSync(clientPath, "utf-8");
 
     expect(clientContent).not.toContain("../config");
-    expect(clientContent).not.toContain("@config/site");
+    expect(clientContent).not.toContain("@config/");
   });
 });
