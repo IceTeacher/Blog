@@ -1,7 +1,7 @@
 import rss from "@astrojs/rss";
 import { siteConfig } from "@config/site";
-import { getSortedPosts } from "@utils/content-utils";
-import { getPostUrlBySlug } from "@utils/url-utils";
+import { getSortedPosts } from "@utils/content/posts";
+import { getPostUrlBySlug } from "@utils/url/links";
 import type { APIContext } from "astro";
 import MarkdownIt from "markdown-it";
 import sanitizeHtml from "sanitize-html";

@@ -9,8 +9,8 @@ import {
   parseAspectRatio,
 } from "@modules/markdown-nodes/media/render/sizing";
 import { VideoComponent } from "@modules/markdown-nodes/media/render/video";
-import { optimizeRawHtmlImages, rehypeImageOptimize } from "@plugins/rehype-image-optimize";
-import { parseDirectiveNode } from "@plugins/remark-directive-rehype";
+import { optimizeRawHtmlImages, rehypeImageOptimize } from "@plugins/rehype/image-optimize";
+import { parseDirectiveNode } from "@plugins/remark/directive-rehype";
 import rehypeComponents from "rehype-components";
 import remarkDirective from "remark-directive";
 import { describe, expect, it } from "vitest";

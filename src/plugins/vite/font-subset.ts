@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import subsetFont from "subset-font";
-import { collectPoemCharsFromDir } from "../modules/markdown-nodes/poem-card/render/font-collector";
+import { collectPoemCharsFromDir } from "../../modules/markdown-nodes/poem-card/render/font-collector";
 
 export interface FontSubsetOptions {
   /** 源 TTF 字体路径（放在 src/assets/fonts 下，避免 9MB 原字体被直接拷入 dist/） */

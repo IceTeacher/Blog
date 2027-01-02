@@ -1,4 +1,4 @@
-import { resolveActiveHeadingRange } from "@utils/toc-utils";
+import { resolveActiveHeadingRange } from "@utils/content/toc";
 import { describe, expect, it } from "vitest";
 
 describe("resolveActiveHeadingRange 目录激活区间解析", () => {

@@ -1,4 +1,4 @@
-import { loadPagefindEngine, type PagefindSearchEngine, type SearchResultItem } from "./pagefind-worker-client";
+import { loadPagefindEngine, type PagefindSearchEngine, type SearchResultItem } from "@islands/search/pagefind/engine";
 
 export type { SearchResultItem };
 

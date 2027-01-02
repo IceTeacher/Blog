@@ -1,6 +1,6 @@
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
-import { joinUrl, pathsEqual, url } from "./path-utils";
+import { joinUrl, pathsEqual, url } from "@utils/url/path";
 
 export { joinUrl, pathsEqual, url };
 

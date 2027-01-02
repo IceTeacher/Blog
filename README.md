@@ -50,7 +50,6 @@
 │   ├── assets/                  # 构建期处理的静态资产（头像、诗词字体源、图片尺寸清单）
 │   ├── components/              # 纯静态 Astro UI 组件（按 layout/post/archive/sidebar/friends/ui 分域）
 │   ├── config/                  # 站点、导航、友链、个人资料与类型配置中心
-│   ├── constants/               # 全局布局尺寸与主题模式常量
 │   ├── content/                 # Markdown 博文（posts/）与独立页面内容（spec/）
 │   ├── i18n/                    # 多语言文案字典
 │   ├── islands/                 # 原生 Web Components 客户端交互群岛与路由过渡协调器

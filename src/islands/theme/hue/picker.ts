@@ -1,4 +1,4 @@
-import { applyHueToDocument, clampHue, getDefaultHue, getStoredHue, setHue } from "@utils/setting-utils";
+import { applyHueToDocument, clampHue, getDefaultHue, getStoredHue, setHue } from "@utils/browser/preferences";
 
 /**
  * 主题色相调节群岛（原生 Web Component，实时同步 `--hue` 并持久化至 localStorage）

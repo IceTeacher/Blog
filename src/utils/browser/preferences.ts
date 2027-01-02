@@ -1,5 +1,5 @@
 import type { LightDarkMode } from "@config/types";
-import { AUTO_MODE, DARK_MODE, DEFAULT_THEME, LIGHT_MODE } from "@constants/layout";
+import { AUTO_MODE, DARK_MODE, DEFAULT_THEME, LIGHT_MODE } from "@config/theme";
 
 const THEME_STORAGE_KEY = "theme";
 const HUE_STORAGE_KEY = "hue";

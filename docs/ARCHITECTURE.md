@@ -35,7 +35,7 @@ flowchart TD
 
 - `posts`：`src/content/posts/**/*.md`
   - **稳定 Slug 生成**：基于 `github-slugger` 规则将文件名归一化为稳定 `entry.id`（小写化、保留中文字符、空格转连字符），确保所有文章路由 `/posts/<slug>/` 与线上评论索引路径 `/posts/<slug>` 长期稳定。
-  - **按需样式与节点注入**：构建期通过 `src/modules/markdown-nodes/detect.ts` 单趟扫描正文特征，经 `MarkdownNodeStyles.astro` 在 `<head>` 按需注入 `katex.min.css`、`code-fonts.css` 及各自定义节点私有样式，零无用渲染阻塞 CSS。
+  - **按需样式与节点注入**：构建期通过 `src/modules/markdown-nodes/detect.ts` 单趟扫描正文特征，经 `MarkdownNodeStyles.astro` 在 `<head>` 按需注入 `katex.min.css`、`src/styles/typography/code-fonts.css` 及各自定义节点私有样式，零无用渲染阻塞 CSS。
 - `spec`：`src/content/spec/about.md`（独立页面 Markdown 内容源）。
 
 ### 2.2 统一配置中心 (`src/config/`) 与媒体清单 (`src/assets/`)
@@ -56,26 +56,26 @@ flowchart TD
 @layer theme, base, components, utilities, prose, comments;
 ```
 
-1. **`src/styles/tokens.css`**：
+1. **`src/styles/foundation/tokens.css`**：
    - 基于 OKLCH 色彩空间定义全站语义令牌（`--hue`、`--primary`、`--page-bg`、`--card-bg`、`--btn-*`、`--toc-*`、`--admonitions-color-*` 等）及亮/暗双模态映射（`:root` 与 `:root.dark`）。
    - 在 `src/styles/global.css` 中通过 `@custom-variant dark (&:where(.dark, .dark *));` 与 `@theme` 注册显式深色变体与字体栈。
-2. **`src/styles/base.css`**：全局文本选区高亮、标准 CSS 细滚动条样式与无闪烁基础排版。
-3. **`src/styles/components.css`**：封装 `.card-base`、`.btn-plain`、`.btn-regular`、`.btn-card`、`.expand-animation`、`.float-panel`、`.dash-line`、`.text-90/75/50/30/25`、`.meta-icon` 等高频视觉原语。
-4. **`src/styles/prose.css` + `src/modules/markdown-nodes/*/styles/index.css`**：
+2. **`src/styles/foundation/base.css`**：全局文本选区高亮、标准 CSS 细滚动条样式与无闪烁基础排版。
+3. **`src/styles/components/primitives.css`**：封装 `.card-base`、`.btn-plain`、`.btn-regular`、`.btn-card`、`.expand-animation`、`.float-panel`、`.dash-line`、`.text-90/75/50/30/25`、`.meta-icon` 等高频视觉原语。
+4. **`src/styles/typography/prose.css` + `src/modules/markdown-nodes/*/styles/index.css`**：
    - `prose.css` 仅在含 Markdown 正文的页面引入，各自定义节点私有样式由 `MarkdownNodeStyles.astro` 按需注入。
-5. **`src/styles/image-shimmer.css` + `transitions.css`**：图片加载微光骨架屏、`<ClientRouter />` 共享元素视图过渡、`onload-animation` 错峰入场及 `prefers-reduced-motion` 无障碍降级。
+5. **`src/styles/components/image-shimmer.css` + `src/styles/motion/transitions.css`**：图片加载微光骨架屏、`<ClientRouter />` 共享元素视图过渡、`onload-animation` 错峰入场及 `prefers-reduced-motion` 无障碍降级。
 6. **规范类名门禁**：通过 `scripts/check-tailwind-canonical.ts` 直接调用 Tailwind v4 官方 `canonicalizeCandidates` API，确保全仓始终使用标准 v4 工具类写法，并配合 `oxfmt` 的 `sortTailwindcss` 自动保持类名顺序一致。
 
 ---
 
 ## 4. 路由过渡与原地壳层协调（`<ClientRouter />`）
 
-`src/islands/router-bridge.ts` 作为幂等单例协调器，统一接管客户端导航与滚动驱动状态：
+`src/islands/runtime/router/bridge.ts` 作为幂等单例协调器，统一接管客户端导航与滚动驱动状态：
 
 1. **同壳层原地换页（In-Place Shell Swap）**：
    - 在 `MainGridLayout` 页面之间切换时，实时保留顶部导航栏、Banner 横幅、左侧个人资料栏与主栅格 DOM 实例，仅原子替换 `#content-wrapper` 与 `#toc`；
    - 彻底避免顶栏重挂载触发的入场动画闪烁与头图重复解码，并让首页（`65vh`）与内页（`35vh`）Banner 通过 GPU 合成层平滑伸缩。
-2. **文章共享元素视图过渡（`cover-transition.ts` + `post-transition-animations.ts`）**：
+2. **文章共享元素视图过渡（`src/islands/transitions/post/controller.ts` + `src/islands/transitions/animations/controller.ts`）**：
    - 在列表卡片与文章详情页之间按 `slug` 动态配对 `cover`、`title`、`meta` 共享元素；
    - 桌面端通过离屏 Canvas 零回流测宽判断标题折行数一致性，移动端自动退化为单封面主视觉飞行，配合 WAAPI 同步驱动壳层视差与兄弟卡片错峰退让。
 3. **主题防闪烁与浮层清理**：
@@ -88,21 +88,21 @@ flowchart TD
 
 全站遵循 **“首屏零框架运行时 + 交互按需激活”** 原则：
 
-| 群岛 / 模块        | 实现载体                             | 加载时机                                                         | 预估体积 (gzip)           |
-| :----------------- | :----------------------------------- | :--------------------------------------------------------------- | :------------------------ |
-| 主题防闪烁引导     | `<head>` 内联同步脚本                | 首次 HTML 绘制前                                                 | ~0.4 KB                   |
-| 路由与视图过渡协调 | `src/islands/router-bridge.ts`       | ClientRouter 生命周期                                            | ~3.5 KB                   |
-| 亮暗模式切换       | `<theme-toggle>` Custom Element      | 随顶栏模块加载                                                   | ~0.7 KB                   |
-| 主题色相调节       | `<hue-picker>` Custom Element        | 随顶栏模块加载                                                   | ~0.6 KB                   |
-| 侧边栏折叠展开     | `<widget-collapse>` Custom Element   | 存在折叠项时激活                                                 | ~0.3 KB                   |
-| 归档筛选增强       | `<archive-filter>` Custom Element    | 仅 `/archive/` 页加载                                            | ~0.8 KB                   |
-| 站内全文搜索       | `<site-search>` Custom Element       | 首次聚焦/点击时直连 `pagefind-worker.js`（Dedicated Web Worker） | 首屏 0 KB（主线程零引擎） |
-| 站点统计           | `src/modules/analytics/`             | Umami 在 `window.load` 后空闲异步激活 + 主线程 Web Vitals 桥接   | 首屏 0 ms 争抢            |
-| 文章目录高亮       | `<table-of-contents>` Custom Element | 仅文章详情页加载                                                 | ~1.2 KB                   |
-| 图片灯箱           | `src/islands/image-lightbox.ts`      | 含图文章页首次点击图片时动态 `import('photoswipe/lightbox')`     | 首屏 0 KB（按需加载）     |
-| GitHub 卡片        | `<github-repo-card>` Custom Element  | 含卡片文章页经共享单例 IO 进入视口时按需拉取并缓存               | ~0.8 KB                   |
-| 展示型视频         | `<media-video>` Custom Element       | 仅 `::video{preset="showcase"}` 按需激活视口播停控制             | ~0.5 KB                   |
-| Twikoo 评论        | `<twikoo-comments>` Custom Element   | 含评论页距离视口 `300px` 时懒加载远程脚本                        | 按需加载                  |
+| 群岛 / 模块        | 实现载体                                   | 加载时机                                                         | 预估体积 (gzip)           |
+| :----------------- | :----------------------------------------- | :--------------------------------------------------------------- | :------------------------ |
+| 主题防闪烁引导     | `<head>` 内联同步脚本                      | 首次 HTML 绘制前                                                 | ~0.4 KB                   |
+| 路由与视图过渡协调 | `src/islands/runtime/router/bridge.ts`     | ClientRouter 生命周期                                            | ~3.5 KB                   |
+| 亮暗模式切换       | `<theme-toggle>` Custom Element            | 随顶栏模块加载                                                   | ~0.7 KB                   |
+| 主题色相调节       | `<hue-picker>` Custom Element              | 随顶栏模块加载                                                   | ~0.6 KB                   |
+| 侧边栏折叠展开     | `<widget-collapse>` Custom Element         | 存在折叠项时激活                                                 | ~0.3 KB                   |
+| 归档筛选增强       | `<archive-filter>` Custom Element          | 仅 `/archive/` 页加载                                            | ~0.8 KB                   |
+| 站内全文搜索       | `<site-search>` Custom Element             | 首次聚焦/点击时直连 `pagefind-worker.js`（Dedicated Web Worker） | 首屏 0 KB（主线程零引擎） |
+| 站点统计           | `src/modules/analytics/`                   | Umami 在 `window.load` 后空闲异步激活 + 主线程 Web Vitals 桥接   | 首屏 0 ms 争抢            |
+| 文章目录高亮       | `<table-of-contents>` Custom Element       | 仅文章详情页加载                                                 | ~1.2 KB                   |
+| 图片灯箱           | `src/islands/media/lightbox/controller.ts` | 含图文章页首次点击图片时动态 `import('photoswipe/lightbox')`     | 首屏 0 KB（按需加载）     |
+| GitHub 卡片        | `<github-repo-card>` Custom Element        | 含卡片文章页经共享单例 IO 进入视口时按需拉取并缓存               | ~0.8 KB                   |
+| 展示型视频         | `<media-video>` Custom Element             | 仅 `::video{preset="showcase"}` 按需激活视口播停控制             | ~0.5 KB                   |
+| Twikoo 评论        | `<twikoo-comments>` Custom Element         | 含评论页距离视口 `300px` 时懒加载远程脚本                        | 按需加载                  |
 
 ---
 
@@ -152,7 +152,7 @@ src/modules/analytics/
 
 ## 7. 构建期专项工程能力
 
-1. **确定性诗词字体子集化（`src/plugins/vite-plugin-font-subset.ts`）**：
+1. **确定性诗词字体子集化（`src/plugins/vite/font-subset.ts`）**：
    - 原始字体存放于 `src/assets/fonts/ChenYuluoyan.ttf`，避免数 MB 完整字体进入公开目录；
    - 构建期确定性扫描 `src/content/posts/**/*.md` 中全部 `:::poem` 指令的标题、作者与正文字符，通过 `subset-font` 生成几 KB 级别的 `ChenYuluoyan.woff2` 输出至 `dist/fonts/`（开发模式下通过 Vite 中间件内存直供）。
 2. **全套 SEO 与结构化数据**：

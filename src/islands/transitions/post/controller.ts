@@ -1,11 +1,11 @@
-import { getBannerBaseHeightPx } from "@constants/layout";
+import { getBannerBaseHeightPx } from "@config/layout";
 import type { TransitionBeforePreparationEvent, TransitionBeforeSwapEvent } from "astro:transitions/client";
 import {
   cancelPostLiftAnimations,
   measureBannerInnerDeltaY,
   readPostVtDurationMs,
   startPostLiftAnimations,
-} from "./post-transition-animations";
+} from "@islands/transitions/animations/controller";
 
 /**
  * 文章共享元素视图过渡配对编排器（列表页 ↔ 文章详情页）

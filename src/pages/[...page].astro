@@ -1,9 +1,9 @@
 ---
 import PostPage from "@components/post/PostPage.astro";
 import Pagination from "@components/ui/Pagination.astro";
-import { PAGE_SIZE } from "@constants/layout";
+import { PAGE_SIZE } from "@config/site";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
-import { getSortedPosts } from "@utils/content-utils";
+import { getSortedPosts } from "@utils/content/posts";
 import type { GetStaticPaths } from "astro";
 
 export const getStaticPaths = (async ({ paginate }) => {

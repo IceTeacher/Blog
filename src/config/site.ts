@@ -88,3 +88,6 @@ export const licenseConfig: LicenseConfig = {
 export const expressiveCodeConfig = {
   theme: "github-dark",
 } as const;
+
+/** 每页展示的文章数，供分页和测试同源使用。 */
+export const PAGE_SIZE = 8;

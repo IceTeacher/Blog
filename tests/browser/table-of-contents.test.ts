@@ -1,4 +1,4 @@
-import { registerTableOfContents } from "@islands/table-of-contents";
+import { registerTableOfContents } from "@islands/sidebar/toc/element";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 

@@ -1,8 +1,8 @@
 import { type CollectionEntry, getCollection } from "astro:content";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
-import type { ArchivePostItem } from "@utils/archive-utils";
-import { getCategoryUrl } from "@utils/url-utils";
+import type { ArchivePostItem } from "@utils/content/archive";
+import { getCategoryUrl } from "@utils/url/links";
 
 /**
  * 含上下篇导航信息的增强文章条目

@@ -2,9 +2,9 @@
 import path from "node:path";
 import type { ImageMetadata } from "astro";
 import { Image, Picture } from "astro:assets";
-import { buildResponsiveImageAttrs } from "@utils/image-cdn";
-import { getMediaDimensions } from "@utils/media-dimensions";
-import { url } from "@utils/url-utils";
+import { buildResponsiveImageAttrs } from "@utils/media/image-cdn";
+import { getMediaDimensions } from "@utils/media/dimensions";
+import { url } from "@utils/url/links";
 
 interface Props {
   id?: string;

@@ -14,8 +14,8 @@
     monospace;
 }
 
-@import "./tokens.css";
-@import "./base.css";
-@import "./components.css";
-@import "./image-shimmer.css";
-@import "./transitions.css";
+@import "./foundation/tokens.css";
+@import "./foundation/base.css";
+@import "./components/primitives.css";
+@import "./components/image-shimmer.css";
+@import "./motion/transitions.css";

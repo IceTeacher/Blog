@@ -6,7 +6,7 @@ import {
   BANNER_MAX_HEIGHT_PX,
   getBannerBaseHeightPx,
   getBannerExtendOffsetPx,
-} from "@constants/layout";
+} from "@config/layout";
 import {
   DEFAULT_TWIKOO_VERSION,
   resolveTwikooConfig,
@@ -14,9 +14,9 @@ import {
   resolveTwikooVersion,
   twikooConfig,
 } from "@modules/comments/twikoo/config";
-import { formatDateToMMDD, formatDateToYYYYMMDD } from "@utils/date-utils";
+import { formatDateToMMDD, formatDateToYYYYMMDD } from "@utils/content/date";
 import { hasMathSyntax } from "@modules/markdown-nodes/detect";
-import { clampHue } from "@utils/setting-utils";
+import { clampHue } from "@utils/browser/preferences";
 import {
   extractDisplayHost,
   getCategoryUrl,
@@ -25,7 +25,7 @@ import {
   getTagUrl,
   pathsEqual,
   toAbsoluteUrl,
-} from "@utils/url-utils";
+} from "@utils/url/links";
 import { describe, expect, it } from "vitest";
 
 describe("URL 与历史路径兼容性工具", () => {

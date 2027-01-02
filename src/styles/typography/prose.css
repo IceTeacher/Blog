@@ -1,5 +1,5 @@
 @layer theme, base, components, utilities, prose, comments;
-@reference "./global.css";
+@reference "../global.css";
 @plugin "@tailwindcss/typography";
 /* Why: 仅在此 Markdown 专属样式入口触发 `.prose` / `.dark:prose-invert` 工具类生成并显式置于 layer(utilities)，
    避免打进首页/归档/友链全局 CSS，同时保持 @layer prose 覆盖优先级高于 @layer utilities */

@@ -1,10 +1,4 @@
 /**
- * 浏览器 DOM 与剪贴板公共辅助函数
- *
- * Why: 浮层点击外部关闭、代码/友链一键复制等功能在多处复用，统一收敛并做好降级处理。
- */
-
-/**
  * 将文本安全写入剪贴板，优先使用 Clipboard API，并在受限上下文下回退 execCommand
  */
 export async function copyTextToClipboard(text: string): Promise<boolean> {
@@ -31,5 +25,3 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
     document.body.removeChild(textarea);
   }
 }
-
-export { registerClickOutsideCloser } from "./click-outside";

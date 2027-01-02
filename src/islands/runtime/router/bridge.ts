@@ -4,17 +4,17 @@ import {
   NAVBAR_HEIGHT_PX,
   getBannerBaseHeightPx,
   getBannerExtendOffsetPx,
-} from "@constants/layout";
-import { registerClickOutsideCloser } from "@utils/click-outside";
-import { applyHueToDocument, applyThemeToDocument, getStoredHue, getStoredTheme } from "@utils/setting-utils";
-import { pathsEqual, url } from "@utils/path-utils";
+} from "@config/layout";
+import { registerClickOutsideCloser } from "@utils/browser/click-outside";
+import { applyHueToDocument, applyThemeToDocument, getStoredHue, getStoredTheme } from "@utils/browser/preferences";
+import { pathsEqual, url } from "@utils/url/path";
 import {
   type TransitionBeforePreparationEvent,
   type TransitionBeforeSwapEvent,
   swapFunctions,
 } from "astro:transitions/client";
-import { initImageLoader, syncImagesInRoot } from "./image-loader";
-import { initLazyControls } from "./lazy-controls";
+import { initImageLoader, syncImagesInRoot } from "@islands/media/loading/loader";
+import { initLazyControls } from "@islands/runtime/interaction/delegation";
 
 /**
  * 全局路由过渡与滚动状态协调器（基于 Astro 7 `<ClientRouter />` 官方生命周期）
@@ -31,7 +31,7 @@ import { initLazyControls } from "./lazy-controls";
 
 const BRIDGE_KEY = "__rainafterRouterBridgeInitialized";
 
-type CoverTransitionModule = typeof import("./cover-transition");
+type CoverTransitionModule = typeof import("@islands/transitions/post/controller");
 
 let coverTransitionModule: CoverTransitionModule | null = null;
 let coverTransitionPromise: Promise<CoverTransitionModule | null> | null = null;
@@ -42,7 +42,7 @@ let navigationSeq = 0;
  */
 function loadCoverTransition(): Promise<CoverTransitionModule | null> {
   if (coverTransitionModule) return Promise.resolve(coverTransitionModule);
-  coverTransitionPromise ??= import("./cover-transition")
+  coverTransitionPromise ??= import("@islands/transitions/post/controller")
     .then((mod) => {
       coverTransitionModule = mod;
       return mod;
