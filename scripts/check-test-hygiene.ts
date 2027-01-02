@@ -53,7 +53,10 @@ export function scanTestHygiene(source: string, relPath: string, literals: SiteC
     if (OPT_OUT_RE.test(line)) continue;
     const lineNo = i + 1;
 
-    if (relPath.startsWith("tests/e2e/") && (/\.newContext\s*\(/.test(line) || unsafeRoutes.has(lineNo))) {
+    if (
+      relPath.startsWith("tests/e2e/") &&
+      (/(?:\.newContext|\bbrowser\.newPage)\s*\(/.test(line) || unsafeRoutes.has(lineNo))
+    ) {
       violations.push({
         file: relPath,
         line: lineNo,

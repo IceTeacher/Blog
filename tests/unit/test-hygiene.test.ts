@@ -93,6 +93,7 @@ it("拦截宽泛网络替换与绕过公共上下文的用例", () => {
     'page.route("**/*", handler)',
     'page.route(\n  "**/*", handler)',
     "browser.newContext()",
+    "browser.newPage()",
     "page.route(/^https?:... (?!127)/, handler)",
   ]) {
     expect(scanTestHygiene(line, "tests/e2e/example.spec.ts", {}).map((v) => v.rule)).toContain("unsafe-routing");
