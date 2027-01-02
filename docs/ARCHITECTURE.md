@@ -155,7 +155,7 @@ src/modules/analytics/
 
 1. **确定性诗词字体子集化（`src/plugins/vite/font-subset.ts`）**：
    - 原始字体存放于 `src/assets/fonts/ChenYuluoyan.ttf`，避免数 MB 完整字体进入公开目录；
-   - 构建期确定性扫描 `src/content/posts/**/*.md` 中全部 `:::poem` 指令的标题、作者与正文字符，通过 `subset-font` 生成几 KB 级别的 `ChenYuluoyan.woff2` 输出至 `dist/fonts/`（开发模式下通过 Vite 中间件内存直供）。
+   - 构建期确定性扫描 `src/content/posts/**/*.md` 中全部 `:::poem` 指令的标题、作者与正文字符，通过 `subset-font` 生成 WOFF2 子集。生产构建在 Vite 计算样式指纹前解析字体依赖，字形变化时字体和 CSS 同步更新。`dist/fonts/` 保留部署探测用的兼容副本。
 2. **全套 SEO 与结构化数据**：
    - 全站标准 `<link rel="canonical">`（严格遵循 `trailingSlash: "always"`）；
    - 完整 OpenGraph 与 Twitter Cards 元数据；
