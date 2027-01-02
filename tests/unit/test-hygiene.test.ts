@@ -75,3 +75,16 @@ describe("check-test-hygiene 测试与易变配置解耦守卫", () => {
     }
   });
 });
+
+it("拦截归档标题和文章 slug 字面量，允许动态选文", () => {
+  const sample = [
+    'const path=encodeURI("/posts/指定标题/");',
+    'page.locator("a[data-archive-post]", {hasText:"具体文章"});',
+    'page.locator("a[data-archive-post]", {hasText:post.title});',
+    "page.locator('a[href^=\"/posts/\"]');",
+  ].join("\n");
+  expect(scanTestHygiene(sample, "tests/e2e/sample.spec.ts", {}).map((v) => [v.line, v.rule])).toEqual([
+    [1, "hardcoded-post"],
+    [2, "hardcoded-post"],
+  ]);
+});

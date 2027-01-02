@@ -15,6 +15,7 @@ export interface TestHygieneViolation {
   rule:
     | "hardcoded-friend-count"
     | "hardcoded-article-count"
+    | "hardcoded-post"
     | "hardcoded-analytics-id"
     | "direct-playwright-import"
     | "forbid-networkidle";
@@ -30,6 +31,7 @@ const FRIEND_COUNT_RE =
   /\bexpect\s*\(\s*friendLinks(?:\.length)?\s*\)\s*\.\s*(?:toHaveLength|toBe|toEqual)\s*\(\s*([1-9]\d*)\s*\)/;
 const ARTICLE_COUNT_RE = /#main-content\s+article[\s\S]{0,80}\.toHaveCount\s*\(\s*([1-9]\d*)\s*\)/;
 const DIRECT_PLAYWRIGHT_TEST_IMPORT_RE = /^\s*import\s+\{[^}]*\btest\b[^}]*\}\s+from\s+["']@playwright\/test["']/;
+const POST_LITERAL_RE = /["'`]\/posts\/[^\s/"'`$*?]+\/["'`]|data-archive-post.*hasText:\s*["'][^"']+["']/;
 const NETWORK_IDLE_WAIT_RE = /waitUntil\s*:\s*["']networkidle["']/;
 
 /**
@@ -80,6 +82,14 @@ export function scanTestHygiene(source: string, relPath: string, literals: SiteC
       });
     }
 
+    if (relPath.startsWith("tests/e2e/") && POST_LITERAL_RE.test(line)) {
+      violations.push({
+        file: relPath,
+        line: lineNo,
+        rule: "hardcoded-post",
+        message: "请按正文特征选取已发布文章，并通过归档链接进入。",
+      });
+    }
     if (relPath.startsWith("tests/e2e/") && NETWORK_IDLE_WAIT_RE.test(line)) {
       violations.push({
         file: relPath,

@@ -22,6 +22,7 @@ export default defineConfig({
   projects: [
     {
       name: "desktop-chromium",
+      grepInvert: /@mobile\b/,
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 1440, height: 900 },
@@ -29,6 +30,7 @@ export default defineConfig({
     },
     {
       name: "mobile-chromium",
+      grepInvert: /@desktop\b/,
       use: {
         ...devices["Pixel 7"],
         viewport: { width: 390, height: 844 },
@@ -36,6 +38,7 @@ export default defineConfig({
     },
     {
       name: "desktop-firefox",
+      grepInvert: /@mobile|@chromium\b/,
       use: {
         ...devices["Desktop Firefox"],
         viewport: { width: 1440, height: 900 },
@@ -43,6 +46,7 @@ export default defineConfig({
     },
     {
       name: "mobile-firefox",
+      grepInvert: /@desktop|@chromium\b/,
       use: {
         ...devices["Desktop Firefox"],
         viewport: { width: 390, height: 844 },
@@ -52,6 +56,7 @@ export default defineConfig({
 
     {
       name: "desktop-webkit",
+      grepInvert: /@mobile|@chromium\b/,
       use: {
         ...devices["Desktop Safari"],
         viewport: { width: 1440, height: 900 },
@@ -59,6 +64,7 @@ export default defineConfig({
     },
     {
       name: "mobile-webkit",
+      grepInvert: /@desktop|@chromium\b/,
       use: {
         ...devices["iPhone 14"],
         viewport: { width: 390, height: 844 },
