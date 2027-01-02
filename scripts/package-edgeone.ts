@@ -12,7 +12,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   EDGEONE_BUILD_ARGS,
-  REQUIRED_DIST_FILES,
   assertEdgeoneHeaders,
   assertEdgeoneRoutes,
   edgeoneChildEnv,
@@ -20,15 +19,12 @@ import {
   type EdgeoneHeaderRule,
 } from "./edgeone.ts";
 
+import { assertDistAssets } from "./verify-dist.ts";
 const rootDir = fileURLToPath(new URL("../", import.meta.url));
 const at = (...segments: string[]) => path.join(rootDir, ...segments);
 const verifyOnly = process.argv.includes("--verify-only");
 
-for (const relPath of REQUIRED_DIST_FILES) {
-  if (!existsSync(at("dist", relPath))) {
-    throw new Error(`dist/${relPath} 缺失，请先运行 pnpm run build 或 pnpm run build:e2e`);
-  }
-}
+assertDistAssets(at("dist"));
 
 const edgeoneConfigPath = at("edgeone.json");
 if (!existsSync(edgeoneConfigPath)) {
@@ -81,11 +77,7 @@ if (!existsSync(routesPath)) {
 }
 assertEdgeoneRoutes(JSON.parse(readFileSync(routesPath, "utf8")));
 
-for (const relPath of REQUIRED_DIST_FILES) {
-  if (!existsSync(at(".edgeone", "assets", relPath))) {
-    throw new Error(`.edgeone/assets/${relPath} 缺失，静态产物未完整同步`);
-  }
-}
+assertDistAssets(at(".edgeone", "assets"));
 
 const edgeBundlePath = at(".edgeone", "edge-functions", "index.js");
 if (existsSync(edgeBundlePath)) {
