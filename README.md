@@ -143,6 +143,24 @@ pnpm run check:all       # 一键执行全部静态门禁与单元/浏览器测�
 pnpm run verify:ci       # 推送前一键执行与 GitHub Actions 同构的全量本地预检（pre-push 默认触发）
 ```
 
+### 媒体回归与流量核对
+
+常规 E2E 在独立浏览器上下文中运行。公共夹具隔离外部写请求，按 URL 和字节区间缓存公开图床资源。本地 BrowserBox 挂载 `~/.cache/rainafter-blog/e2e-media/v3`，可设置 `E2E_MEDIA_DIR` 指向独立目录。GitHub Actions 按周和内容指纹更新缓存，生产部署不使用这份缓存。
+
+构建 E2E 产物后，可以用同一目录连续运行两次，比较每次输出的图床字节数，再执行直连专项。
+
+```bash
+export E2E_MEDIA_DIR="$(mktemp -d)"
+pnpm run test:e2e --grep @live-media
+pnpm run test:e2e --grep @live-media
+E2E_LIVE=1 pnpm run test:e2e --workers=1 --grep @live-media
+unset E2E_MEDIA_DIR
+```
+
+直连专项绕过媒体缓存，桌面与移动 Chromium 依次验证图片解码、视频播放进度和目录定位。媒体模块或尺寸清单发生变化时、每周定时任务以及手动勾选 `live_media` 时，CI 追加这一检查。定时任务和勾选该选项的手动运行均不发布。
+
+本地报告位于 `test-results/summary.md`。Actions 摘要按测试模块和浏览器项目分组，重试通过的用例单列为 Flaky。流量按已记录的响应体统计，包含重试，单列图床与其他外站的来源。取消请求可能只有事件记录，实际计费流量以 EdgeOne 为准。
+
 ## 许可协议
 
 - 博客文章内容默认采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 许可协议（详见各文章底部版权声明）。

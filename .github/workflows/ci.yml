@@ -2,6 +2,13 @@ name: CI & Deploy
 
 on:
   workflow_dispatch:
+    inputs:
+      live_media:
+        description: Run additional direct CDN checks
+        type: boolean
+        default: false
+  schedule:
+    - cron: "17 19 * * 1"
   pull_request:
   push:
     branches:
@@ -42,6 +49,9 @@ jobs:
           pnpm run check:test-hygiene
           pnpm run test:unit
 
+      - name: Summarize unit tests
+        if: ${{ !cancelled() }}
+        run: node scripts/vitest-summary.ts "Unit tests"
       - name: Check commit messages and whitespace
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -109,11 +119,13 @@ jobs:
       options: --init --ipc=host
     timeout-minutes: 25
     env:
+      E2E_MEDIA_DIR: /tmp/blog-media
       pnpm_config_store_dir: /tmp/pnpm-store
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Cache pnpm store
@@ -128,6 +140,25 @@ jobs:
 
       - name: Run Vitest browser tests
         run: pnpm run test:browser
+      - name: Summarize browser components
+        if: ${{ !cancelled() }}
+        run: node scripts/vitest-summary.ts "Browser components · Chromium"
+      - name: Select media cache generation
+        id: media
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+          if [ -n "$BASE_SHA" ] && git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null && ! git diff --quiet "$BASE_SHA" HEAD -- src/modules/markdown-nodes/media src/assets/media-dimensions.json 'tests/helpers/media-*.ts' tests/helpers/e2e-fixture.ts tests/e2e/toc.spec.ts src/content/posts; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Reuse public media ranges
+        id: media-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: /tmp/blog-media
+          key: blog-media-v3-${{ steps.media.outputs.week }}-${{ hashFiles('src/assets/media-dimensions.json', 'tests/helpers/media-cache.ts', 'src/content/posts/**') }}
+          restore-keys: blog-media-v3-
 
       # 只复用 Astro 生成的图片，内容和统计配置随每次构建重新解析。
       - name: Cache Astro image transformations
@@ -139,7 +170,11 @@ jobs:
       # WHY：本地与 CI 共用 `scripts/run-e2e.ts` 注入同一套确定性虚构测试统计变量，
       # 防止两端环境分叉导致统计断言在本地静默跳过、推到 CI 才暴露缺陷。
       - name: Build static site for E2E
-        run: pnpm run build:e2e
+        id: site-build
+        run: |
+          start=$(date +%s)
+          pnpm run build:e2e
+          echo "seconds=$(($(date +%s)-start))" >> "$GITHUB_OUTPUT"
 
       - name: Verify EdgeOne assets and cache headers
         run: pnpm run verify:edgeone
@@ -147,11 +182,20 @@ jobs:
       # WHY：GitHub Actions 容器作业以 root 运行但挂载 $HOME=/github/home（属主为 runner/pwuser），
       # Firefox 会因 $HOME 属主与当前 UID 不一致拒绝启动；按 Playwright 官方方案仅在本步指定 HOME=/root。
       - name: Run Playwright E2E tests
+        id: playwright
         env:
           HOME: /root
         run: node scripts/run-e2e.ts test
 
-      - name: Upload Playwright failure artifacts
+      - name: Verify live CDN playback
+        if: github.event_name == 'schedule' || inputs.live_media || steps.media.outputs.changed == 'true'
+        env:
+          HOME: /root
+          E2E_LIVE: "1"
+        run: |
+          node scripts/run-e2e.ts test --workers=1 --grep @live-media --output=test-results/live
+      - name: Upload Playwright diagnostics
+        id: diagnostics
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -160,13 +204,23 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Summarize build and Playwright
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo "Build · ${{ steps.site-build.outcome }} · ${{ steps.site-build.outputs.seconds }}s · Media cache exact hit · ${{ steps.media-cache.outputs.cache-hit || 'false' }}"
+            echo "Playwright · ${{ steps.playwright.outcome }} · [Diagnostics](${{ steps.diagnostics.outputs.artifact-url }})"
+            echo
+            cat test-results/summary.md || { echo "No Playwright report (not run or interrupted)"; exit 1; }
+            if [ -f test-results/live/summary.md ]; then cat test-results/live/summary.md; fi
+          } >> "$GITHUB_STEP_SUMMARY"
   deploy-production:
     name: Deploy to EdgeOne production
     needs: [quality, e2e]
     # WHY：显式使用 success() 确保任一前置门禁失败时绝不执行发布（仅写 !cancelled() 会覆盖 GitHub Actions 默认的 success() 语义）。
     if: >-
       success() &&
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.live_media)) &&
       github.ref == 'refs/heads/main'
     # WHY：默认固定 ubuntu-24.04；若海外 Runner 访问中国站 API 持续 522，可通过 DEPLOY_RUNNER 变量无缝切换至国内自托管 Runner。
     runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-24.04' }}
