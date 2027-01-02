@@ -1,3 +1,4 @@
+import { mediaDir } from "../tests/helpers/media-cache.ts";
 /**
  * 通过 BrowserBox Docker 容器运行全三内核（Chromium / Firefox / WebKit）测试
  *
@@ -69,12 +70,19 @@ const innerCmd = runBrowserUnit
 
 console.log(`[browserbox] image=${image} profile=${fontProfile} cmd="${innerCmd.join(" ")}"`);
 
+fs.mkdirSync(mediaDir, { recursive: true });
 const result = spawnSync(
   "docker",
   [
     "run",
     "--rm",
     "--init",
+    "-v",
+    `${mediaDir}:/tmp/blog-media`,
+    "-e",
+    "E2E_MEDIA_DIR=/tmp/blog-media",
+    "-e",
+    `E2E_LIVE=${process.env.E2E_LIVE ?? ""}`,
     "--ipc=host",
     "-e",
     `HOST_UID=${uid}`,

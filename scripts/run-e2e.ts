@@ -1,3 +1,4 @@
+import { prune } from "../tests/helpers/media-cache.ts";
 /**
  * 本地与 CI 同构的 E2E 构建与测试入口脚本
  *
@@ -45,6 +46,7 @@ if (mode === "build") {
   console.log("[e2e:build] 已产出与 CI 同构的 E2E 静态站点及 Pagefind 索引（统计配置自检通过）。");
 } else if (mode === "test") {
   assertDistMatchesE2eAnalytics(distDir, expectedEnv);
+  prune();
   runOrExit(["exec", "playwright", "test", ...passthroughArgs]);
 } else {
   console.error("用法：node scripts/run-e2e.ts <build|test> [playwright args...]");
