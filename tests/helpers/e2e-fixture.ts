@@ -206,7 +206,26 @@ async function handleReadThroughAsset(route: Route, reqUrl: string, rangeHeader?
 }
 
 export const test = base.extend({
-  context: async ({ context }, use) => {
+  context: async ({ context, baseURL }, use, testInfo) => {
+    const failures: string[] = [];
+    // 浏览器网络报错由 response/requestfailed 分类，避免把主动模拟的外站断图记成脚本异常。
+    context.on("weberror", (event) => failures.push(event.error().stack ?? event.error().message));
+    context.on("console", (msg) => {
+      if (msg.type() !== "error" || msg.text().startsWith("Failed to load resource:")) return;
+      failures.push(`${msg.location().url} ${msg.text()}`);
+    });
+    const origin = new URL(baseURL!).origin;
+    context.on("response", (res) => {
+      const url = new URL(res.url());
+      if (url.origin !== origin || res.status() < 400) return;
+      if (url.pathname === "/404/" && res.status() === 404) return;
+      failures.push(`${res.status()} ${url.href}`);
+    });
+    context.on("requestfailed", (req) => {
+      if (!req.url().startsWith(origin + "/") || !["script", "stylesheet", "font"].includes(req.resourceType())) return;
+      const reason = req.failure()?.errorText ?? "unknown";
+      if (!/ERR_ABORTED|NS_BINDING_ABORTED|cancelled|canceled/i.test(reason)) failures.push(`${reason} ${req.url()}`);
+    });
     const blockedExternalWrites: string[] = [];
 
     await context.route(EXTERNAL_HTTP_URL_PATTERN, async (route) => {
@@ -240,6 +259,17 @@ export const test = base.extend({
     });
 
     await use(context);
+    if (failures.length || testInfo.status !== testInfo.expectedStatus) {
+      await testInfo.attach("page-diagnostics", {
+        body: JSON.stringify(
+          { failures, pages: context.pages().map((page) => page.url()), blockedExternalWrites },
+          null,
+          2,
+        ),
+        contentType: "application/json",
+      });
+    }
+    expect.soft(failures, "未预期的页面异常或同源资源错误").toEqual([]);
 
     expect(
       blockedExternalWrites,

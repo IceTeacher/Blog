@@ -39,7 +39,7 @@ const passthroughArgs: string[] = [];
 for (let i = 0; i < rawArgs.length; i++) {
   const arg = rawArgs[i]!;
   if (arg === "--" && i === 0) {
-    // Why: pnpm 11 执行 `pnpm run test:e2e:docker -- --profile windows` 时会保留首项 `--`，忽略后再解析脚本自身参数
+    // Why: pnpm 11 执行 `pnpm run test:e2e -- --profile windows` 时会保留首项 `--`，忽略后再解析脚本自身参数
     continue;
   }
   if (arg === "--profile" && rawArgs[i + 1]) {
@@ -65,7 +65,7 @@ const gid = typeof process.getgid === "function" ? String(process.getgid()) : "1
 
 const innerCmd = runBrowserUnit
   ? ["pnpm", "run", "test:browser", ...passthroughArgs]
-  : ["pnpm", "run", "test:e2e", ...passthroughArgs];
+  : ["node", "scripts/run-e2e.ts", "test", ...passthroughArgs];
 
 console.log(`[browserbox] image=${image} profile=${fontProfile} cmd="${innerCmd.join(" ")}"`);
 
@@ -82,8 +82,7 @@ const result = spawnSync(
     `HOST_GID=${gid}`,
     "-e",
     `FONT_PROFILE=${fontProfile}`,
-    "-e",
-    "PW_ENABLE_WEBKIT=1",
+
     "-e",
     "pnpm_config_verify_deps_before_run=false",
     "-e",
@@ -99,6 +98,7 @@ const result = spawnSync(
 );
 
 if (result.error) {
+  console.error("BrowserBox 启动失败，请检查 Docker 和镜像配置。");
   throw result.error;
 }
 process.exit(result.status ?? 1);
