@@ -108,7 +108,7 @@ export async function installCoverTierRoute(page: Page, options: CoverTierRouteO
     const reqUrl = route.request().url();
     const base = reqUrl.split("?")[0] ?? "";
     const targets = options.getTargetBases();
-    if (targets.size > 0 && !targets.has(base)) {
+    if (!targets.has(base)) {
       await route.fallback();
       return;
     }

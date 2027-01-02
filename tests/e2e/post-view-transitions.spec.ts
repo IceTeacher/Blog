@@ -1,19 +1,6 @@
 import { expect, test } from "../helpers/e2e-fixture";
-import sharp from "sharp";
-import { findDesktopCardIndexByTitleMorph } from "../helpers/e2e-navigation";
 
-async function createMockWebp(width = 1280, height = 720): Promise<Buffer> {
-  return sharp({
-    create: {
-      width,
-      height,
-      channels: 3,
-      background: { r: 120, g: 150, b: 195 },
-    },
-  })
-    .webp()
-    .toBuffer();
-}
+import { findDesktopCardIndexByTitleMorph } from "../helpers/e2e-navigation";
 
 test.describe("文章多元素共享视图过渡与场景感知主体上抬自证回归", () => {
   test(
@@ -21,15 +8,6 @@ test.describe("文章多元素共享视图过渡与场景感知主体上抬自�
     { tag: ["@desktop", "@chromium"] },
     async ({ page }) => {
       const EXPECTED_ROLES = ["post-cover-hero", "post-title-hero", "post-meta-hero"];
-
-      const mockCover = await createMockWebp();
-      await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, async (route) => {
-        if (route.request().resourceType() === "image") {
-          await route.fulfill({ status: 200, contentType: "image/webp", body: mockCover });
-        } else {
-          await route.abort();
-        }
-      });
 
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto("/", { waitUntil: "load" });
@@ -257,15 +235,6 @@ test.describe("文章多元素共享视图过渡与场景感知主体上抬自�
     "桌面端底部滚动帖子 → 详情页直接紧凑落位，禁止闪现 65vh 高 Banner 或下压主体卡片穿模",
     { tag: ["@desktop", "@chromium"] },
     async ({ page }) => {
-      const mockCover = await createMockWebp();
-      await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, async (route) => {
-        if (route.request().resourceType() === "image") {
-          await route.fulfill({ status: 200, contentType: "image/webp", body: mockCover });
-        } else {
-          await route.abort();
-        }
-      });
-
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto("/", { waitUntil: "load" });
       await page.waitForTimeout(300);
@@ -283,7 +252,15 @@ test.describe("文章多元素共享视图过渡与场景感知主体上抬自�
           .item(idx)
           ?.scrollIntoView({ behavior: "instant", block: "center" });
       }, bottomCardIdx);
-      await page.waitForTimeout(250);
+      await page
+        .locator("#main-content article")
+        .nth(bottomCardIdx)
+        .locator('[data-vt-role="cover"] img')
+        .first()
+        .evaluate(async (img) => {
+          await (img as HTMLImageElement).decode();
+          await document.fonts.ready;
+        });
 
       await page.evaluate(() => {
         const w = window as unknown as Record<string, unknown>;

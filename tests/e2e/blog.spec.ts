@@ -160,18 +160,21 @@ test.describe("博客全链路 E2E 回归测试", () => {
       const okFriend = friendLinks[0]!;
       const failFriend = friendLinks[1]!;
 
-      await page.route("**/*", async (route) => {
-        if (route.request().resourceType() !== "image") {
-          await route.fallback();
-          return;
-        }
-        const reqUrl = route.request().url();
-        if (reqUrl === failFriend.imgurl || reqUrl.endsWith(failFriend.imgurl)) {
-          await route.fulfill({ status: 404, contentType: "text/plain", body: "not found" });
-          return;
-        }
-        await route.fulfill({ status: 200, contentType: "image/png", body: transparentPng });
-      });
+      await page.route(
+        (url) => [okFriend, failFriend].some((friend) => url.href.endsWith(friend.imgurl)),
+        async (route) => {
+          if (route.request().resourceType() !== "image") {
+            await route.fallback();
+            return;
+          }
+          const reqUrl = route.request().url();
+          if (reqUrl === failFriend.imgurl || reqUrl.endsWith(failFriend.imgurl)) {
+            await route.fulfill({ status: 404, contentType: "text/plain", body: "not found" });
+            return;
+          }
+          await route.fulfill({ status: 200, contentType: "image/png", body: transparentPng });
+        },
+      );
 
       await page.goto("/friends/", { waitUntil: "domcontentloaded" });
 

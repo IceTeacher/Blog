@@ -1,3 +1,4 @@
+import { imageTargets } from "../helpers/image-targets";
 import { expect, test } from "../helpers/e2e-fixture";
 import sharp from "sharp";
 import { resolvePostHrefFromArchive } from "../helpers/e2e-navigation";
@@ -40,7 +41,7 @@ test.describe("斜向非线性扫光动画与全站中文提示自证回归", ()
         route: Parameters<Parameters<typeof page.route>[1]>[0];
       }> = [];
 
-      await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, async (route) => {
+      await page.route(imageTargets(coverWithExternalImgs.slice(0, 2)), async (route) => {
         if (route.request().resourceType() === "image") {
           if (holdImages) {
             heldRoutes.push({ url: route.request().url(), route });
@@ -48,7 +49,7 @@ test.describe("斜向非线性扫光动画与全站中文提示自证回归", ()
             await route.fulfill({ status: 200, contentType: "image/webp", body: mockImg });
           }
         } else {
-          await route.abort();
+          await route.fallback();
         }
       });
 

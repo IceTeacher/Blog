@@ -1,3 +1,4 @@
+import { imageTargets } from "../helpers/image-targets";
 import { expect, test, type Page } from "../helpers/e2e-fixture";
 import sharp from "sharp";
 import { clickPostFromArchive, resolvePostHrefFromArchive } from "../helpers/e2e-navigation";
@@ -237,21 +238,25 @@ test.describe("评论区跨页样式自愈与全站图片懒加载/防 CLS 回�
         .toBuffer();
 
       let holdImages = false;
+      let targets = imageTargets([]);
       const heldRoutes: Array<{ fulfill: (opts: object) => Promise<void> }> = [];
       const requestedUrls: string[] = [];
 
-      await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, async (route) => {
-        if (route.request().resourceType() === "image") {
-          requestedUrls.push(route.request().url());
-          if (holdImages) {
-            heldRoutes.push(route);
+      await page.route(
+        (url) => targets(url),
+        async (route) => {
+          if (route.request().resourceType() === "image") {
+            requestedUrls.push(route.request().url());
+            if (holdImages) {
+              heldRoutes.push(route);
+            } else {
+              await route.fulfill({ status: 200, contentType: "image/webp", body: img4x3 });
+            }
           } else {
-            await route.fulfill({ status: 200, contentType: "image/webp", body: img4x3 });
+            await route.fallback();
           }
-        } else {
-          await route.abort();
-        }
-      });
+        },
+      );
 
       await page.addInitScript(() => {
         const w = window as unknown as { testClsTotal: number };
@@ -276,6 +281,7 @@ test.describe("评论区跨页样式自愈与全站图片懒加载/防 CLS 回�
       test.skip(!mdMultiImgPost, "当前仓库无含 ≥ 6 张外链 Markdown 图片的带封面已发布文章");
 
       await page.goto("/archive/", { waitUntil: "load" });
+      targets = imageTargets([mdMultiImgPost!]);
       const mdPostLink = page.locator("a[data-archive-post]", { hasText: mdMultiImgPost!.title }).first();
       const mdPostHref = await mdPostLink.getAttribute("href");
       expect(mdPostHref).toBeTruthy();
@@ -337,6 +343,7 @@ test.describe("评论区跨页样式自愈与全站图片懒加载/防 CLS 回�
 
       // 同理校验 :::gallery 画廊密集文章（动态定位，不绑定固定图片数量）
       if (galleryMultiImgPost) {
+        targets = imageTargets([galleryMultiImgPost]);
         const galleryPostHref = await resolvePostHrefFromArchive(page, galleryMultiImgPost.title);
         requestedUrls.length = 0;
         await page.goto(galleryPostHref, { waitUntil: "domcontentloaded" });
@@ -374,7 +381,7 @@ test.describe("评论区跨页样式自愈与全站图片懒加载/防 CLS 回�
     const heldRoutes: Array<{ fulfill: (opts: object) => Promise<void> }> = [];
     const requestedUrls: string[] = [];
 
-    await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, async (route) => {
+    await page.route(imageTargets(getPublishedPosts(), true), async (route) => {
       if (route.request().resourceType() === "image") {
         requestedUrls.push(route.request().url());
         if (holdImages) {
@@ -383,7 +390,7 @@ test.describe("评论区跨页样式自愈与全站图片懒加载/防 CLS 回�
           await route.fulfill({ status: 200, contentType: "image/webp", body: img4x3 });
         }
       } else {
-        await route.abort();
+        await route.fallback();
       }
     });
 

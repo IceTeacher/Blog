@@ -279,20 +279,15 @@ test.describe("数据万象分档封面视图过渡零空白桥接自证回归",
     },
   );
 
-  test(
-    "桌面端 2x Retina 仍命中 1280w 高清档位，确保高分屏画质不降级",
-    { tag: ["@desktop", "@chromium"] },
-    async ({ browser, baseURL }) => {
-      const redThumb = await createSolidWebp(640, 480, 230, 30, 30);
-      const blueDetail = await createSolidWebp(1280, 960, 30, 60, 230);
+  test.describe("高分屏", () => {
+    test.use({ deviceScaleFactor: 2, viewport: { width: 1440, height: 900 } });
+    test(
+      "桌面端 2x Retina 仍命中 1280w 高清档位，确保高分屏画质不降级",
+      { tag: ["@desktop", "@chromium"] },
+      async ({ page }) => {
+        const redThumb = await createSolidWebp(640, 480, 230, 30, 30);
+        const blueDetail = await createSolidWebp(1280, 960, 30, 60, 230);
 
-      const hiDpiContext = await browser.newContext({
-        baseURL,
-        viewport: { width: 1440, height: 900 },
-        deviceScaleFactor: 2,
-      });
-      try {
-        const page = await hiDpiContext.newPage();
         const detailReqs: string[] = [];
         let tracking = false;
         const targetBases = new Set<string>();
@@ -319,11 +314,9 @@ test.describe("数据万象分档封面视图过渡零空白桥接自证回归",
 
         await expect.poll(() => new Set(detailReqs).size).toBe(1);
         expect(Array.from(new Set(detailReqs))[0]).toMatch(/thumbnail\/1280x(?:>|%3E)/i);
-      } finally {
-        await hiDpiContext.close();
-      }
-    },
-  );
+      },
+    );
+  });
 
   test(
     "移动端无缓存进入详情页：DPR 换算像素采样验证单封面共享过渡零空白且高清图到达后自动收口",

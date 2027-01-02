@@ -1,3 +1,4 @@
+import { inspectMedia } from "../helpers/media-probe";
 import { expect, test } from "../helpers/e2e-fixture";
 import { resolvePostHrefFromArchive } from "../helpers/e2e-navigation";
 import { findPublishedPostByBody } from "../helpers/site-data";
@@ -234,12 +235,12 @@ test.describe("2XL 桌面宽屏文章目录高亮与视口联动回归", () => {
   });
 });
 
-test.describe("冷启动目录跳转与媒体防偏移真实网络回归", () => {
+test.describe("目录跳转与媒体防偏移真实网络回归", () => {
   test(
-    "真实网络冷启动直达含视频与画廊长文深层锚点及点击目录跳转均零错位",
-    { tag: ["@chromium"] },
+    "直达含视频与画廊长文深层锚点及点击目录跳转均零错位",
+    { tag: ["@chromium", "@live-media"] },
     async ({ page, request }, testInfo) => {
-      // Why: 该用例在无缓存真实网络下连续解码全部外链图片与 5 条 1080P MP4，若 4~6 个浏览器项目同秒并发拉流会触发 EdgeOne 单 IP 限流（HTTP 567）；
+      // Why: 该用例逐项解码外链图片并验证视频播放，若 4~6 个浏览器项目同秒并发拉流会触发 EdgeOne 单 IP 限流（HTTP 567）；
       // 固定在桌面端（1600×900）与移动端（390×844）双 Chromium 视口下执行真实网络校验，其余跨内核布局与代码块回归保持全内核覆盖。
       test.setTimeout(45_000);
 
@@ -263,7 +264,7 @@ test.describe("冷启动目录跳转与媒体防偏移真实网络回归", () =>
       expect(targetHeadingMatch?.[1], "视频与画廊之后应存在可用于验证的深层 H3 锚点").toBeTruthy();
       const targetId = targetHeadingMatch![1]!;
 
-      // 1. 真实网络无缓存直达 #hash 锚点
+      // 1. 浏览器新上下文直达 #hash 锚点
       await page.goto(`${postHref}#${encodeURIComponent(targetId)}`, { waitUntil: "load" });
       await page.waitForFunction((id) => Boolean(document.getElementById(id)), targetId);
       // 等待冷启动 .onload-animation（fade-in-up 的 translateY(2rem)->0）收口，隔离入场位移与媒体 CLS
@@ -312,43 +313,10 @@ test.describe("冷启动目录跳转与媒体防偏移真实网络回归", () =>
         }
       }
 
-      // 2. 逐个滚入上方图片与视频并停留至其完成真实网络解码 / 元数据加载，再核对目标锚点坐标零漂移
-      const mediaStatus = await page.evaluate(async (count) => {
-        const nodes = Array.from(document.querySelectorAll<HTMLElement>(".custom-md img, .custom-md video")).slice(
-          0,
-          count,
-        );
-        const probe = document.createElement("video");
-        const supportsMp4 = probe.canPlayType('video/mp4; codecs="avc1.42E01E"') !== "";
-        const failures: string[] = [];
-        for (let i = 0; i < nodes.length; i++) {
-          const el = nodes[i]!;
-          el.scrollIntoView({ behavior: "instant", block: "center" });
-          const deadline = Date.now() + 8000;
-          if (el.tagName === "IMG") {
-            const img = el as HTMLImageElement;
-            while (!(img.complete && img.naturalWidth > 0) && Date.now() < deadline) {
-              await new Promise((r) => setTimeout(r, 80));
-            }
-            if (!(img.complete && img.naturalWidth > 0)) {
-              failures.push(`img#${i}(${img.src}): complete=${img.complete}, nw=${img.naturalWidth}`);
-            }
-          } else if (supportsMp4) {
-            const video = el as HTMLVideoElement;
-            while (video.readyState < 1 && Date.now() < deadline) {
-              await new Promise((r) => setTimeout(r, 80));
-            }
-            if (video.readyState < 1) {
-              failures.push(
-                `video#${i}(${video.currentSrc || video.src}): rs=${video.readyState}, ns=${video.networkState}`,
-              );
-            }
-          }
-        }
-        return { failures };
-      }, beforeMedia.aboveMedia.length);
+      // 2. 逐个滚入上方图片与视频并停留至其完成解码与播放，再核对目标锚点坐标零漂移
+      const mediaStatus = await page.evaluate(inspectMedia, { count: beforeMedia.aboveMedia.length });
 
-      expect(mediaStatus.failures, "锚点上方全部真实外链图片与视频均应成功解码或加载元数据").toEqual([]);
+      expect(mediaStatus.failures, "锚点上方全部真实外链图片与视频均应成功解码并播放").toEqual([]);
 
       const afterMedia = await page.evaluate(
         ({ id, count }) => {
