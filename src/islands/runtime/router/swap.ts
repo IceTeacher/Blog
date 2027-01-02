@@ -93,6 +93,11 @@ export function performInPlaceShellSwap(
     }
 
     currentMain.replaceChildren(adoptedContent);
+    if (coverTransitionActive) {
+      // Why: 必须在 replaceChildren 将目标封面接入活文档之后、syncImagesInRoot 与 NEW 快照采集之前
+      // 同步挂载零拷贝源图桥接，既允许内存缓存命中的目标图直出，又确保未命中缓存时 NEW 快照不空白。
+      coverTransitionModule?.finalizeIncomingCoverBridge();
+    }
     // Why: 无论是否命中视图过渡，都将 `<video>` 媒体栈重建延后至 viewTransition.ready 或下一帧，
     // 彻底避免 swap 同步重建媒体引发 50ms+ LongTask 掉帧。
     if (!coverTransitionActive) {

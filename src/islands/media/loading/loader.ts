@@ -14,14 +14,20 @@ const IMAGE_LOADER_KEY = "__rainafterImageLoaderInitialized";
 const MAX_CACHED_SRCS = 200;
 const loadedImageSrcs = new Set<string>();
 
-function rememberLoadedImage(img: HTMLImageElement): void {
-  const key = img.currentSrc || img.getAttribute("src") || "";
+function rememberKey(key: string): void {
   if (!key) return;
   if (loadedImageSrcs.size >= MAX_CACHED_SRCS && !loadedImageSrcs.has(key)) {
     const oldest = loadedImageSrcs.values().next().value;
     if (oldest) loadedImageSrcs.delete(oldest);
   }
   loadedImageSrcs.add(key);
+}
+
+function rememberLoadedImage(img: HTMLImageElement): void {
+  // Why: 响应式 `srcset` 图片在桌面 1x 下 `currentSrc` 为 320w，而新挂载 DOM 选源前仅 `src` 回退属性（640w）可读；
+  // 同时记录两者，确保返回列表页首轮同步检查时桌面 1x 与移动端均可命中已加载集合。
+  rememberKey(img.currentSrc || "");
+  rememberKey(img.getAttribute("src") || "");
 }
 
 function isKnownLoadedImage(img: HTMLImageElement): boolean {
@@ -35,7 +41,7 @@ function bindContainerShimmer(container: HTMLElement): void {
     return;
   }
 
-  const img = container.querySelector<HTMLImageElement>("img");
+  const img = container.querySelector<HTMLImageElement>("img:not([data-vt-cover-bridge])");
   if (!img) return;
 
   if (img.complete) {
@@ -44,25 +50,54 @@ function bindContainerShimmer(container: HTMLElement): void {
     return;
   }
 
-  // Why: 站内回退到已浏览过的列表页时，浏览器内存缓存已就绪但新挂载的列表封面 loading="lazy" 节点尚未完成首帧判定；
-  // 仅对文章列表卡片封面（非正文懒加载大图）且命中会话已加载集合的图片立即升格为 loaded，杜绝回退列表时邻近卡片闪回暗色骨架。
-  if (container.closest("article[data-vt-post]") && isKnownLoadedImage(img)) {
+  // Why: 站内回退到已浏览过的列表页时，浏览器缓存已就绪但新挂载的 loading="lazy" 节点尚未完成首帧判定；
+  // 先升格为 eager + sync 并检查同步缓存命中；若仍未完成（如关闭浏览器缓存或缓存已驱逐），
+  // 给予 80ms 宽限期避免有缓存时闪出骨架，超时仍未完成则正常开启扫光占位而非留下永久空白。
+  const isKnownCardCover = Boolean(container.closest("article[data-vt-post]") && isKnownLoadedImage(img));
+  if (isKnownCardCover) {
     img.loading = "eager";
     img.decoding = "sync";
-    markContainerState(container, "loaded", false);
-    return;
+    if (img.complete && img.naturalWidth > 0) {
+      delete container.dataset.imgGrace;
+      markContainerState(container, "loaded", false);
+      return;
+    }
   }
-
-  observeLoadingTarget(container, img.getAttribute("loading") === "eager");
 
   if (img.dataset.imgObserved === "1") return;
   img.dataset.imgObserved = "1";
 
-  const onLoad = () => {
-    rememberLoadedImage(img);
-    markContainerState(container, "loaded", true);
+  let shimmerGraceTimer: number | null = null;
+  if (isKnownCardCover) {
+    container.dataset.imgGrace = "true";
+    shimmerGraceTimer = window.setTimeout(() => {
+      shimmerGraceTimer = null;
+      delete container.dataset.imgGrace;
+      if (container.isConnected && container.dataset.imgShimmer === "loading" && !img.complete) {
+        observeLoadingTarget(container, false);
+      }
+    }, 80);
+  } else {
+    observeLoadingTarget(container, img.getAttribute("loading") === "eager");
+  }
+
+  const clearGraceTimer = () => {
+    delete container.dataset.imgGrace;
+    if (shimmerGraceTimer !== null) {
+      window.clearTimeout(shimmerGraceTimer);
+      shimmerGraceTimer = null;
+    }
   };
-  const onError = () => markContainerState(container, "error", false);
+  const onLoad = () => {
+    const withinGrace = shimmerGraceTimer !== null;
+    clearGraceTimer();
+    rememberLoadedImage(img);
+    markContainerState(container, "loaded", !withinGrace);
+  };
+  const onError = () => {
+    clearGraceTimer();
+    markContainerState(container, "error", false);
+  };
   img.addEventListener("load", onLoad, { once: true });
   img.addEventListener("error", onError, { once: true });
 }

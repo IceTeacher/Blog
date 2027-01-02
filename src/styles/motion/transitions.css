@@ -26,8 +26,9 @@
 /*
  * Why: Chromium 不支持在 ::view-transition-* 上直接附着属性选择器，必须通过 html[data-vt-*]
  * 覆写 CSS 自定义属性并由 ::view-transition 继承生效：
- * - 进入详情页（已解码）：直接以 opacity: 1 展示高分辨率完整 new，object-fit: cover 丝滑外扩零双影；
- * - 退出回列表（已解码）：保持高分辨率完整 old 在顶层随容器内裁，末段 25ms 交棒底层 new，零双影。
+ * - 进入详情页（目标封面已同步就绪——命中缓存或零拷贝源图桥接成功）：直接以 opacity: 1 展示完整比例 new，
+ *   object-fit: cover 丝滑外扩零空白、零双影；
+ * - 退出回列表（已就绪）：保持完整 old 在顶层随容器内裁，末段 25ms 交棒底层已就绪/已桥接的 new，零双影、零闪白。
  */
 html[data-vt-dir="enter"][data-vt-cover-ready="true"] {
   --vt-cover-old-opacity: 0;

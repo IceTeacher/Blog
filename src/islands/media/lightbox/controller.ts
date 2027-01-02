@@ -20,7 +20,9 @@ export async function openImageInLightbox(clickedImg: HTMLImageElement): Promise
   // 杜绝多实例叠加或在新文章中弹出旧灯箱。
   if (seq !== activeOpenSeq || !clickedImg.isConnected || !document.contains(clickedImg)) return;
 
-  const images = Array.from(document.querySelectorAll<HTMLImageElement>(".custom-md img, #post-cover img"));
+  const images = Array.from(
+    document.querySelectorAll<HTMLImageElement>(".custom-md img, #post-cover img:not([data-vt-cover-bridge])"),
+  );
   const index = images.indexOf(clickedImg);
   if (index < 0) return;
 

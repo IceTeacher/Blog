@@ -3,6 +3,7 @@ import type { TransitionBeforePreparationEvent, TransitionBeforeSwapEvent } from
 import { cancelPostLiftAnimations, readPostVtDurationMs, startPostLiftAnimations } from "../animations/controller";
 
 import { measureBannerInnerDeltaY } from "../animations/banner";
+import { ensureSourceCoverDecoded, findPrimaryCoverImage, mountCoverBridge } from "./cover-bridge";
 import {
   findPostContainerBySlug,
   findRoleElement,
@@ -35,14 +36,20 @@ interface PendingPostTransition {
   slug: string;
   roles: PostVtRole[];
   goingHome: boolean;
-  coverDecodedReady: boolean;
+  sourceCoverMedia: HTMLElement | null;
   sourceTitleLines: number | null;
   sourceBannerVisible: boolean;
   sourceCardTop: number;
   beforeBannerInnerDeltaY: number | null;
 }
 
+interface PendingCoverBridge {
+  targetCoverEl: HTMLElement;
+  sourceMedia: HTMLElement | null;
+}
+
 let pendingTransition: PendingPostTransition | null = null;
+let pendingBridge: PendingCoverBridge | null = null;
 let fallbackCleanupTimer: number | null = null;
 let transitionEpoch = 0;
 function prefersReducedMotion(): boolean {
@@ -65,6 +72,7 @@ export function clearCoverTransition(): void {
 
   cancelPostLiftAnimations();
   pendingTransition = null;
+  pendingBridge = null;
 
   if (typeof document === "undefined") return;
   for (const el of document.querySelectorAll<HTMLElement>("[data-vt-role], [data-cover-transition]")) {
@@ -130,45 +138,22 @@ export async function prepareCoverTransitionAfterLoad(event: TransitionBeforePre
 
   if (matchedPairs.length === 0) return;
 
-  let coverDecodedReady = false;
+  let sourceCoverMedia: HTMLElement | null = null;
   const coverPair = matchedPairs.find((pair) => pair.role === "cover");
   if (coverPair) {
-    const sourceImg = coverPair.sourceEl.querySelector<HTMLImageElement>("img");
-    const targetImg = coverPair.targetEl.querySelector<HTMLImageElement>("img");
-    let sourceDecoded = Boolean(sourceImg && sourceImg.complete && sourceImg.naturalWidth > 0);
+    sourceCoverMedia = await ensureSourceCoverDecoded(coverPair.sourceEl, event.signal);
+    if (event.signal.aborted) return;
 
-    if (sourceImg && !sourceDecoded && typeof sourceImg.decode === "function") {
-      await Promise.race([
-        sourceImg
-          .decode()
-          .then(() => {
-            sourceDecoded = Boolean(sourceImg.naturalWidth > 0);
-          })
-          .catch(() => {}),
-        new Promise<void>((resolve) => {
-          window.setTimeout(resolve, 45);
-        }),
-      ]);
-      if (event.signal.aborted) return;
-    }
-
-    coverDecodedReady = sourceDecoded;
+    const targetImg = findPrimaryCoverImage(coverPair.targetEl);
     if (targetImg) {
       targetImg.decoding = "sync";
       targetImg.loading = "eager";
-    }
-    if (sourceDecoded && coverPair.targetEl.dataset.imgShimmer) {
-      coverPair.targetEl.dataset.imgShimmer = "loaded";
-      delete coverPair.targetEl.dataset.imgReveal;
     }
   }
 
   const beforeBannerInnerDeltaY = measureBannerInnerDeltaY();
 
   document.documentElement.dataset.vtDir = goingHome ? "exit" : "enter";
-  if (coverDecodedReady) {
-    document.documentElement.dataset.vtCoverReady = "true";
-  }
   document.documentElement.classList.add("vt-post-capturing");
   if (matchedPairs.some((pair) => pair.role === "title")) {
     document.documentElement.classList.add("vt-title-capturing");
@@ -182,7 +167,7 @@ export async function prepareCoverTransitionAfterLoad(event: TransitionBeforePre
     slug: matched.slug,
     roles: matchedPairs.map((pair) => pair.role),
     goingHome,
-    coverDecodedReady,
+    sourceCoverMedia,
     sourceTitleLines,
     sourceBannerVisible,
     sourceCardTop,
@@ -223,14 +208,17 @@ export function activateIncomingCoverTransition(
     return false;
   }
 
-  const { sourceBannerVisible, sourceCardTop, beforeBannerInnerDeltaY, sourceTitleLines, coverDecodedReady } =
+  const { sourceBannerVisible, sourceCardTop, beforeBannerInnerDeltaY, sourceTitleLines, sourceCoverMedia } =
     pendingTransition;
-  // Why: swapRootAttributes(newDoc) 会重置 <html> 属性，必须在 swap 之后重新写入 data-vt-*，
-  // 确保 ::view-transition 伪元素继承到单层无双影的封面合成变量。
+  pendingTransition = null;
+
+  const targetCoverEl = appliedRoles.includes("cover") ? findRoleElement(targetContainer, "cover") : null;
+  pendingBridge = targetCoverEl ? { targetCoverEl, sourceMedia: sourceCoverMedia } : null;
+
+  // Why: swapRootAttributes(newDoc) 会重置 <html> 属性，必须在 swap 之后重新写入 data-vt-dir；
+  // data-vt-cover-ready 延迟至 finalizeIncomingCoverBridge() 在目标节点挂载进活文档并确认真实像素就绪后写入。
   document.documentElement.dataset.vtDir = goingHome ? "exit" : "enter";
-  if (coverDecodedReady) {
-    document.documentElement.dataset.vtCoverReady = "true";
-  }
+  delete document.documentElement.dataset.vtCoverReady;
   document.documentElement.classList.add("vt-cover-active");
   if (isHomeChanging) {
     document.documentElement.classList.add("vt-cover-shell-sync");
@@ -273,4 +261,21 @@ export function activateIncomingCoverTransition(
   }
 
   return true;
+}
+
+/**
+ * 在目标主内容已挂载进活文档、浏览器拍摄 NEW 快照前的同步窗口内接入封面桥接底图，
+ * 仅当目标封面确定具备同步可绘制像素（目标图命中内存缓存或零拷贝源图桥接成功）时才启用单层封面合成。
+ */
+export function finalizeIncomingCoverBridge(): void {
+  const bridge = pendingBridge;
+  pendingBridge = null;
+  if (!bridge || !bridge.targetCoverEl.isConnected) return;
+
+  const ready = mountCoverBridge(bridge.targetCoverEl, bridge.sourceMedia);
+  if (ready) {
+    document.documentElement.dataset.vtCoverReady = "true";
+  } else {
+    delete document.documentElement.dataset.vtCoverReady;
+  }
 }

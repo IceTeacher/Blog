@@ -32,7 +32,7 @@ const { class: className } = Astro.props;
 
       if (
         target instanceof HTMLImageElement &&
-        target.matches(".custom-md img, #post-cover img") &&
+        target.matches(".custom-md img, #post-cover img:not([data-vt-cover-bridge])") &&
         !target.closest("a")
       ) {
         event.preventDefault();
