@@ -1,3 +1,4 @@
+import { currentPageUrl, normalizeSameOriginReferrer } from "./page";
 /**
  * Umami 专属主线程被动式 Web Vitals 采集桥接器
  *
@@ -43,7 +44,6 @@ export interface UmamiPerformancePayload {
 export interface UmamiWebVitalsOptions {
   websiteId: string;
   apiEndpoint: string;
-  flushDelayMs?: number;
 }
 
 interface LayoutShiftLikeEntry extends PerformanceEntry {
@@ -61,7 +61,6 @@ interface NavigationLikeEntry extends PerformanceEntry {
 }
 
 const BRIDGE_KEY = "__rainafterUmamiVitalsBridgeInitialized";
-const DEFAULT_FLUSH_DELAY_MS = 10_000;
 
 /**
  * 与 Umami 官方算法一致地从交互峰值表计算 P98 INP（ms）
@@ -75,17 +74,6 @@ export function computeInpFromInteractions(
   const sorted = values.toSorted((a, b) => b - a);
   const index = Math.floor(0.02 * Math.max(sorted.length, 10));
   return sorted[Math.min(index, sorted.length - 1)];
-}
-
-/**
- * 归一化同源来源路径（与 Umami 官方 script.js 的 referrer 处理规则一致）
- */
-export function normalizeSameOriginReferrer(referrer: string, origin: string): string {
-  if (!referrer) return "";
-  if (referrer === origin || referrer.startsWith(`${origin}/`)) {
-    return referrer.slice(origin.length);
-  }
-  return referrer;
 }
 
 /**
@@ -126,7 +114,7 @@ function isUmamiDisabled(): boolean {
 
 function createInitialSnapshot(): PageVitalSnapshot {
   return {
-    url: window.location.href,
+    url: currentPageUrl(),
     title: document.title,
     referrer: normalizeSameOriginReferrer(document.referrer, window.location.origin),
     startTime: 0,
@@ -167,27 +155,17 @@ export function initUmamiWebVitalsBridge(options: UmamiWebVitalsOptions): void {
   if (store[BRIDGE_KEY]) return;
   store[BRIDGE_KEY] = true;
 
-  const { websiteId, apiEndpoint, flushDelayMs = DEFAULT_FLUSH_DELAY_MS } = options;
+  const { websiteId, apiEndpoint } = options;
   let activationStart = 0;
   let snapshot = createInitialSnapshot();
   let clsSessionValue = 0;
   let clsEntries: LayoutShiftLikeEntry[] = [];
   let interactionDurations = new Map<number, number>();
   let eventObserver: PerformanceObserver | null = null;
-  let flushTimer: number | null = null;
-  let hasSeenFirstPageLoad = false;
-
-  const clearFlushTimer = () => {
-    if (flushTimer !== null) {
-      window.clearTimeout(flushTimer);
-      flushTimer = null;
-    }
-  };
-
   const recordInteractions = (entries: readonly PerformanceEntry[]) => {
     for (const raw of entries) {
       const entry = raw as EventTimingLikeEntry;
-      if (!entry.interactionId) continue;
+      if (entry.startTime < snapshot.startTime || !entry.interactionId) continue;
       const prev = interactionDurations.get(entry.interactionId);
       if (prev === undefined || entry.duration > prev) {
         interactionDurations.set(entry.interactionId, entry.duration);
@@ -215,7 +193,11 @@ export function initUmamiWebVitalsBridge(options: UmamiWebVitalsOptions): void {
     }
   });
 
-  observePerformanceType("layout-shift", (raw) => {
+  const supportsCls =
+    typeof PerformanceObserver !== "undefined" && PerformanceObserver.supportedEntryTypes?.includes("layout-shift");
+  if (supportsCls) snapshot.cls = 0;
+  const recordShift = (raw: PerformanceEntry) => {
+    if (raw.startTime < snapshot.startTime) return;
     const entry = raw as LayoutShiftLikeEntry;
     if (entry.hadRecentInput || typeof entry.value !== "number") return;
 
@@ -237,17 +219,18 @@ export function initUmamiWebVitalsBridge(options: UmamiWebVitalsOptions): void {
     if (clsSessionValue > (snapshot.cls ?? 0)) {
       snapshot.cls = clsSessionValue;
     }
-  });
+  };
+  const shiftObserver = supportsCls ? observePerformanceType("layout-shift", recordShift) : null;
 
   eventObserver = observePerformanceType("event", (entry) => recordInteractions([entry]), { durationThreshold: 40 });
 
   const flushSnapshot = () => {
     if (snapshot.flushed) return;
     snapshot.flushed = true;
-    clearFlushTimer();
 
     if (isUmamiDisabled()) return;
 
+    for (const entry of shiftObserver?.takeRecords() ?? []) recordShift(entry);
     if (eventObserver && typeof eventObserver.takeRecords === "function") {
       recordInteractions(eventObserver.takeRecords());
     }
@@ -280,38 +263,31 @@ export function initUmamiWebVitalsBridge(options: UmamiWebVitalsOptions): void {
     }
   };
 
-  const scheduleFlush = () => {
-    clearFlushTimer();
-    flushTimer = window.setTimeout(flushSnapshot, flushDelayMs);
-  };
-
-  scheduleFlush();
-
   // Why: 必须在 astro:before-swap 阶段结算旧页性能，此时 document.title 与 location.href 尚未被新页覆盖
   document.addEventListener("astro:before-swap", () => {
     flushSnapshot();
   });
 
   document.addEventListener("astro:page-load", () => {
-    if (!hasSeenFirstPageLoad) {
-      hasSeenFirstPageLoad = true;
+    if (currentPageUrl() === snapshot.url && !snapshot.flushed) {
       snapshot.title = document.title;
       return;
     }
 
+    flushSnapshot();
     const previousUrl = snapshot.url;
     clsSessionValue = 0;
     clsEntries = [];
     interactionDurations = new Map<number, number>();
     snapshot = {
-      url: window.location.href,
+      url: currentPageUrl(),
       title: document.title,
       referrer: normalizeSameOriginReferrer(previousUrl, window.location.origin),
       startTime: performance.now(),
+      ...(supportsCls ? { cls: 0 } : {}),
       isInitialLoad: false,
       flushed: false,
     };
-    scheduleFlush();
   });
 
   document.addEventListener("visibilitychange", () => {

@@ -11,11 +11,8 @@ import {
   shouldRunAnalyticsOnHost,
   toAnalyticsRuntimePayload,
 } from "@modules/analytics/config";
-import {
-  buildUmamiPerformanceBody,
-  computeInpFromInteractions,
-  normalizeSameOriginReferrer,
-} from "@modules/analytics/providers/umami-web-vitals";
+import { buildUmamiPerformanceBody, computeInpFromInteractions } from "@modules/analytics/providers/umami-web-vitals";
+import { normalizeSameOriginReferrer } from "@modules/analytics/providers/page";
 import { describe, expect, it } from "vitest";
 
 describe("站点统计配置解析与安全校验", () => {
