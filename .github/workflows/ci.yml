@@ -141,6 +141,9 @@ jobs:
       - name: Build static site for E2E
         run: pnpm run build:e2e
 
+      - name: Verify EdgeOne assets and cache headers
+        run: pnpm run verify:edgeone
+
       # WHY：GitHub Actions 容器作业以 root 运行但挂载 $HOME=/github/home（属主为 runner/pwuser），
       # Firefox 会因 $HOME 属主与当前 UID 不一致拒绝启动；按 Playwright 官方方案仅在本步指定 HOME=/root。
       - name: Run Playwright E2E tests

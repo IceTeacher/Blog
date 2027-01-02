@@ -21,7 +21,10 @@ function createMockFetcher(overrides: Record<string, MockRoute> = {}) {
     "/rss.xml": { status: 200, body: '<?xml version="1.0"?><rss version="2.0"></rss>' },
     "/robots.txt": { status: 200, body: "Sitemap: https://www.rainafter.cn/sitemap-index.xml" },
     "/sitemap-index.xml": { status: 200, body: '<?xml version="1.0"?><sitemapindex></sitemapindex>' },
-    "/pagefind/pagefind-entry.json": { status: 200, body: JSON.stringify({ version: "1.6.0", languages: { zh: {} } }) },
+    "/pagefind/pagefind-entry.json": {
+      status: 200,
+      body: JSON.stringify({ version: "1.6.0", languages: { zh: { hash: "zh_1", page_count: 1, wasm: null } } }),
+    },
     "/pagefind/pagefind-worker.js": { status: 200, body: 'const pagefind_version="test";' },
     "/pagefind/wasm.unknown.pagefind": { status: 200, body: "\u0000asm" },
     "/fonts/ChenYuluoyan.woff2": { status: 200, body: "wOF2-mock-font" },
@@ -92,7 +95,7 @@ describe("EdgeOne 线上部署冒烟脚本 checkDeploy", () => {
 
     const errors = await checkDeploy("https://www.rainafter.cn/", { fetcher, attempts: 1 });
     expect(errors.some((item) => item.includes("/__edgeone-smoke-404__/"))).toBe(true);
-    expect(errors.some((item) => item.includes("pagefind-entry.json"))).toBe(true);
+    expect(errors.some((item) => item.includes("pagefind-entry.json 校验失败"))).toBe(true);
     expect(errors.some((item) => item.includes("/_astro/client.abc123.js"))).toBe(true);
   });
 
@@ -146,4 +149,14 @@ test("搜索脚本或 WASM 返回 200 HTML 时应判定部署失败", async () =
   const errors = await checkDeploy("https://www.rainafter.cn/", { fetcher, attempts: 1 });
   expect(errors.some((item) => item.includes("pagefind-worker.js"))).toBe(true);
   expect(errors.some((item) => item.includes("wasm.unknown.pagefind"))).toBe(true);
+});
+
+test("从索引选择并去重语言专属 WASM", async () => {
+  const zh = { hash: "zh_1", page_count: 1, wasm: "zh" };
+  const { fetcher, requestedPaths } = createMockFetcher({
+    "/pagefind/pagefind-entry.json": { status: 200, body: JSON.stringify({ languages: { zh, cn: zh } }) },
+    "/pagefind/wasm.zh.pagefind": { status: 200, body: "pagefind_dcd\u0000asm" },
+  });
+  expect(await checkDeploy("https://www.rainafter.cn/", { fetcher, attempts: 1 })).toEqual([]);
+  expect(requestedPaths.filter((item) => item.includes("/wasm."))).toEqual(["/pagefind/wasm.zh.pagefind"]);
 });

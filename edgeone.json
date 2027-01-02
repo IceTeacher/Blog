@@ -29,7 +29,7 @@
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, stale-while-revalidate=86400" }]
     },
     {
-      "source": "/pagefind/wasm.unknown.pagefind",
+      "source": "/pagefind/*.pagefind",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, stale-while-revalidate=86400" }]
     },
     {

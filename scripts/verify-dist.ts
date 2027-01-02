@@ -1,6 +1,10 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
+import { init, parse } from "es-module-lexer";
 import { REQUIRED_DIST_FILES } from "./edgeone.ts";
+
+import { pagefindFiles } from "./pagefind-manifest.ts";
+await init;
 
 /** 逐项校验部署入口及实际引用，防止静态托管以 HTML 回退页掩盖缺失的二进制或脚本。 */
 export function assertDistAssets(dist: string): void {
@@ -15,28 +19,39 @@ export function assertDistAssets(dist: string): void {
 
   for (const file of REQUIRED_DIST_FILES) requireAsset(file);
   // 元数据文件名由索引内容决定，按清单逐个校验，避免拿到上一版残留的分片。
-  const { languages } = JSON.parse(readFileSync(path.join(dist, "pagefind/pagefind-entry.json"), "utf8")) as {
-    languages?: Record<string, { hash: string; page_count: number; wasm: string | null }>;
-  };
-  if (!languages || !Object.keys(languages).length) throw new Error("Pagefind 缺少语言索引");
-  for (const entry of Object.values(languages)) {
-    if (typeof entry?.hash !== "string" || !/^[\w-]+$/.test(entry.hash) || !(entry.page_count > 0))
-      throw new Error("Pagefind 索引无效");
-    requireAsset(`pagefind/pagefind.${entry.hash}.pf_meta`);
-    const wasm = entry.wasm || "unknown";
-    if (!/^[\w-]+$/.test(wasm)) throw new Error("Pagefind WASM 名称无效");
-    requireAsset(`pagefind/wasm.${wasm}.pagefind`);
+  for (const file of pagefindFiles(readFileSync(path.join(dist, "pagefind/pagefind-entry.json"), "utf8"))) {
+    requireAsset(file.meta);
+    requireAsset(file.wasm);
+  }
+
+  function checkStyles(css: string, file: string) {
+    if (css.includes("/fonts/ChenYuluoyan.woff2")) throw new Error("诗词 CSS 仍指向无指纹字体：" + file);
+    for (const [, url] of css.matchAll(/url\(\s*["']?\/(_astro\/[^"'?#\s)]+)/g)) requireAsset(decodeURIComponent(url!));
   }
 
   for (const file of readdirSync(dist, { recursive: true, encoding: "utf8" })) {
-    if (!file.endsWith(".html") && !file.endsWith(".css")) continue;
-    const content = readFileSync(path.join(dist, file), "utf8");
-    const references = file.endsWith(".html")
-      ? /\b(?:src|href)=["']\/(_astro\/[^"'?#\s]+\.(?:js|css|woff2))(?=["'?#])/g
-      : /url\(\s*["']?\/(_astro\/[^"'?#\s)]+\.woff2)(?=["'?#)])/g;
-    for (const match of content.matchAll(references)) requireAsset(decodeURIComponent(match[1]!));
-    if (file.endsWith(".css") && content.includes("/fonts/ChenYuluoyan.woff2")) {
-      throw new Error("诗词 CSS 仍指向无指纹字体：" + file);
+    if (file.startsWith("_astro" + path.sep) && file.endsWith(".js")) {
+      // Rollup 的按需分块可能只在交互时请求，验证实际静态和动态导入，避开注释及字符串中的示例。
+      const [imports] = parse(readFileSync(path.join(dist, file), "utf8"));
+      for (const entry of imports) {
+        if (!("specifier" in entry) || !entry.specifier) continue;
+        const url = entry.specifier.split(/[?#]/, 1)[0]!;
+        if (url.startsWith(".")) requireAsset(path.join(path.dirname(file), url));
+        else if (url.startsWith("/_astro/")) requireAsset(url.slice(1));
+      }
+    } else if (file.endsWith(".css")) {
+      checkStyles(readFileSync(path.join(dist, file), "utf8"), file);
+    } else if (file.endsWith(".html")) {
+      const html = readFileSync(path.join(dist, file), "utf8");
+      for (const [, url] of html.matchAll(/\b(?:src|href)=["']\/(_astro\/[^"'?#\s]+)/g))
+        requireAsset(decodeURIComponent(url!));
+      // Astro 的多尺寸封面往往只有一个 src，其他视口及格式完全依赖候选列表。
+      for (const [, candidates] of html.matchAll(/\b(?:image)?srcset=["']([^"']+)["']/gi)) {
+        for (const [, url] of candidates!.matchAll(/(?:^|,)\s*\/(_astro\/[^,?#\s]+)/g)) {
+          requireAsset(decodeURIComponent(url!));
+        }
+      }
+      for (const [, css] of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) checkStyles(css!, file);
     }
   }
 }
