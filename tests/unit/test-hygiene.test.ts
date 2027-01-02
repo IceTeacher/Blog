@@ -88,3 +88,14 @@ it("拦截归档标题和文章 slug 字面量，允许动态选文", () => {
     [2, "hardcoded-post"],
   ]);
 });
+it("拦截宽泛网络替换与绕过公共上下文的用例", () => {
+  for (const line of [
+    'page.route("**/*", handler)',
+    'page.route(\n  "**/*", handler)',
+    "browser.newContext()",
+    "browser.newPage()",
+    "page.route(/^https?:... (?!127)/, handler)",
+  ]) {
+    expect(scanTestHygiene(line, "tests/e2e/example.spec.ts", {}).map((v) => v.rule)).toContain("unsafe-routing");
+  }
+});

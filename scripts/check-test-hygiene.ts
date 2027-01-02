@@ -18,7 +18,8 @@ export interface TestHygieneViolation {
     | "hardcoded-post"
     | "hardcoded-analytics-id"
     | "direct-playwright-import"
-    | "forbid-networkidle";
+    | "forbid-networkidle"
+    | "unsafe-routing";
   message: string;
 }
 
@@ -39,6 +40,12 @@ const NETWORK_IDLE_WAIT_RE = /waitUntil\s*:\s*["']networkidle["']/;
  */
 export function scanTestHygiene(source: string, relPath: string, literals: SiteConfigLiterals): TestHygieneViolation[] {
   const violations: TestHygieneViolation[] = [];
+  const unsafeRoutes = new Set(
+    Array.from(
+      source.matchAll(/\.route\s*\(\s*(?:["']\*\*\/\*["']|\/\^https\?.*\(\?!|EXTERNAL_HTTP_URL_PATTERN)/g),
+      (m) => source.slice(0, m.index).split("\n").length,
+    ),
+  );
   const lines = source.split(/\r?\n/);
 
   for (let i = 0; i < lines.length; i++) {
@@ -46,6 +53,17 @@ export function scanTestHygiene(source: string, relPath: string, literals: SiteC
     if (OPT_OUT_RE.test(line)) continue;
     const lineNo = i + 1;
 
+    if (
+      relPath.startsWith("tests/e2e/") &&
+      (/(?:\.newContext|\bbrowser\.newPage)\s*\(/.test(line) || unsafeRoutes.has(lineNo))
+    ) {
+      violations.push({
+        file: relPath,
+        line: lineNo,
+        rule: "unsafe-routing",
+        message: "请使用公共上下文并将模拟限定到目标资源",
+      });
+    }
     if (FRIEND_COUNT_RE.test(line)) {
       violations.push({
         file: relPath,

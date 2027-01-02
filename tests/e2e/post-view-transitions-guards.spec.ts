@@ -1,35 +1,13 @@
 import { expect, test } from "../helpers/e2e-fixture";
-import sharp from "sharp";
+
 import { findDesktopCardIndexByTitleMorph } from "../helpers/e2e-navigation";
 import { escapeRegExp, getExpectedTotalPages } from "../helpers/site-data";
-
-async function createMockWebp(width = 1280, height = 720): Promise<Buffer> {
-  return sharp({
-    create: {
-      width,
-      height,
-      channels: 3,
-      background: { r: 120, g: 150, b: 195 },
-    },
-  })
-    .webp()
-    .toBuffer();
-}
 
 test.describe("视图过渡门控与移动端防撞自证回归", () => {
   test(
     "桌面端折行高度差帖跳过标题位图变形、顶端贴顶帖禁飞越 Banner（双向防暂留回归）",
     { tag: ["@desktop", "@chromium"] },
     async ({ page }) => {
-      const mockCover = await createMockWebp();
-      await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, async (route) => {
-        if (route.request().resourceType() === "image") {
-          await route.fulfill({ status: 200, contentType: "image/webp", body: mockCover });
-        } else {
-          await route.abort();
-        }
-      });
-
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto("/", { waitUntil: "load" });
       await page.waitForTimeout(250);
@@ -200,15 +178,6 @@ test.describe("视图过渡门控与移动端防撞自证回归", () => {
     "移动端首页 ↔ 详情页仅单主视觉封面过渡（防轴序对撞）且退出无残留",
     { tag: ["@mobile", "@chromium"] },
     async ({ page }) => {
-      const mockCover = await createMockWebp();
-      await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, async (route) => {
-        if (route.request().resourceType() === "image") {
-          await route.fulfill({ status: 200, contentType: "image/webp", body: mockCover });
-        } else {
-          await route.abort();
-        }
-      });
-
       await page.goto("/", { waitUntil: "load" });
       await page.waitForTimeout(300);
 

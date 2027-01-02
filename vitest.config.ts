@@ -28,6 +28,15 @@ export default defineConfig({
     alias: sharedAlias,
   },
   test: {
+    ...(process.env.GITHUB_ACTIONS === "true"
+      ? {
+          reporters: [
+            "default",
+            ["github-actions", { jobSummary: { enabled: false } }],
+            ["json", { outputFile: ".vitest/results.json" }],
+          ] as import("vitest/node").InlineConfig["reporters"],
+        }
+      : {}),
     projects: [
       {
         extends: true,

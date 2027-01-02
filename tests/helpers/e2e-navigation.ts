@@ -34,6 +34,13 @@ export async function resolvePostHrefFromArchive(page: Page, title: string): Pro
  */
 export async function clickPostFromArchive(page: Page, title: string): Promise<string> {
   await page.goto("/archive/", { waitUntil: "load" });
+  // WHY：等待冷启动 .onload-animation（fade-in-up 的 translateY(2rem)->0）收口，防止极速点击落偏至相邻归档行。
+  await page.waitForFunction(
+    () =>
+      !document
+        .getAnimations()
+        .some((a) => (a as CSSAnimation).animationName === "fade-in-up" && a.playState === "running"),
+  );
   const link = page.locator("a[data-archive-post]", { hasText: title }).first();
   await expect(link, `归档页应包含已发布文章：${title}`).toBeVisible();
   const href = await link.getAttribute("href");
