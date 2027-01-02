@@ -105,7 +105,7 @@
 - `pnpm dev`：启动本地开发服务
 - `pnpm build`：生产构建（Astro SSG + 诗词字体子集化 + Pagefind 搜索索引）
 - `pnpm run build:e2e`：以与 CI 同构的确定性 E2E 统计变量构建 `dist/` 并自检产物
-- `pnpm run test:e2e:docker`：在 `ghcr.io/rainafter-labs/browserbox(-full)` 容器内运行三内核（Chromium/Firefox/WebKit）6 项目 E2E，支持 `--profile windows|macos|linux`
+- `pnpm run test:e2e`：在 `ghcr.io/rainafter-labs/browserbox(-full)` 容器内运行三内核（Chromium/Firefox/WebKit）6 项目 E2E，支持 `--profile windows|macos|linux`
 - `pnpm run test:browser:docker`：在 BrowserBox 容器内运行 Vitest Browser 组件测试
 - `pnpm preview`：本地预览生产构建产物
 - `pnpm run verify:edgeone`：校验 `dist/` 核心产物与 `edgeone.json` 缓存头契约（兼容本地 `.env.local`）

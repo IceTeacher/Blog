@@ -31,6 +31,26 @@ test.describe("博客全链路 E2E 回归测试", () => {
     await expect(page.locator("html")).toHaveClass(/dark/);
 
     if (getExpectedTotalPages() >= 2) {
+      await page.evaluate(() => {
+        // WebKit 偶发翻页失败，保留首次点击命中与后续路由阶段，避免只看到重试现场。
+        for (const type of ["click", "astro:before-preparation", "astro:before-swap", "astro:page-load"]) {
+          document.addEventListener(
+            type,
+            (event) => {
+              const target = event.target instanceof Element ? event.target.closest("a")?.href : null;
+              console.debug(
+                "pagination",
+                type,
+                location.href,
+                target,
+                window.scrollY,
+                event instanceof MouseEvent ? [event.clientX, event.clientY] : null,
+              );
+            },
+            { capture: true, once: true },
+          );
+        }
+      });
       await page.locator('nav[aria-label="文章分页"] a[aria-label="第 2 页"]').click();
       await expect(page).toHaveURL(/\/2\/$/);
       await expect(page.locator("html")).toHaveClass(/dark/);

@@ -138,7 +138,7 @@ pnpm run check:test-hygiene # 校验测试无易变配置硬编码、E2E 禁用 
 pnpm run test:unit       # 运行 Vitest Node 单元测试
 pnpm run test:browser    # 运行 Vitest Browser Mode（Chromium）组件交互测试
 pnpm run build:e2e       # 以与 CI 同构的确定性统计变量构建 E2E 静态站点并自检产物
-pnpm run test:e2e        # 运行 Playwright 全链路端到端测试（自动校验 dist 一致性、真实只读网络与写操作隔离）
+pnpm run test:e2e        # 通过 Docker 启动 BrowserBox 三内核 Playwright 全链路端到端测试（自动校验 dist 一致性、真实只读网络与写操作隔离）
 pnpm run verify:edgeone  # 本地校验 dist 核心产物与 edgeone.json 缓存头契约
 pnpm run check:all       # 一键执行全部静态门禁与单元/浏览器测试
 pnpm run verify:ci       # 推送前一键执行与 GitHub Actions 同构的全量本地预检（pre-push 默认触发）
