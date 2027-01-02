@@ -13,7 +13,7 @@
     "verify:edgeone": "node scripts/package-edgeone.ts --verify-only",
     "check:deploy": "node scripts/check-deploy.ts",
     "deploy:edgeone": "pnpm run build && pnpm run package:edgeone && edgeone makers deploy .edgeone -e production",
-    "preview": "astro preview --port 4321",
+    "preview": "node scripts/serve-dist.ts",
     "astro": "astro",
     "prepare": "husky",
     "lint": "oxlint --deny-warnings",

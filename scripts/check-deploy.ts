@@ -10,6 +10,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { gunzipSync } from "node:zlib";
+import { poemRedirects, publicImageFiles } from "../src/plugins/astro/image-paths.ts";
 import { pagefindFiles } from "./pagefind-manifest.ts";
 
 export type DeployFetcher = (address: string | URL | Request, init?: RequestInit) => Promise<Response>;
@@ -26,6 +27,8 @@ export interface CheckDeployOptions {
 interface ProbeRule {
   path: string;
   status: number;
+  location?: string;
+  contentType?: string;
   validateBytes?: (body: Buffer) => string | null;
   validateBody?: (body: string) => string | null;
 }
@@ -40,7 +43,29 @@ const validateWasm: NonNullable<ProbeRule["validateBytes"]> = (body) => {
   const offset = data.subarray(0, 12).toString() === "pagefind_dcd" ? 12 : 0;
   return data.subarray(offset, offset + 4).toString() === "\u0000asm" ? null : "不是有效的 Pagefind WASM 资源";
 };
+/** 拦住返回 200 的 HTML 兜底页、错标 MIME 和扩展名伪装。 */
+function imageProbe(path: string): ProbeRule {
+  const jpeg = path.endsWith(".jpg");
+  return {
+    path,
+    status: 200,
+    contentType: jpeg ? "image/jpeg" : "image/webp",
+    validateBytes(body) {
+      const valid = jpeg
+        ? body[0] === 0xff && body[1] === 0xd8 && body[2] === 0xff
+        : body.toString("ascii", 0, 4) === "RIFF" && body.toString("ascii", 8, 12) === "WEBP";
+      return valid ? null : "图片文件头异常";
+    },
+  };
+}
+
 const PROBES: readonly ProbeRule[] = [
+  ...[...publicImageFiles.keys()].map(imageProbe),
+  ...poemRedirects.map(({ source, destination, statusCode }) => ({
+    path: source,
+    location: destination,
+    status: statusCode,
+  })),
   {
     path: "/",
     status: 200,
@@ -104,6 +129,19 @@ async function probeOnce(
         continue;
       }
 
+      if (probe.location) {
+        const location = response.headers.get("location");
+        if (!location || new URL(location, targetUrl).href !== new URL(probe.location, base.origin).href) {
+          errors.push(`${probe.path} 未跳转至 ${probe.location}`);
+        }
+        continue;
+      }
+      if (
+        probe.contentType &&
+        response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== probe.contentType
+      ) {
+        errors.push(`${probe.path} 响应类型应为 ${probe.contentType}`);
+      }
       if (probe.path === "/pagefind/pagefind-entry.json") {
         // 每次探测独立解析当前部署的索引，多种语言可共享同一份 WASM。
         const body = await response.text();

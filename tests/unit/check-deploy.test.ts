@@ -3,14 +3,23 @@ import { type DeployFetcher, checkDeploy } from "../../scripts/check-deploy.ts";
 
 interface MockRoute {
   status: number;
-  body?: string;
+  body?: string | Uint8Array<ArrayBuffer>;
+  headers?: Record<string, string>;
 }
 
 function createMockFetcher(overrides: Record<string, MockRoute> = {}) {
   const seenCookies: string[] = [];
   const requestedPaths: string[] = [];
 
+  const banner = { status: 200, body: Uint8Array.of(0xff, 0xd8, 0xff), headers: { "Content-Type": "image/jpeg" } };
+  const poem = { status: 200, body: "RIFF____WEBP", headers: { "Content-Type": "image/webp" } };
   const routes: Record<string, MockRoute> = {
+    "/images/banner.jpg": banner,
+    "/images/emails/fuwari/banner.jpg": banner,
+    "/poem-card/light.jpg": { status: 301, headers: { Location: "/poem-card/light.webp" } },
+    "/poem-card/dark.jpg": { status: 301, headers: { Location: "/poem-card/dark.webp" } },
+    "/poem-card/light.webp": poem,
+    "/poem-card/dark.webp": poem,
     "/": {
       status: 200,
       body: '<!doctype html><title>雨后初晴社</title><script type="module" src="/_astro/client.abc123.js"></script>',
@@ -40,7 +49,7 @@ function createMockFetcher(overrides: Record<string, MockRoute> = {}) {
     if (cookie) seenCookies.push(cookie);
     const matched = routes[url.pathname];
     if (!matched) return new Response("Not Found", { status: 404 });
-    return new Response(matched.body ?? "", { status: matched.status });
+    return new Response(matched.body ?? "", { status: matched.status, headers: matched.headers });
   };
 
   return { fetcher, seenCookies, requestedPaths };
@@ -159,4 +168,20 @@ test("从索引选择并去重语言专属 WASM", async () => {
   });
   expect(await checkDeploy("https://www.rainafter.cn/", { fetcher, attempts: 1 })).toEqual([]);
   expect(requestedPaths.filter((item) => item.includes("/wasm."))).toEqual(["/pagefind/wasm.zh.pagefind"]);
+});
+
+test("旧图跳错主题、邮件图伪成功、WebP 类型错误均应拦截", async () => {
+  const { fetcher } = createMockFetcher({
+    "/poem-card/light.jpg": { status: 301, headers: { Location: "/poem-card/dark.webp" } },
+    "/images/emails/fuwari/banner.jpg": { status: 200, body: "<html/>", headers: { "Content-Type": "image/jpeg" } },
+    "/poem-card/dark.webp": { status: 200, body: "RIFF____WEBP", headers: { "Content-Type": "image/jpeg" } },
+  });
+  const errors = await checkDeploy("https://www.rainafter.cn/", { fetcher, attempts: 1 });
+  expect(errors).toEqual(
+    expect.arrayContaining([
+      expect.stringMatching(/light\.jpg 未跳转/),
+      expect.stringMatching(/fuwari\/banner\.jpg 校验失败/),
+      expect.stringMatching(/dark\.webp 响应类型/),
+    ]),
+  );
 });

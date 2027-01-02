@@ -1,5 +1,7 @@
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
+import { bannerConfig } from "../src/config/appearance/banner.ts";
+import { publicImageFiles, poemRedirects } from "../src/plugins/astro/image-paths.ts";
 import { init, parse } from "es-module-lexer";
 import { REQUIRED_DIST_FILES } from "./edgeone.ts";
 
@@ -25,6 +27,7 @@ export function assertDistAssets(dist: string): void {
   }
 
   function checkStyles(css: string, file: string) {
+    if (css.includes("/poem-card/")) throw new Error("诗词背景仍使用无指纹外链：" + file);
     if (css.includes("/fonts/ChenYuluoyan.woff2")) throw new Error("诗词 CSS 仍指向无指纹字体：" + file);
     for (const [, url] of css.matchAll(/url\(\s*["']?\/(_astro\/[^"'?#\s)]+)/g)) requireAsset(decodeURIComponent(url!));
   }
@@ -53,5 +56,26 @@ export function assertDistAssets(dist: string): void {
       }
       for (const [, css] of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) checkStyles(css!, file);
     }
+  }
+}
+
+/** 固定 URL 必须发布源图原始字节，首页分享元数据必须使用当前头图。 */
+export function assertPublicImages(dist: string): void {
+  for (const { source } of poemRedirects) {
+    if (existsSync(path.join(dist, source))) throw new Error("部署目录残留旧图片：" + source);
+  }
+  for (const [pathname, file] of publicImageFiles) {
+    const original = readFileSync(new URL("../src/assets/images/" + file, import.meta.url));
+    const output = readFileSync(path.join(dist, pathname));
+    if (!output.length || !original.equals(output)) throw new Error("公开图片与源图不一致：" + pathname);
+  }
+  const html = readFileSync(path.join(dist, "index.html"), "utf8");
+  const canonical = html.match(/<link\b[^>]*rel="canonical"[^>]*href="([^"]+)"/)?.[1];
+  if (!canonical) throw new Error("首页缺少 canonical 地址");
+  const expected = new URL(bannerConfig.src, canonical).href;
+  for (const name of ["og:image", "twitter:image"]) {
+    const tag = html.match(new RegExp(`<meta\\b[^>]*(?:property|name)="${name}"[^>]*>`))?.[0];
+    const url = tag?.match(/\bcontent="([^"]+)"/)?.[1]?.replaceAll("&amp;", "&");
+    if (url !== expected) throw new Error(`首页 ${name} 与头图配置不一致：${url}`);
   }
 }

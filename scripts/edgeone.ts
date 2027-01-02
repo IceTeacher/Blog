@@ -8,6 +8,8 @@
  *    （pagefind-entry.json、诗词子集字体、Pagefind Worker），必须在打包期强制校验路由与缓存头契约。
  */
 
+import { poemRedirects } from "../src/plugins/astro/image-paths.ts";
+
 export const EDGEONE_BUILD_ARGS = ["makers", "build", "--ENV_STR={}"] as const;
 
 export const EDGEONE_API_ENDPOINTS = [
@@ -66,6 +68,8 @@ export const NON_IMMUTABLE_HEADER_SOURCES = [
   "/pagefind/pagefind-worker.js",
   "/pagefind/*.pagefind",
   "/fonts/*",
+  "/images/*",
+  "/poem-card/*",
 ] as const;
 
 export interface EdgeoneHeaderEntry {
@@ -90,7 +94,24 @@ export interface EdgeoneRouteFile {
   routes?: EdgeoneRouteEntry[];
   conf?: {
     headers?: EdgeoneHeaderRule[];
+    redirects?: EdgeoneRedirect[];
   };
+}
+
+export interface EdgeoneRedirect {
+  source: string;
+  destination: string;
+  statusCode?: number;
+}
+
+/** 同时检查仓库配置和 CLI 实际写入的路由，防止部署时丢失旧图兼容规则。 */
+export function assertImageRedirects(rules: readonly EdgeoneRedirect[] = []): void {
+  for (const { source, destination, statusCode } of poemRedirects) {
+    const matches = rules.filter((rule) => rule.source === source);
+    if (matches.length !== 1 || matches[0]?.destination !== destination || matches[0].statusCode !== statusCode) {
+      throw new Error(`旧图片跳转异常：${source} 应以 ${statusCode} 跳转至 ${destination}`);
+    }
+  }
 }
 
 /**
@@ -168,6 +189,7 @@ export function assertEdgeoneRoutes(value: unknown): void {
   }
 
   assertEdgeoneHeaders(conf.headers);
+  assertImageRedirects(conf.redirects);
 }
 
 /**

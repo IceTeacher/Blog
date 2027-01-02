@@ -5,6 +5,7 @@ import {
   NON_IMMUTABLE_HEADER_SOURCES,
   type EdgeoneEndpointProbe,
   type EdgeoneHeaderRule,
+  type EdgeoneRedirect,
   assertEdgeoneHeaders,
   assertEdgeoneRoutes,
   createEdgeoneRetryFetch,
@@ -19,6 +20,7 @@ interface EdgeoneConfigFile {
   buildCommand?: string;
   outputDirectory?: string;
   headers?: EdgeoneHeaderRule[];
+  redirects?: EdgeoneRedirect[];
   [key: string]: unknown;
 }
 
@@ -31,7 +33,7 @@ const sampleGeneratedRoutes = {
   routes: [{ handle: "filesystem" }, { src: "/.*", dest: "/404.html", "server-name": "file", status: 404 }],
   conf: {
     headers: repoEdgeoneConfig.headers ?? [],
-    redirects: [],
+    redirects: repoEdgeoneConfig.redirects,
     caches: [],
   },
 };
@@ -99,6 +101,9 @@ describe("EdgeOne 打包环境隔离与路由缓存头契约", () => {
 
   test("assertEdgeoneRoutes 校验 filesystem、404.html 状态码路由与内嵌缓存头", () => {
     expect(() => assertEdgeoneRoutes(sampleGeneratedRoutes)).not.toThrow();
+    expect(() =>
+      assertEdgeoneRoutes({ ...sampleGeneratedRoutes, conf: { ...sampleGeneratedRoutes.conf, redirects: [] } }),
+    ).toThrow(/旧图片跳转/);
     expect(() => assertEdgeoneRoutes(null)).toThrow(/routes\.json/);
 
     expect(() =>

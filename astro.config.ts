@@ -16,6 +16,7 @@ import remarkMath from "remark-math";
 import remarkSectionize from "remark-sectionize";
 import Icons from "unplugin-icons/vite";
 import { expressiveCodeConfig } from "./src/config/content/expressive-code";
+import { publicImages } from "./src/plugins/astro/public-images";
 import { pluginCustomCopyButton } from "./src/plugins/expressive-code/custom-copy-button";
 import { pluginLanguageBadge } from "./src/plugins/expressive-code/language-badge";
 import { markdownNodeComponents } from "./src/modules/markdown-nodes/components";
@@ -43,6 +44,7 @@ export default defineConfig({
   // Why: `<ClientRouter />` 已默认调用 `init({ prefetchAll: true })`（默认 hover 策略）；
   // 不再重复声明 `prefetch` 配置，避免 Astro 在全站每页额外注入 47B 的 `page.*.js` 多余 HTTP 请求。
   integrations: [
+    publicImages(),
     expressiveCode({
       themes: [expressiveCodeConfig.theme, expressiveCodeConfig.theme],
       plugins: [pluginCollapsibleSections(), pluginLineNumbers(), pluginLanguageBadge(), pluginCustomCopyButton()],

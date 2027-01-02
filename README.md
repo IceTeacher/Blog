@@ -36,7 +36,7 @@
 .
 ├── docs/
 │   └── ARCHITECTURE.md          # 系统架构与渲染管线设计文档
-├── public/                      # 静态公开资源（横幅头图、Favicon、站点验证文件）
+├── public/                      # 独立公开资源（友链横幅、Favicon、站点验证文件）
 ├── scripts/                     # 原生 TypeScript 工程与门禁脚本
 │   ├── check-line-count.ts      # 单文件 ≤ 500 行门禁校验
 │   ├── check-tailwind-canonical.ts # Tailwind CSS v4 规范类名门禁与自动修复
@@ -44,7 +44,7 @@
 │   ├── e2e-env.ts               # 本地与 CI 共享的 E2E 确定性统计环境与产物一致性格检
 │   ├── run-e2e.ts               # 同构 E2E 构建与测试入口（build:e2e / test:e2e）
 │   ├── new-post.ts              # 新建文章草稿脚手架
-│   ├── serve-dist.ts            # E2E 静态产物预览服务器
+│   ├── serve-dist.ts            # 本地预览与 E2E 共用的静态服务器，兼容旧图重定向
 │   └── sync-media-dimensions.ts # 外链图片与视频原始像素宽高增量同步工具
 ├── src/
 │   ├── assets/                  # 构建期处理的静态资产（头像、诗词字体源、图片尺寸清单）
