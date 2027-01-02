@@ -5,7 +5,7 @@
  * 1. `edgeone makers build` 未收到 `ENV_STR` 时可能将进程环境变量写入构建上下文（edgeone 1.6.47 实测）；
  *    本模块强制传入空的 `ENV_STR` 并收窄子进程环境变量，阻断部署令牌等凭据泄漏；
  * 2. 本博客为纯 SSG 静态站点，产出包含强哈希资产（/_astro/*、Pagefind 分片）与固定文件名资产
- *    （pagefind-entry.json、诗词子集字体、Partytown SW），必须在打包期强制校验路由与缓存头契约。
+ *    （pagefind-entry.json、诗词子集字体、Pagefind Worker），必须在打包期强制校验路由与缓存头契约。
  */
 
 export const EDGEONE_BUILD_ARGS = ["makers", "build", "--ENV_STR={}"] as const;
@@ -49,6 +49,8 @@ export const REQUIRED_DIST_FILES = [
   "robots.txt",
   "sitemap-index.xml",
   "pagefind/pagefind-entry.json",
+  "pagefind/pagefind-worker.js",
+  "pagefind/pagefind.js",
   "fonts/ChenYuluoyan.woff2",
 ] as const;
 

@@ -2,10 +2,11 @@
  * EdgeOne 线上部署冒烟验收脚本
  *
  * Why:
- * 1. 验证生产发布后核心页面、SEO 端点、Pagefind 索引、诗词字体、Partytown 与 404 路由均正常生效；
+ * 1. 验证生产发布后核心页面、SEO 端点、Pagefind 索引、诗词字体、搜索 Worker 与 404 路由均正常生效；
  * 2. 兼容 EdgeOne 临时域名携带的 `eo_token`/`eo_time` 访问参数（转为 Cookie 发送），且报错绝不回显令牌；
  * 3. 内置有限重试以吸收边缘节点新部署传播的短暂延迟。
  */
+import { gunzipSync } from "node:zlib";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -24,6 +25,7 @@ export interface CheckDeployOptions {
 interface ProbeRule {
   path: string;
   status: number;
+  validateBytes?: (body: Buffer) => string | null;
   validateBody?: (body: string) => string | null;
 }
 
@@ -71,6 +73,22 @@ const PROBES: readonly ProbeRule[] = [
     },
   },
   {
+    path: "/pagefind/pagefind-worker.js",
+    status: 200,
+    validateBody: (body) =>
+      body.includes("pagefind_version") && !/^\s*</.test(body) ? null : "不是 Pagefind Worker 脚本",
+  },
+  {
+    path: "/pagefind/wasm.unknown.pagefind",
+    status: 200,
+    validateBytes: (body) => {
+      // Pagefind 将 wasm 包在带 pagefind_dcd 前缀的 gzip 内，边缘节点有时已完成解压。
+      const data = body[0] === 0x1f && body[1] === 0x8b ? gunzipSync(body, { maxOutputLength: 8 * 1024 * 1024 }) : body;
+      const offset = data.subarray(0, 12).toString() === "pagefind_dcd" ? 12 : 0;
+      return data.subarray(offset, offset + 4).toString() === "\u0000asm" ? null : "不是有效的 Pagefind WASM 资源";
+    },
+  },
+  {
     path: "/fonts/ChenYuluoyan.woff2",
     status: 200,
     validateBody: (body) => (body.length > 0 ? null : "ChenYuluoyan.woff2 响应体为空"),
@@ -102,7 +120,10 @@ async function probeOnce(
         continue;
       }
 
-      if (probe.path === "/" || probe.validateBody) {
+      if (probe.validateBytes) {
+        const message = probe.validateBytes(Buffer.from(await response.arrayBuffer()));
+        if (message) errors.push(`${probe.path} 校验失败：${message}`);
+      } else if (probe.path === "/" || probe.validateBody) {
         const body = await response.text();
         if (probe.validateBody) {
           const message = probe.validateBody(body);

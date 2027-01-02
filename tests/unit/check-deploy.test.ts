@@ -22,6 +22,8 @@ function createMockFetcher(overrides: Record<string, MockRoute> = {}) {
     "/robots.txt": { status: 200, body: "Sitemap: https://www.rainafter.cn/sitemap-index.xml" },
     "/sitemap-index.xml": { status: 200, body: '<?xml version="1.0"?><sitemapindex></sitemapindex>' },
     "/pagefind/pagefind-entry.json": { status: 200, body: JSON.stringify({ version: "1.6.0", languages: { zh: {} } }) },
+    "/pagefind/pagefind-worker.js": { status: 200, body: 'const pagefind_version="test";' },
+    "/pagefind/wasm.unknown.pagefind": { status: 200, body: "\u0000asm" },
     "/fonts/ChenYuluoyan.woff2": { status: 200, body: "wOF2-mock-font" },
     "/__edgeone-smoke-404__/": { status: 404, body: "<h1>404</h1>" },
     "/_astro/client.abc123.js": { status: 200, body: "console.log('ok')" },
@@ -134,4 +136,14 @@ describe("EdgeOne 线上部署冒烟脚本 checkDeploy", () => {
     });
     expect(errors).toEqual([]);
   });
+});
+
+test("搜索脚本或 WASM 返回 200 HTML 时应判定部署失败", async () => {
+  const { fetcher } = createMockFetcher({
+    "/pagefind/pagefind-worker.js": { status: 200, body: "<html>fallback</html>" },
+    "/pagefind/wasm.unknown.pagefind": { status: 200, body: "<html>fallback</html>" },
+  });
+  const errors = await checkDeploy("https://www.rainafter.cn/", { fetcher, attempts: 1 });
+  expect(errors.some((item) => item.includes("pagefind-worker.js"))).toBe(true);
+  expect(errors.some((item) => item.includes("wasm.unknown.pagefind"))).toBe(true);
 });
