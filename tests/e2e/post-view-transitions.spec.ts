@@ -237,7 +237,12 @@ test.describe("文章多元素共享视图过渡与场景感知主体上抬自�
     async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto("/", { waitUntil: "load" });
-      await page.waitForTimeout(300);
+      await page.waitForFunction(
+        () =>
+          !document
+            .getAnimations()
+            .some((a) => (a as CSSAnimation).animationName === "fade-in-up" && a.playState === "running"),
+      );
 
       // 动态选取首页底部带封面且标题折行一致的卡片（滚入居中后 Banner 完全离开视口）
       const bottomCardIdx = await findDesktopCardIndexByTitleMorph(page, {
