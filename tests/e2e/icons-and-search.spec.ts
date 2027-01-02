@@ -10,20 +10,11 @@ test.describe("全站图标比例（1em）与搜索栏交互自证测试", () =>
 
     const routesToCheck = ["/", "/archive/", "/friends/", "/404/"];
     for (const route of routesToCheck) {
-      await page.goto(route);
-      // Firefox 在动画头像尚未解码时切页会报告截断，仅等待视口内动画头像，静态外站图独立降级。
-      if (route === "/friends/") {
-        await page.waitForFunction(() =>
-          Array.from(document.querySelectorAll<HTMLImageElement>("[data-friend-card] img")).every((img) => {
-            if (!/\.gif$/i.test(new URL(img.src).pathname) || img.getBoundingClientRect().top >= innerHeight)
-              return true;
-            const wrap = img.closest("[data-img-fallback]");
-            return img.complete && (img.naturalWidth > 0 || wrap?.getAttribute("data-img-shimmer") === "error");
-          }),
-        );
-      }
-
-      const scaleViolations = await page.evaluate(() => {
+      // 保留友链页直到上下文关闭，避免导航中断 Firefox 正在解码的动画头像。
+      // SVG 尺寸只依赖页面 DOM，头像加载与首字降级另有专项断言。
+      const target = route === "/friends/" ? await page.context().newPage() : page;
+      await target.goto(route, { waitUntil: route === "/friends/" ? "domcontentloaded" : "load" });
+      const scaleViolations = await target.evaluate(() => {
         return Array.from(document.querySelectorAll("svg"))
           .map((svg) => ({
             width: svg.getAttribute("width"),
